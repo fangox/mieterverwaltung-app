@@ -75,6 +75,7 @@ else:
 sys.path.insert(0, str(BASE))
 
 PORT_DATEI = DATA / "laufend.port"
+BEENDEN_BEKANNT = DATA / "beenden_bekannt"   # Windows: einmal ueber das Symbol beendet
 
 
 def _laeuft_schon():
@@ -202,10 +203,32 @@ def _windows_infobereich():
         pystray.MenuItem("Mieterverwaltung öffnen", lambda: oeffnen(), default=True),
         pystray.MenuItem("Datenordner zeigen", lambda: datenordner_zeigen()),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Beenden", lambda icon: icon.stop()),
+        pystray.MenuItem("Beenden", lambda icon: _beenden(icon)),
     )
+
+    def _beenden(icon):
+        # Wer einmal ueber das Symbol beendet hat, kennt es: kein Start-Hinweis mehr.
+        try:
+            BEENDEN_BEKANNT.write_text("1")
+        except OSError:
+            pass
+        icon.stop()
+
+    def _bereit(icon):
+        icon.visible = True
+        if BEENDEN_BEKANNT.exists():
+            return
+        try:
+            time.sleep(1)
+            icon.notify("Die Mieterverwaltung läuft weiter, auch wenn du den Browser schließt. "
+                        "Wieder öffnen oder beenden: Hausicon unten rechts (ggf. hinter dem Pfeil ^), "
+                        "Rechtsklick.", "Mieterverwaltung läuft im Infobereich")
+            schritt("Start-Hinweis gezeigt")
+        except Exception as e:  # noqa: BLE001 (Hinweis ist Komfort, kein Startgrund)
+            schritt(f"Start-Hinweis nicht moeglich: {e}")
+
     schritt("Symbol im Infobereich")
-    pystray.Icon("Mieterverwaltung", bild, "Mieterverwaltung", menue).run()
+    pystray.Icon("Mieterverwaltung", bild, "Mieterverwaltung", menue).run(setup=_bereit)
     schritt("beendet")
 
 

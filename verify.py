@@ -866,6 +866,8 @@ def stufe_u_update_sicherung(mv, tmp):
           "Launcher: Windows-Datenordner, Einzelinstanz, Infobereich")
     pruef("laufend.lock" in launcher and "msvcrt.locking" in launcher and "fcntl.flock" in launcher,
           "Launcher: Startsperre auch waehrend eines langsamen Starts")
+    pruef("icon.notify(" in launcher and "BEENDEN_BEKANNT" in launcher and "run(setup=" in launcher,
+          "Launcher: Start-Hinweis zum Infobereich, bis einmal ueber das Symbol beendet wurde")
     bw = (HIER / "desktop" / "build_windows.sh").read_text(encoding="utf-8")
     pruef("Datenschutz-Sperre" in bw and "ls-files" in bw and "pystray._win32" in bw,
           "Windows-Build: nur Git-Dateien, Datensperre, Infobereich-Modul")
