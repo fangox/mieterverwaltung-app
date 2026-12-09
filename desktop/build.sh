@@ -34,8 +34,25 @@ if [ "${1:-}" = "--nur-signieren" ]; then
 fi
 
 NOTARY="${MV_NOTARY:-mieterverwaltung}"
+# Bevorzugt: App-Store-Connect-API-Schluessel aus dem Secrets-Ordner (iCloud, beide Macs).
+#   notary.env mit  NOTARY_KEY_ID=...  und  NOTARY_ISSUER=...
+#   daneben AuthKey_<KEY_ID>.p8 (Rolle "Developer"). Nie ins Repo.
+# Fehlt das, gilt wie bisher das notarytool-Profil im Schluesselbund.
+NOTARY_SECRETS="${MV_NOTARY_SECRETS:-$HOME/Library/Mobile Documents/com~apple~CloudDocs/Claude/secrets/mieterverwaltung}"
+NOTARY_ARGS=(--keychain-profile "$NOTARY")
+NOTARY_QUELLE="Schluesselbund-Profil '$NOTARY'"
+if [ -f "$NOTARY_SECRETS/notary.env" ]; then
+    NOTARY_KEY_ID=$(sed -n 's/^NOTARY_KEY_ID=//p' "$NOTARY_SECRETS/notary.env" | tr -d '"[:space:]')
+    NOTARY_ISSUER=$(sed -n 's/^NOTARY_ISSUER=//p' "$NOTARY_SECRETS/notary.env" | tr -d '"[:space:]')
+    NOTARY_P8="$NOTARY_SECRETS/AuthKey_${NOTARY_KEY_ID}.p8"
+    [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER" ] && [ -f "$NOTARY_P8" ] \
+        || { echo "Abbruch: notary.env unvollstaendig oder $NOTARY_P8 fehlt." >&2; exit 1; }
+    NOTARY_ARGS=(--key "$NOTARY_P8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+    NOTARY_QUELLE="API-Schluessel $NOTARY_KEY_ID"
+fi
 notary_pruefen() {
-    xcrun notarytool history --keychain-profile "$NOTARY" >/dev/null 2>&1 && return 0
+    xcrun notarytool history "${NOTARY_ARGS[@]}" >/dev/null 2>&1 && { echo "== Notarisieren ueber $NOTARY_QUELLE =="; return 0; }
+    echo "Abbruch: Notarisieren ueber $NOTARY_QUELLE nicht moeglich (ungueltig oder nicht lesbar)." >&2
     echo "Abbruch: notarytool-Profil '$NOTARY' fehlt im Schluesselbund oder ist ungueltig." >&2
     echo "  Einmalig im Terminal: xcrun notarytool store-credentials $NOTARY --apple-id <apple-id> --team-id <TEAMID>" >&2
     exit 1
@@ -43,11 +60,11 @@ notary_pruefen() {
 notarisieren() {
     echo "== Notarisieren (dauert einige Minuten) =="
     local aus
-    aus=$(xcrun notarytool submit "$1" --keychain-profile "$NOTARY" --wait 2>&1) || true
+    aus=$(xcrun notarytool submit "$1" "${NOTARY_ARGS[@]}" --wait 2>&1) || true
     printf '%s\n' "$aus"
     # nicht per "| grep -q": das schliesst die Pipe frueh, pipefail meldet dann Fehler trotz Accepted
     [[ "$aus" == *"status: Accepted"* ]] \
-        || { echo "Abbruch: Apple hat $1 nicht angenommen (Log: xcrun notarytool log <id> --keychain-profile $NOTARY)." >&2; exit 1; }
+        || { echo "Abbruch: Apple hat $1 nicht angenommen (Log: xcrun notarytool log <id> mit $NOTARY_QUELLE)." >&2; exit 1; }
     xcrun stapler staple "$1"
     spctl --assess --type open --context context:primary-signature --verbose "$1"
 }

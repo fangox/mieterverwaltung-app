@@ -39,6 +39,18 @@ Architektur des Macs (MacBook Air → `arm64`, iMac → `x86_64`). Voraussetzung
    ```
    Das Passwort fragt das Tool selbst ab, es landet nur im Schlüsselbund.
 
+   **Besser für regelmäßige Releases: API-Schlüssel.** In App Store Connect › Benutzer und
+   Zugriff › Integrationen › App Store Connect API einen Teamschlüssel mit Rolle „Developer“
+   anlegen, `AuthKey_<KEY-ID>.p8` herunterladen (nur einmal möglich) und zusammen mit einer
+   `notary.env` in den Secrets-Ordner legen (Standard: `iCloud Drive/Claude/secrets/mieterverwaltung/`,
+   sonst `MV_NOTARY_SECRETS`):
+   ```
+   NOTARY_KEY_ID=<KEY-ID>
+   NOTARY_ISSUER=<Issuer-ID>
+   ```
+   Liegt `notary.env` dort, nimmt `build.sh` den Schlüssel statt des Schlüsselbund-Profils.
+   Läuft in jeder Shell und auf beiden Macs, verfällt nicht mit dem Apple-ID-Passwort.
+
 **Stand 2026-12-09:** Zertifikat „Developer ID Application: Ralf Fangmeier (RAN7Z8CFEH)“ samt
 Apple-Zwischenzertifikat G2 liegt im Schlüsselbund „Anmeldung“ des **MacBook Air** (gültig bis
 08.01.2028), Notarisierungs-Profil `mieterverwaltung` ebenfalls nur dort. Für Builds auf dem iMac
