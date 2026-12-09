@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}{{ m.name if m else 'Neuer Mieter' }} – Mietverwaltung{% endblock %}
+{% block content %}
+<style>
+  .jahr-warn { color: #b23b2e; font-size: 11px; font-weight: 600; margin-top: 3px; }
+</style>
+
+{# Aktueller Typ: aus Mieter-Datensatz oder Prefill (z.B. Stellplatz-Neu) #}
+{% set aktueller_typ = (m.typ if m else (prefill.typ if prefill else 'wohnung')) or 'wohnung' %}
+{% set ist_wohnung = aktueller_typ == 'wohnung' %}
+{% set kuendigungsfrist = (m.kuendigungsfrist_monate if m else (3 if ist_wohnung else 1)) %}
+{% set nk_pflichtig = (m.nk_pflichtig if m else (1 if ist_wohnung else 0)) %}
+
+<div class="toolbar">
+  <h2>
+    {% if m %}
+      {{ 'Mieter' if ist_wohnung else 'Stellplatz' }} bearbeiten
+    {% else %}
+      {{ 'Neuer Mieter' if ist_wohnung else 'Neuer Stellplatz / Garage' }}
+    {% endif %}
+  </h2>
+  {% if back %}
+    <a href="{{ url_for('liegenschaft_edit', lg_id=back) }}">← zurück zur Liegenschaft</a>
+  {% elif ist_wohnung %}
+    <a href="{{ url_for('mieter_list') }}">← zurück zur Liste</a>
+  {% else %}
+    <a href="{{ url_for('stellplatz_list') }}">← zurück zur Stellplatz-Liste</a>
+  {% endif %}
+</div>
+
+<form method="post" class="card">
+  <input type="hidden" name="action" value="save">
+  <input type="hidden" name="back" value="{{ back or '' }}">
+  <input type="hidden" name="from" value="{{ request.args.get('from', '') }}">
+  <input type="hidden" name="nk_pflichtig_form" value="1">
+  <div class="grid2">
+    <label>Typ
+      <select name="typ">
+        <option value="wohnung"    {% if aktueller_typ == 'wohnung'    %}selected{% endif %}>Wohnung</option>
+        <option value="stellplatz" {% if aktueller_typ == 'stellplatz' %}selected{% endif %}>Stellplatz</option>
+        <option value="garage"     {% if aktueller_typ == 'garage'     %}selected{% endif %}>Garage</option>
+      </select>
+    </label>
+    <label>Name *
+      <input name="name" required value="{{ (m.name if m else prefill.name if prefill else '') or '' }}">
+    </label>
+    <label>Liegenschaft <small style="font-weight:normal">(für NK-Abrechnung)</small>
+      {% if not m and aktive_liegenschaft %}
+        {# Neuanlage im Liegenschafts-Kontext: festgeschrieben #}
+        <div style="padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-soft);">
+          <strong>{{ aktive_liegenschaft }}</strong>
+          <small style="display:block;color:var(--muted);margin-top:2px;">
+            Wird automatisch dieser Liegenschaft zugeordnet. Zum Wechseln oben in der Navbar Liegenschaft umstellen.
+          </small>
+        </div>
+      {% else %}
+        <select name="liegenschaft">
+          <option value="">— keine —</option>
+          {% for l in liegenschaften %}
+          <option value="{{ l }}" {% if (m.liegenschaft if m else '') == l %}selected{% endif %}>{{ l }}</option>
+          {% endfor %}
+        </select>
+      {% endif %}
+    </label>
+    <label>Objekt / {% if ist_wohnung %}Wohnung{% else %}Stellplatz-Nr.{% endif %} <small style="font-weight:normal">(Freitext)</small>
+      <input name="objekt" value="{{ (m.objekt if m else '') or '' }}"
+             placeholder="{% if ist_wohnung %}z.B. Lindenstraße 12, EG{% else %}z.B. Garage 3, Hof Lindenstraße 12{% endif %}">
+    </label>
+    {% if ist_wohnung %}
+    <label>Wohneinheit <small style="font-weight:normal">(für Belegungs-Historie)</small>
+      <select name="wohneinheit_id" id="wohneinheit-select" onchange="weFillQm()">
+        <option value="">— keine Zuordnung —</option>
+        {% set ns = namespace(letzte_etage=None) %}
+        {% for we in wohneinheiten %}
+          {% if we.etage != ns.letzte_etage %}
+            {% if ns.letzte_etage is not none %}</optgroup>{% endif %}
+            <optgroup label="{% if we.etage == 'EG' %}Erdgeschoss{% else %}{{ we.etage }}. Etage{% endif %}">
+            {% set ns.letzte_etage = we.etage %}
+          {% endif %}
+        <option value="{{ we.id }}" data-qm="{{ we.qm }}" {% if (m.wohneinheit_id if m else '') == we.id %}selected{% endif %}>
+          {{ we.bezeichnung }} · {{ we.qm|eur }} qm
+        </option>
+        {% endfor %}
+        {% if wohneinheiten %}</optgroup>{% endif %}
+      </select>
+      <small style="font-weight:normal">
+        <a href="{{ url_for('wohneinheiten') }}" target="_blank">Wohneinheiten verwalten →</a>
+      </small>
+    </label>
+    {% endif %}
+    <label>IBAN (Auftraggeber)
+      <input name="iban" value="{{ (m.iban if m else prefill.iban if prefill else '') or '' }}" placeholder="DE…">
+    </label>
+    <label>Aliasnamen (kommagetrennt, für Auto-Match)
+      <input name="aliasnamen" value="{{ (m.aliasnamen if m else '') or '' }}" placeholder="Max Mustermann GmbH, M. Mustermann">
+    </label>
+    <label>Mietbeginn
+      <input type="date" name="mietbeginn" value="{{ (m.mietbeginn if m else '') or '' }}">
+    </label>
+    <label>Mietende
+      <input type="date" name="mietende" value="{{ (m.mietende if m else '') or '' }}">
+    </label>
+    <label>Kündigungsfrist (Monate)
+      <input type="number" min="0" max="12" step="1" name="kuendigungsfrist_monate" value="{{ kuendigungsfrist }}">
+    </label>
+    <label class="inline" style="align-self:end">
+      <input type="checkbox" name="nk_pflichtig" {% if nk_pflichtig %}checked{% endif %}>
+      NK-Abrechnungspflichtig
+      <small style="font-weight:normal">(Standard: Wohnung ja, Stellplatz/Garage nein)</small>
+    </label>
+    <label>Kaution (€) — vereinbarte Höhe
+      <input type="number" step="0.01" name="kaution_soll" value="{{ m.kaution_soll if m and m.kaution_soll else '' }}" placeholder="0,00">
+    </label>
+    <label>Kaution (€) — bereits erhalten <small style="font-weight:normal">(manuell, z.B. vor Datenerfassung)</small>
+      <input type="number" step="0.01" name="kaution_ist_manuell" value="{{ m.kaution_ist_manuell if m and m.kaution_ist_manuell else '' }}" placeholder="0,00">
+    </label>
+    {% if ist_wohnung %}
+    <label>Wohnfläche (m²) <small style="font-weight:normal">für NK-Abrechnung</small>
+      <input type="number" step="0.01" name="qm" id="qm-input" value="{{ m.qm if m and m.qm else '' }}" placeholder="0,00">
+    </label>
+    {% else %}
+    <input type="hidden" name="qm" value="{{ m.qm if m and m.qm else 0 }}">
+    {% endif %}
+    <label>Telefon <small style="font-weight:normal">(optional)</small>
+      <input name="telefon" value="{{ (m.telefon if m else '') or '' }}" placeholder="0211 …">
+    </label>
+    <label>E-Mail <small style="font-weight:normal">(optional)</small>
+      <input type="email" name="email" value="{{ (m.email if m else '') or '' }}" placeholder="…@…">
+    </label>
+  </div>
+  {% if not ist_wohnung %}
+  <label>Externe Anschrift <small style="font-weight:normal">(Mieter wohnt nicht in der Liegenschaft — Adresse für Kündigung/Schriftverkehr)</small>
+    <textarea name="extern_adresse" rows="2" placeholder="Vorname Nachname&#10;Straße Nr.&#10;PLZ Ort">{{ (m.extern_adresse if m else '') or '' }}</textarea>
+  </label>
+  <label>Hauptmieter (Verknüpfung mit einer Wohnung)
+    <small style="font-weight:normal">Wenn dieser Stellplatz/diese Garage von einem Wohnungs-Mieter gemietet wird, hier verknüpfen — Zahlungs-Zuordnung bevorzugt dann den Hauptmieter.</small>
+    <select name="parent_mieter_id">
+      <option value="">— keine Verknüpfung —</option>
+      {% for p in eltern_kandidaten %}
+      <option value="{{ p.id }}" {% if (m.parent_mieter_id if m else '') == p.id %}selected{% endif %}>
+        {{ p.name }}{% if p.objekt %} — {{ p.objekt }}{% endif %}
+      </option>
+      {% endfor %}
+    </select>
+  </label>
+  {% else %}
+  <input type="hidden" name="extern_adresse" value="{{ (m.extern_adresse if m else '') or '' }}">
+  <input type="hidden" name="parent_mieter_id" value="">
+  {% endif %}
+  <label>Notiz
+    <textarea name="notiz" rows="2">{{ (m.notiz if m else '') or '' }}</textarea>
+  </label>
+  {% if m %}
+  <label class="inline">
+    <input type="checkbox" name="aktiv" {% if m.aktiv %}checked{% endif %}> aktiv
+  </label>
+  {% endif %}
+
+  {% if not m %}
+  <fieldset>
+    <legend>Erste Mietkondition (optional)</legend>
+    <div class="grid2">
+      <label>Kaltmiete (€)
+        <input type="number" step="0.01" name="kaltmiete" placeholder="0,00">
+      </label>
+      <label>NK-Vorauszahlung (€)
+        <input type="number" step="0.01" name="nk_vorauszahlung" placeholder="0,00">
+      </label>
+      <span aria-hidden="true"></span>
+      <label>HK-Vorauszahlung (€)
+        <input type="number" step="0.01" name="hk_vorauszahlung" placeholder="0,00">
+      </label>
+    </div>
+  </fieldset>
+  {% endif %}
+
+  <div class="actions">
+    <button class="btn btn-primary">Speichern</button>
+  </div>
+</form>
+
+{% if m %}
+
+{% if aktuelle_kalt > 0 and m.qm and m.qm > 0 %}
+<section class="card">
+  <h3 style="margin-top:0">Kennzahlen</h3>
+  <div style="display:flex; gap:24px; flex-wrap:wrap; align-items:baseline;">
+    <div>
+      <div class="hint" style="margin:0">qm-Preis kalt</div>
+      <div style="font-size:24px; font-weight:700;">{{ (aktuelle_kalt / m.qm)|eur }} €/m²</div>
+    </div>
+    <div>
+      <div class="hint" style="margin:0">Kaltmiete</div>
+      <div style="font-size:18px;">{{ aktuelle_kalt|eur }} €</div>
+    </div>
+    <div>
+      <div class="hint" style="margin:0">Wohnfläche</div>
+      <div style="font-size:18px;">{{ m.qm|eur }} m²</div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if erhoehung_prozent and erhoehung_prozent > 0 and aktuelle_kalt > 0 %}
+{% set neu_kalt = aktuelle_kalt * (1 + erhoehung_prozent / 100.0) %}
+{% set diff = neu_kalt - aktuelle_kalt %}
+<section class="card" style="border-left:4px solid var(--accent);">
+  <h3 style="margin-top:0">Geplante Mieterhöhung — {{ m.liegenschaft }}</h3>
+  <div style="display:flex; gap:24px; flex-wrap:wrap; align-items:baseline;">
+    <div>
+      <div class="hint" style="margin:0">aktuelle Kaltmiete</div>
+      <div style="font-size:20px; font-weight:600;">{{ aktuelle_kalt|eur }} €</div>
+    </div>
+    <div style="font-size:20px; color:var(--muted);">→</div>
+    <div>
+      <div class="hint" style="margin:0">neu bei +{{ '%.2f'|format(erhoehung_prozent) }} %</div>
+      <div style="font-size:24px; font-weight:700; color:var(--accent);">{{ neu_kalt|eur }} €</div>
+    </div>
+    <div>
+      <div class="hint" style="margin:0">Differenz</div>
+      <div style="font-size:20px; font-weight:600; color:var(--accent);">+{{ diff|eur }} €</div>
+    </div>
+  </div>
+  <p class="hint" style="margin-top:12px; margin-bottom:0;">
+    Erhöhungs-Prozentsatz pro Liegenschaft konfigurierbar
+    <a href="{{ url_for('liegenschaften') }}">(Liegenschaften)</a>.
+    Wert ist nur eine Vorschau — die Erhöhung wird erst aktiv, wenn du sie unten als neue Kondition einträgst.
+  </p>
+</section>
+{% endif %}
+
+{% if ist_wohnung and kinder %}
+<section class="card">
+  <h3>Verknüpfte Stellplätze &amp; Garagen</h3>
+  <p class="hint">
+    Diese Stellplätze/Garagen sind diesem Wohnungs-Mieter zugeordnet — bei mehrdeutigen
+    Zahlungs-Treffern (gleicher Name) gewinnt diese Wohnung automatisch.
+  </p>
+  <table class="list">
+    <thead>
+      <tr><th>Name</th><th>Typ</th><th>Objekt</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for k in kinder %}
+      <tr {% if not k.aktiv %}class="muted"{% endif %}>
+        <td><a href="{{ url_for('mieter_edit', mieter_id=k.id) }}">{{ k.name }}</a></td>
+        <td>{{ 'Garage' if k.typ == 'garage' else 'Stellplatz' }}</td>
+        <td>{{ k.objekt or '' }}</td>
+        <td>{% if k.aktiv %}aktiv{% else %}<span class="badge">inaktiv</span>{% endif %}</td>
+        <td><a href="{{ url_for('mieter_edit', mieter_id=k.id) }}">bearbeiten</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="card">
+  <h3>Nachzahlung verteilen</h3>
+  <p class="hint">
+    Verteilt einen Betrag automatisch auf alle Monate mit Unterdeckung (chronologisch).
+    Ein Restbetrag wird dem aktuellen Monat zugebucht.
+  </p>
+  <form method="post" action="{{ url_for('nachzahlung_verteilen', mieter_id=m.id) }}"
+        class="row-form" style="grid-template-columns:1fr 1fr 2fr auto; border:none; padding:0; margin:0">
+    <input type="hidden" name="back" value="{{ back or '' }}">
+    <label>Betrag (€)
+      <input type="number" step="0.01" name="betrag" placeholder="0,00" required>
+    </label>
+    <label>Buchungsdatum
+      <input type="date" name="buchungsdatum" value="{{ heute }}">
+    </label>
+    <label>Zweck / Notiz
+      <input name="zweck" placeholder="z.B. Nachzahlung Mietrückstand">
+    </label>
+    <button class="btn btn-primary" style="align-self:end">Verteilen</button>
+  </form>
+</section>
+
+<section class="card" id="konditionen" style="scroll-margin-top:80px">
+  <h3 style="display:flex; align-items:center; gap:12px; flex-wrap:wrap">
+    Miete &amp; Betriebskosten (zeitlicher Verlauf)
+    <a class="btn btn-small no-print" href="{{ url_for('zahlungsverlauf', mieter_id=m.id) }}">📅 Zahlungsverlauf (Soll/Ist je Monat)</a>
+  </h3>
+  <p class="hint">
+    Lege fest, ab wann welche Kaltmiete + NK-Vorauszahlung gilt. <strong>Bei Mieterhöhung oder NK-Anpassung</strong>
+    einfach unten einen neuen Eintrag mit dem neuen Gültigkeitsdatum hinzufügen — der alte Eintrag bleibt für die
+    Vergangenheit gültig. Bestehende Werte (inkl. „gültig ab") können in der Zeile direkt geändert und gespeichert werden.
+  </p>
+
+  {% if konditionen %}
+  {# Pro Zeile zwei kleine Forms (save / delete) — Inputs werden via form="..." referenziert #}
+  {% for k in konditionen %}
+    <form method="post" id="kform-save-{{k.id}}" style="display:none">
+      <input type="hidden" name="action" value="kondition_save">
+      <input type="hidden" name="kondition_id" value="{{ k.id }}">
+    </form>
+    <form method="post" id="kform-del-{{k.id}}" style="display:none"
+          onsubmit="return confirm('Diese Kondition wirklich löschen?')">
+      <input type="hidden" name="action" value="kondition_del">
+      <input type="hidden" name="kondition_id" value="{{ k.id }}">
+    </form>
+  {% endfor %}
+  <table class="list kondtab">
+    <thead><tr><th>gültig ab</th><th>gültig bis</th><th>Kaltmiete</th><th>NK-Vorauszahlung</th><th>HK-Vorauszahlung</th><th>Summe</th><th>Notiz</th><th></th></tr></thead>
+    <tbody>
+      {% for k in konditionen %}
+      {# konditionen kommt ASC sortiert (älteste oben, aktuelle unten). Nachfolger im Array = jüngere Periode.
+         gueltig_bis = gueltig_ab der DARUNTER liegenden Zeile - 1 Tag (also loop.index0 + 1).
+         Letzte Zeile (= aktuelle Periode) hat keinen Nachfolger → "aktuell". #}
+      {% set bis_kond = konditionen[loop.index0 + 1] if loop.index0 < (konditionen|length - 1) else None %}
+      {% set jahr_ok = k.gueltig_ab >= "2000-01-01" and k.gueltig_ab <= "2100-12-31" %}
+      {% set dublette = bis_kond and bis_kond.gueltig_ab <= k.gueltig_ab %}
+      <tr{% if not jahr_ok or dublette %} class="row-warn"{% endif %}>
+        <td><input type="date" name="gueltig_ab" form="kform-save-{{k.id}}"
+             min="2000-01-01" max="2100-12-31" value="{{ k.gueltig_ab }}" required>
+          {% if not jahr_ok %}<div class="jahr-warn">⚠ Jahr prüfen – Tippfehler? (z. B. 2025 statt 0025)</div>
+          {% elif dublette %}<div class="jahr-warn">⚠ gleiches „gültig ab" wie eine andere Zeile – diese Zeile löschen</div>{% endif %}
+        </td>
+        <td class="muted">
+          {% if not jahr_ok or dublette %}
+            <span class="jahr-warn">⚠</span>
+          {% elif bis_kond %}
+            {{ bis_kond.gueltig_ab|tagvorher|dedeu }}
+          {% else %}
+            <strong>aktuell</strong>
+          {% endif %}
+        </td>
+        <td><input type="number" step="0.01" name="kaltmiete" form="kform-save-{{k.id}}" value="{{ k.kaltmiete }}" required></td>
+        <td><input type="number" step="0.01" name="nk_vorauszahlung" form="kform-save-{{k.id}}" value="{{ k.nk_vorauszahlung }}" required></td>
+        <td><input type="number" step="0.01" name="hk_vorauszahlung" form="kform-save-{{k.id}}" value="{{ k.hk_vorauszahlung or 0 }}" required>
+          <div class="vz-nkhk" title="NK-Vorauszahlung + HK-Vorauszahlung (für die Betriebskostenabrechnung)"
+               style="font-size:11px;color:#777;text-align:right;margin-top:3px">NK+HK {{ ((k.nk_vorauszahlung or 0)+(k.hk_vorauszahlung or 0))|eur }} €</div></td>
+        <td class="r"><strong>{{ ((k.kaltmiete or 0)+(k.nk_vorauszahlung or 0)+(k.hk_vorauszahlung or 0))|eur }} €</strong></td>
+        <td><input name="notiz" form="kform-save-{{k.id}}" value="{{ k.notiz or '' }}" placeholder="z.B. Erhöhung 03/2026"></td>
+        <td class="nowrap">
+          <button class="btn btn-small" form="kform-save-{{k.id}}">speichern</button>
+          <button class="btn btn-small btn-link" form="kform-del-{{k.id}}">löschen</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <div class="empty-state kompakt">
+  {{ ic.i('zahlungen', 22) }}
+  <h3>Noch keine Kondition erfasst</h3>
+  <p>Ohne Kondition gibt es kein Soll: Das Dashboard kann für diesen Mieter weder
+     offene Mieten noch einen Saldo zeigen. Lege unten die erste an.</p>
+</div>
+  {% endif %}
+
+  <h4 style="margin-top:24px">+ Mieterhöhung / Anpassung eintragen</h4>
+  <p class="hint">Vorbelegt mit den aktuellen Werten — nur das neue „gültig ab"-Datum und die geänderten Beträge anpassen.</p>
+  {% set letzte = konditionen[-1] if konditionen else None %}
+  <form method="post" class="row-form row-form-6">
+    <input type="hidden" name="action" value="kondition_add">
+    <label>gültig ab <input type="date" name="gueltig_ab" required value="{{ vorschlag_naechster_monat }}"></label>
+    <label>Kaltmiete <input type="number" step="0.01" name="kaltmiete" required value="{{ letzte.kaltmiete if letzte else '' }}"></label>
+    <label>NK-Vorauszahlung <input type="number" step="0.01" name="nk_vorauszahlung" required value="{{ letzte.nk_vorauszahlung if letzte else '' }}"></label>
+    <label>HK-Vorauszahlung <input type="number" step="0.01" name="hk_vorauszahlung" required value="{{ letzte.hk_vorauszahlung if letzte else '' }}"></label>
+    <label>Notiz <input name="notiz" placeholder="z.B. Erhöhung lt. Schreiben 03/2026"></label>
+    <button class="btn btn-primary">+ Hinzufügen</button>
+  </form>
+</section>
+
+<form method=”post” class=”danger” onsubmit=”return confirm('Mieter inkl. Konditionen wirklich löschen? Zugeordnete Zahlungen bleiben erhalten (werden auf „nicht zugeordnet” gesetzt).')”>
+  <input type=”hidden” name=”action” value=”delete_mieter”>
+  <button class=”btn btn-danger”>Mieter löschen</button>
+</form>
+{% endif %}
+
+<script>
+function weFillQm() {
+  var sel = document.getElementById('wohneinheit-select');
+  var qmInput = document.getElementById('qm-input');
+  if (!sel || !qmInput) return;
+  var opt = sel.options[sel.selectedIndex];
+  var qm = opt ? opt.getAttribute('data-qm') : null;
+  // qm nur setzen, wenn eine Einheit gewaehlt wurde und qm hinterlegt ist.
+  // Bestehenden Wert nur ueberschreiben, wenn Feld leer ODER 0 ist —
+  // sonst nachfragen, damit eine bewusste Abweichung nicht verlorengeht.
+  if (qm && parseFloat(qm) > 0) {
+    var cur = parseFloat((qmInput.value || '0').replace(',', '.')) || 0;
+    if (cur === 0 || cur === parseFloat(qm) ||
+        confirm('Wohnfläche auf ' + qm + ' m² (laut Wohneinheit) setzen? Aktuell: ' + (qmInput.value || '0'))) {
+      qmInput.value = qm;
+    }
+  }
+}
+</script>
+
+{% endblock %}

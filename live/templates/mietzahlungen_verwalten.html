@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mietzahlungen verwalten und offene Mieten früh erkennen</title>
+<meta name="description" content="Wie Vermieter Mietzahlungen strukturiert verwalten und offene Mieten früh erkennen. Monatsübersicht, Zahlungszuordnung, Rückstandsverfolgung erklärt.">
+<link rel="canonical" href="https://mieterverwaltung.org/mietzahlungen-verwalten">
+<link rel="icon" href="/static/favicon.png" type="image/png">
+<meta name="theme-color" content="#14202D">
+<meta property="og:title" content="Mietzahlungen verwalten und offene Mieten früh erkennen">
+<meta property="og:description" content="Mietzahlungen im Überblick behalten, offene Mieten früh erkennen – so geht's für private Vermieter.">
+<meta property="og:url" content="https://mieterverwaltung.org/mietzahlungen-verwalten">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="de_DE">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"Article","headline":"Mietzahlungen verwalten und offene Mieten früh erkennen","description":"Wie Vermieter Mietzahlungen strukturiert verwalten, Zahlungen zuordnen und Rückstände frühzeitig erkennen.","author":{"@type":"Organization","name":"fangox – software & web services","url":"https://fangox.com"},"publisher":{"@type":"Organization","name":"Mieterverwaltung.org","url":"https://mieterverwaltung.org"},"mainEntityOfPage":"https://mieterverwaltung.org/mietzahlungen-verwalten"}</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Wie behalte ich Mietzahlungen im Blick?","acceptedAnswer":{"@type":"Answer","text":"Mit einer zentralen Übersicht aller Mieter, Mietmonate und Zahlungseingänge – am besten als Soll/Ist-Matrix pro Monat."}},{"@type":"Question","name":"Reicht Excel für die Mietzahlungsverwaltung aus?","acceptedAnswer":{"@type":"Answer","text":"Für einzelne Mietverhältnisse oft ja. Bei mehreren Objekten wird eine spezialisierte Lösung deutlich übersichtlicher."}},{"@type":"Question","name":"Wann sollte ich offene Mieten nachverfolgen?","acceptedAnswer":{"@type":"Answer","text":"Je früher Rückstände erkannt werden, desto einfacher lassen sich Missverständnisse und Zahlungsprobleme klären."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Startseite","item":"https://mieterverwaltung.org/"},{"@type":"ListItem","position":2,"name":"Mietzahlungen verwalten","item":"https://mieterverwaltung.org/mietzahlungen-verwalten"}]}</script>
+<link rel="stylesheet" href="/static/basis.css?v=2">
+<link rel="stylesheet" href="/static/seite.css?v=1">
+{% include "_matomo.html" %}
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptnavigation">
+    <div class="wrap">
+        <a class="logo" href="/" aria-label="Mieterverwaltung.org Startseite">
+            <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
+            <span>Mieterverwaltung<b>.org</b></span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="/#features">Funktionen</a></li>
+            <li><a href="/#vv">Anlage V</a></li>
+            <li><a href="/#preise">Open Source</a></li>
+            <li class="opt"><a href="/ratgeber">Ratgeber</a></li>
+            <li class="opt"><a href="/hilfe/">Hilfe</a></li>
+            <li><a href="/live">Live-Demo</a></li>
+            <li><a class="btn btn-ink btn-small" href="/download">Herunterladen</a></li>
+        </ul>
+    </div>
+</nav>
+
+<section id="inhalt" class="page-hero">
+  <div class="wrap">
+    <div class="breadcrumb"><a href="/">Startseite</a> <span>›</span> <span>Mietzahlungen verwalten</span></div>
+    <h1>Mietzahlungen verwalten und offene Mieten früh erkennen</h1>
+    <p class="lead">Mit jeder zusätzlichen Wohnung steigt der Aufwand. <b>Wer hat bezahlt? Welche Miete fehlt?</b> Eine strukturierte Übersicht ersetzt das manuelle Durchsuchen von Kontoauszügen.</p>
+    <a href="/#kontakt" class="btn btn-primary">Kostenlos starten</a>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="content-grid">
+    <article class="article">
+
+      <div class="kurzantwort">
+        <p><strong>Kurzantwort:</strong> Mietzahlungen lassen sich am übersichtlichsten in einer Soll/Ist-Matrix verwalten – eine Zeile pro Mieter, eine Spalte pro Monat, farblich als bezahlt, offen oder teilweise markiert. Ab 4–5 Mietverhältnissen lohnt sich eine Software, die Kontoauszüge automatisch importiert und Zahlungen zuordnet.</p>
+      </div>
+
+      <h2 id="problem">Das Problem mit wachsenden Beständen</h2>
+      <p>Wer mehrere Mietverhältnisse betreut, kennt das Problem: Mit jeder zusätzlichen Wohnung steigt der Aufwand, den Überblick zu behalten. Schnell stellt sich die Frage: Wer hat bereits bezahlt? Welche Miete fehlt noch? Und welche Zahlung muss noch einem Mieter zugeordnet werden?</p>
+      <p>Viele Vermieter beginnen mit Excel-Tabellen. Das funktioniert bei wenigen Mietern oft gut. Mit steigender Anzahl an Mietverhältnissen werden Tabellen jedoch schnell unübersichtlich. Offene Zahlungen werden übersehen, Rückstände fallen zu spät auf und die Zuordnung einzelner Zahlungseingänge kostet unnötig Zeit.</p>
+
+      <h2 id="monatsübersicht">Die Monatsübersicht als zentrales Werkzeug</h2>
+      <p>Eine strukturierte Mietverwaltung hilft dabei, alle Mietzahlungen in einer zentralen Übersicht zu erfassen. Offene, teilweise bezahlte und vollständig bezahlte Mieten lassen sich auf einen Blick erkennen. Dadurch können Rückstände frühzeitig identifiziert und notwendige Schritte rechtzeitig eingeleitet werden.</p>
+      <p>Besonders hilfreich ist eine Monatsübersicht, die alle Mietverhältnisse gemeinsam darstellt. Vermieter erkennen sofort, wo Handlungsbedarf besteht und welche Einnahmen bereits eingegangen sind.</p>
+      <p><a href="/" style="color:var(--blue)">Mieterverwaltung.org</a> zeigt alle Zahlungen in einer farbcodierten Soll/Ist-Matrix: Grün = vollständig bezahlt, Gelb = teilweise, Rot = offen. Der Importassistent ordnet Kontoauszug-CSV-Dateien automatisch den richtigen Mietern zu.</p>
+
+      <h2 id="zuordnung">Zahlungen automatisch zuordnen</h2>
+      <p>Ein typisches Problem bei wachsenden Beständen: Die Kontoauszug-Buchung „Müller 680" könnte Wohnung 1 oder 3 sein – besonders wenn Teilzahlungen kommen oder Mieter und Nebenkosten getrennt überweisen.</p>
+      <p>Eine automatische Zahlungszuordnung arbeitet mit mehreren Erkennungsmerkmalen:</p>
+      <ul>
+        <li><strong>IBAN des Absenders</strong> – eindeutig, wenn der Mieter immer vom gleichen Konto überweist</li>
+        <li><strong>Name im Verwendungszweck</strong> – Fuzzy-Matching erkennt auch „H. Müller" als „Hans Müller"</li>
+        <li><strong>Betragshöhe</strong> – als Tiebreaker bei mehreren möglichen Mietern</li>
+      </ul>
+      <p>Nicht automatisch zugeordnete Buchungen landen in einer Warteschlange und können mit einem Klick dem richtigen Mieter zugewiesen werden.</p>
+
+      <h2 id="rückstände">Rückstände frühzeitig erkennen</h2>
+      <p>Für private Vermieter und kleine Hausverwaltungen bedeutet das weniger Verwaltungsaufwand und mehr Transparenz über die laufenden Mieteinnahmen.</p>
+      <p>Je früher Rückstände erkannt werden, desto einfacher lassen sich Missverständnisse und Zahlungsprobleme klären. Was tun, wenn ein Mieter nicht zahlt? Mehr dazu im Artikel <a href="/mieter-zahlt-nicht" style="color:var(--blue)">Mieter zahlt nicht – Was Vermieter tun können</a>.</p>
+
+      <h2 id="faq">Häufige Fragen</h2>
+      <details class="faq-item"><summary>Wie behalte ich Mietzahlungen im Blick?</summary><div class="faq-body">Mit einer zentralen Übersicht aller Mieter, Mietmonate und Zahlungseingänge – am besten als Soll/Ist-Matrix pro Monat, in der bezahlte Mieten grün, offene Mieten rot markiert sind.</div></details>
+      <details class="faq-item"><summary>Reicht Excel für die Mietzahlungsverwaltung aus?</summary><div class="faq-body">Für einzelne Mietverhältnisse oft ja. Bei mehreren Objekten wird eine spezialisierte Lösung deutlich übersichtlicher – besonders wenn Kontoauszüge automatisch importiert und Zahlungen zugeordnet werden sollen.</div></details>
+      <details class="faq-item"><summary>Wann sollte ich offene Mieten nachverfolgen?</summary><div class="faq-body">Je früher Rückstände erkannt werden, desto einfacher lassen sich Missverständnisse und Zahlungsprobleme klären. Idealerweise prüft man die Zahlungseingänge wöchentlich oder nach jedem Kontoauszug-Import.</div></details>
+
+      <div class="cta-block cta-block--dunkel">
+        <h3>Mietzahlungen in der Praxis ansehen</h3>
+        <p>In der Live-Demo siehst du die Soll/Ist-Matrix und den CSV-Import direkt im Browser.</p>
+        <a href="/#kontakt" class="btn btn-primary">Kostenlos starten</a>
+      </div>
+
+    </article>
+    <aside class="sidebar">
+      <div class="sidebar-card">
+        <h3>Selbst ausprobieren</h3>
+        <p>Die Live-Demo zeigt alle Funktionen, ohne Anmeldung. Die App ist für eine Liegenschaft mit 3 Einheiten kostenlos.</p>
+        <a href="/live" class="btn btn-primary">Live-Demo öffnen</a>
+      </div>
+      <div class="sidebar-card" style="background:var(--gray-50)">
+        <h3>Auf dieser Seite</h3>
+        <ul class="toc">
+          <li><a href="#problem">Das Problem mit wachsenden Beständen</a></li>
+          <li><a href="#monatsübersicht">Die Monatsübersicht</a></li>
+          <li><a href="#zuordnung">Zahlungen automatisch zuordnen</a></li>
+          <li><a href="#rückstände">Rückstände frühzeitig erkennen</a></li>
+          <li><a href="#faq">Häufige Fragen</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-card">
+        <h3>Weitere Artikel</h3>
+        <ul class="toc">
+          <li><a href="/mieter-zahlt-nicht">Mieter zahlt nicht</a></li>
+          <li><a href="/excel-alternative-fuer-vermieter">Excel-Alternative</a></li>
+          <li><a href="/nebenkostenabrechnung-software">Nebenkostenabrechnung</a></li>
+          <li><a href="/ratgeber-fuer-private-vermieter">Ratgeber Vermieter</a></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<footer>
+    <div class="wrap">
+        <div class="fgrid">
+            <div>
+                <a class="logo" href="/" aria-label="Mieterverwaltung.org Startseite">
+                    <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
+                    <span>Mieterverwaltung<b>.org</b></span>
+                </a>
+                <p>Vermieter-Software für private Vermieter und kleine Hausverwaltungen, von der Miete bis zur Anlage&nbsp;V. Kostenlos und Open Source.</p>
+            </div>
+            <div>
+                <h3>Software</h3>
+                <ul>
+                    <li><a href="/vermieter-software">Vermieter-Software</a></li>
+                    <li><a href="/mietzahlungen-verwalten">Mietzahlungen verwalten</a></li>
+                    <li><a href="/nebenkostenabrechnung-software">Nebenkostenabrechnung</a></li>
+                    <li><a href="/techem-heizkostenabrechnung-einlesen">Techem-Abrechnung einlesen</a></li>
+                    <li><a href="/#vv">Anlage V / V+V</a></li>
+                    <li><a href="/excel-alternative-fuer-vermieter">Excel-Alternative</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Ressourcen</h3>
+                <ul>
+                    <li><a href="/ratgeber">Ratgeber</a></li>
+                    <li><a href="/notion-mieterverwaltung">Notion-Dashboard (gratis)</a></li>
+                    <li><a href="/faq">Fragen und Antworten</a></li>
+                    <li><a href="/hilfe/">Hilfe und Dokumentation</a></li>
+                    <li><a href="https://fangox.com" rel="noopener">fangox.com</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Kontakt</h3>
+                <ul>
+                    <li><a href="/download">App herunterladen</a></li>
+                    <li><a href="/#kontakt">Anpassung anfragen</a></li>
+                    <li><a href="/live">Live-Demo</a></li>
+                    <li><a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a></li>
+                    <li><a href="tel:+4915751737131">+49 157 5173 7131</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="legal-row">
+            <span>© 2026 fangox · software &amp; web services</span>
+            <ul>
+                <li><a href="/impressum">Impressum</a></li>
+                <li><a href="/datenschutz">Datenschutz</a></li>
+            </ul>
+        </div>
+    </div>
+</footer>
+</body>
+</html>

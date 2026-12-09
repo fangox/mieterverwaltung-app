@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Belegarchiv {{ jahr }}{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <h2>Belegarchiv {{ jahr }}</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <select name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}
+        <option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" onchange="this.form.submit()">
+      <option value="alle" {% if status == 'alle' %}selected{% endif %}>alle</option>
+      <option value="offen" {% if status == 'offen' %}selected{% endif %}>offen</option>
+      <option value="erledigt" {% if status == 'erledigt' %}selected{% endif %}>zugeordnet</option>
+      <option value="storniert" {% if status == 'storniert' %}selected{% endif %}>storniert</option>
+    </select>
+    <input name="q" value="{{ q }}" placeholder="Suche – auch im Belegtext"
+           style="padding:6px 10px; border:1px solid var(--border); border-radius:6px; width:220px">
+    <button class="btn btn-small">Filtern</button>
+  </form>
+  <span style="margin-left:auto">
+    <a class="btn btn-small" href="{{ url_for('beleg_eingang') }}">Belege scannen</a>
+  </span>
+</div>
+
+<p class="hint">
+  Jeder Beleg liegt unverändert im Archiv und ist über seinen SHA-256-Fingerabdruck
+  gesichert. Die Suche geht auch durch den erkannten Belegtext — „Dachrinne“ findet die
+  Handwerkerrechnung, ohne dass du sie benannt hast.
+  Aufbewahrungsfrist: 10 Jahre. Die
+  <a href="{{ url_for('datev_verfahrensdoku') }}">Verfahrensdokumentation</a> beschreibt,
+  wie das hier abläuft — die verlangt das Finanzamt bei gescannten Belegen.
+</p>
+
+<table class="tabelle">
+  <thead>
+    <tr>
+      <th>Beleg-Nr.</th><th>Datum</th><th style="text-align:right">Betrag</th>
+      <th>Lieferant</th><th>Kategorie</th><th>Liegenschaft</th>
+      <th>Buchung</th><th>Status</th><th>Datei</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for e in liste %}
+      {% set b = e.b %}
+      <tr {% if b.status == 'storniert' %}style="opacity:.5; text-decoration:line-through"{% endif %}>
+        <td><a href="{{ url_for('beleg_detail', beleg_id=b.id) }}">{{ b.beleg_nr }}</a></td>
+        <td>{{ b.beleg_datum or '–' }}</td>
+        <td style="text-align:right; font-variant-numeric:tabular-nums">
+          {{ '%.2f'|format(b.betrag)|replace('.', ',') if b.betrag else '–' }}</td>
+        <td>{{ b.lieferant or '–' }}</td>
+        <td>{{ kat_by_key.get(b.kategorie, {}).get('label', '–') if b.kategorie else '–' }}</td>
+        <td>{{ b.liegenschaft or '–' }}</td>
+        <td>{% if e.n_links %}{{ e.n_links }} ✓{% else %}<span style="color:var(--muted)">offen</span>{% endif %}</td>
+        <td>
+          {% if not e.unveraendert %}
+            <span class="warnung" title="Die Datei stimmt nicht mehr mit dem gespeicherten Fingerabdruck überein">⚠ geprüft: abweichend</span>
+          {% else %}
+            <span style="color:var(--muted)">unverändert</span>
+          {% endif %}
+        </td>
+        <td><a href="{{ url_for('beleg_datei', beleg_id=b.id) }}" target="_blank">öffnen</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" style="color:var(--muted)">Keine Belege gefunden.</td></tr>
+    {% endfor %}
+  </tbody>
+  {% if liste %}
+  <tfoot>
+    <tr>
+      <th colspan="2">{{ liste|length }} Beleg(e)</th>
+      <th style="text-align:right">{{ '%.2f'|format(summe)|replace('.', ',') }}</th>
+      <th colspan="6"></th>
+    </tr>
+  </tfoot>
+  {% endif %}
+</table>
+
+<style>.warnung { color:#b3261e; font-size:12px; }</style>
+{% endblock %}

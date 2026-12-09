@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Zahlungen aufräumen – Mietverwaltung{% endblock %}
+
+{% block content %}
+<div class="toolbar no-print">
+  <h2>Zahlungen aufräumen</h2>
+  <a class="btn btn-small" href="{{ url_for('zahlungen') }}" style="margin-left:auto">← zu den Zahlungen</a>
+</div>
+
+<p class="hint">
+  Entfernt importierte Zahlungen dauerhaft. Praktisch, wenn der Bank-Export immer den
+  <strong>kompletten Zeitraum</strong> mitbringt und du alte Jahrgänge nicht brauchst.
+  Kombinierbar. <strong>Vor dem Löschen wird automatisch ein DB-Backup angelegt</strong>
+  (<code>data/backups/</code>). Konditionen, Mieter und Abrechnungen bleiben unberührt –
+  gelöscht werden nur Einträge aus der Zahlungsliste.
+</p>
+
+<form method="get" class="card" style="max-width:620px; padding:16px; display:grid; gap:14px">
+  <label style="display:grid; gap:4px">
+    <span><strong>Alles vor Jahr löschen</strong></span>
+    <span style="display:inline-flex; align-items:center; gap:8px">
+      <input type="number" name="vor_jahr" min="2000" max="{{ aktuelles_jahr }}" step="1"
+             value="{{ vor_jahr or '' }}" placeholder="z.B. {{ aktuelles_jahr - 1 }}" style="width:120px">
+      <span class="muted">Zahlungen mit Zuordnungs-/Buchungsjahr <em>kleiner</em> als dieses Jahr.</span>
+    </span>
+  </label>
+  <label style="display:inline-flex; align-items:center; gap:8px">
+    <input type="checkbox" name="nur_unzugeordnet" value="1" {% if nur_unzugeordnet %}checked{% endif %}>
+    <span>nur <strong>unzugeordnete</strong> löschen (keinem Mieter zugewiesen)</span>
+  </label>
+  <label style="display:inline-flex; align-items:center; gap:8px">
+    <input type="checkbox" name="kaution_mit" value="1" {% if not kaution_behalten %}checked{% endif %}>
+    <span>auch <strong>Kautionszahlungen</strong> löschen
+      <span class="muted">(sonst bleiben Kautionen erhalten – empfohlen, weil sie bis zum Auszug gebraucht werden)</span></span>
+  </label>
+  <div>
+    <button class="btn btn-primary" type="submit">Vorschau</button>
+  </div>
+</form>
+
+{% if vorschau is not none %}
+  <div class="card" style="max-width:620px; margin-top:16px; padding:16px; border-left:4px solid #b23b2e">
+    {% if vorschau.n == 0 %}
+      <p style="margin:0">Mit diesen Filtern würde <strong>nichts</strong> gelöscht.</p>
+    {% else %}
+      <p style="margin:0 0 10px">
+        Es würden <strong>{{ vorschau.n }}</strong> Zahlung(en) gelöscht
+        (Summe {{ vorschau.summe|eur }} €).
+        {% if vor_jahr %}<br>Filter: alles vor {{ vor_jahr }}{% if nur_unzugeordnet %} und nur unzugeordnete{% endif %}.
+        {% elif nur_unzugeordnet %}<br>Filter: nur unzugeordnete.{% endif %}
+        {% if kaution_behalten %}<br><span style="color:#1a7d4d">Kautionszahlungen bleiben erhalten.</span>
+        {% else %}<br><span style="color:#b23b2e">Achtung: Kautionszahlungen werden mit gelöscht.</span>{% endif %}
+      </p>
+      <form method="post" onsubmit="return confirm('{{ vorschau.n }} Zahlung(en) endgültig löschen? Ein Backup wird vorher angelegt.')">
+        <input type="hidden" name="vor_jahr" value="{{ vor_jahr or '' }}">
+        <input type="hidden" name="nur_unzugeordnet" value="{{ 1 if nur_unzugeordnet else '' }}">
+        <input type="hidden" name="kaution_mit" value="{{ 1 if not kaution_behalten else '' }}">
+        <label style="display:inline-flex; align-items:center; gap:8px; margin-bottom:10px">
+          <input type="checkbox" name="confirm" value="1" required>
+          <span>Ja, diese {{ vorschau.n }} Zahlung(en) endgültig löschen.</span>
+        </label><br>
+        <button class="btn" style="background:#b23b2e; color:#fff" type="submit">🗑 Endgültig löschen</button>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

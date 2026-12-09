@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Statistik – Mietverwaltung{% endblock %}
+
+{% macro fmt(n) -%}
+  {{ "{:,.0f}".format(n).replace(",", ".") }}
+{%- endmacro %}
+
+{% block content %}
+<div class="toolbar no-print">
+  <h2>Mieteinnahmen {{ jahr }}</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center;">
+    <label for="jahr">Jahr:</label>
+    <select id="jahr" name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}
+        <option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <span style="display:inline-flex; gap:8px; margin-left:auto;">
+    <button type="button" class="btn btn-small" onclick="window.print()">🖨 Drucken</button>
+    <a class="btn btn-small" href="{{ url_for('statistik_export', jahr=jahr) }}">⬇ CSV-Export</a>
+  </span>
+</div>
+
+<h2 class="print-only" style="display:none">Mieteinnahmen {{ jahr }}</h2>
+
+<p class="hint">
+  Aktive Mieter, gruppiert nach Liegenschaft. Pro Zelle:
+  <strong>Kaltmiete</strong> oben, darunter <span class="val-nk-demo">Betriebskosten
+  (NK + HK)</span>.
+  <span class="prognose">Hellgraue Monate</span> sind Prognosen
+  (aktueller Monat und Zukunft); sie nehmen an, dass die aktuellen Mietverhältnisse
+  fortbestehen.
+</p>
+
+{% if not gruppen %}
+  <div class="empty-state">
+  {{ ic.i('statistik', 30) }}
+  <h3>Keine aktiven Mieter</h3>
+  <p>Die Prognose rechnet mit den Konditionen aktiver Mietverhältnisse.
+     Prüfe die eingestellte Liegenschaft oben links.</p>
+</div>
+{% endif %}
+
+{% for gruppe in gruppen %}
+  <section class="stat-section">
+    <h3>{{ gruppe.name }}</h3>
+    <div class="stat-scroll">
+      <table class="stat-table">
+        <thead>
+          <tr>
+            <th class="col-mieter">Mieter</th>
+            {% for ym in monate %}
+              {% set prognose = ym >= today_ym %}
+              <th class="num{% if prognose %} prognose{% endif %}">
+                {{ ym.split('-')[1] }}/{{ ym.split('-')[0][2:] }}
+              </th>
+            {% endfor %}
+            <th class="num">Σ Jahr</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in gruppe.mieter %}
+            <tr>
+              <td class="col-mieter">
+                <strong>{{ m.name }}</strong>
+                {% if m.objekt %}<br><small class="muted">{{ m.objekt }}</small>{% endif %}
+              </td>
+              {% for ym in monate %}
+                {% set prognose = ym >= today_ym %}
+                {% set zelle = m.monate[ym] %}
+                <td class="num{% if prognose %} prognose{% endif %}">
+                  {% if zelle.kalt or zelle.nk %}
+                    <div class="val-kalt">{{ fmt(zelle.kalt) }}</div>
+                    <div class="val-nk">{{ fmt(zelle.nk) }}</div>
+                  {% else %}
+                    <div class="val-kalt muted">–</div>
+                  {% endif %}
+                </td>
+              {% endfor %}
+              <td class="num">
+                <div class="val-kalt"><strong>{{ fmt(m.summe_kalt) }}</strong></div>
+                <div class="val-nk">{{ fmt(m.summe_nk) }}</div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="saldo-zeile">
+            <th class="col-mieter">Saldo</th>
+            {% for ym in monate %}
+              {% set prognose = ym >= today_ym %}
+              <th class="num{% if prognose %} prognose{% endif %}">
+                <div class="val-kalt">{{ fmt(gruppe.summen[ym].kalt) }}</div>
+                <div class="val-nk">{{ fmt(gruppe.summen[ym].nk) }}</div>
+              </th>
+            {% endfor %}
+            <th class="num">
+              <div class="val-kalt">{{ fmt(gruppe.jahres_kalt) }}</div>
+              <div class="val-nk">{{ fmt(gruppe.jahres_nk) }}</div>
+            </th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+{% endfor %}
+
+<style>
+.stat-section { margin: 24px 0; }
+.stat-section h3 { margin: 0 0 8px 0; padding: 0 4px; }
+.stat-scroll { overflow-x: auto; background: var(--card, #fff); border-radius: 8px; }
+.stat-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.stat-table th, .stat-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+  white-space: nowrap;
+  vertical-align: top;
+}
+.stat-table thead th { background: #f7f7f9; font-weight: 600; text-align: left; }
+.stat-table thead th.num,
+.stat-table tbody td.num,
+.stat-table tfoot th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.stat-table .col-mieter { text-align: left; min-width: 180px; }
+.stat-table tfoot th { border-top: 2px solid #333; background: #f0f0f3; font-weight: 700; }
+.stat-table tbody tr:hover { background: #fafbfd; }
+
+/* zwei Werte pro Zelle: Kalt oben (kraeftig), NK darunter (gedaempft) */
+.val-kalt { font-weight: 500; }
+.val-nk { font-size: 12px; color: #767680; margin-top: 1px; }
+.val-nk-demo { font-size: 12px; color: #767680; }
+
+/* Prognose dimmt beide */
+.stat-table .prognose .val-kalt { color: #b5b5bd; font-weight: 400; }
+.stat-table .prognose .val-nk { color: #c8c8d0; }
+
+.hint { color: var(--muted, #6b7280); margin: 8px 0 16px 0; font-size: 13px; }
+.hint .prognose { color: #b5b5bd; }
+.muted { color: var(--muted, #6b7280); }
+
+@media print {
+  header, nav, .toolbar, .no-print, .hint { display: none !important; }
+  .print-only { display: block !important; margin: 0 0 12px; }
+  body { padding: 0; }
+  .stat-scroll { overflow: visible; }
+  .stat-table { font-size: 10px; }
+  .stat-table th, .stat-table td { padding: 3px 5px; }
+  .stat-section { margin: 8px 0 16px; page-break-inside: avoid; }
+  @page { size: landscape; margin: 10mm; }
+}
+</style>
+{% endblock %}

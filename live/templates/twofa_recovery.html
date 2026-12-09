@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2952cc">
+<title>Recovery-Code — Mietverwaltung</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-page">
+<main style="max-width:420px; margin:80px auto; padding:0 16px;">
+  <h1 style="font-size:22px; margin-bottom:8px;">Recovery-Code</h1>
+  <p class="hint" style="margin-bottom:20px;">
+    Gib einen deiner Recovery-Codes ein (Format <code>xxxx-xxxx-xxxx</code>).
+    Jeder Code ist nur einmal gültig.
+  </p>
+  <form method="post" class="card">
+    {% if error %}<div class="flash flash-err" style="margin-bottom:16px">{{ error }}</div>{% endif %}
+    <label>Recovery-Code
+      <input name="code" autocapitalize="off" autocomplete="off" required autofocus placeholder="aaaa-bbbb-cccc" style="font-family:ui-monospace,monospace; font-size:16px; letter-spacing:0.05em;">
+    </label>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit" style="width:100%">Anmelden</button>
+    </div>
+  </form>
+  <p style="text-align:center; margin-top:16px; font-size:13px;">
+    <a href="{{ url_for('twofa') }}">Zurück zum 2FA-Code</a>
+  </p>
+</main>
+</body>
+</html>

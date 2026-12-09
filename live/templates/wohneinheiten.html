@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Wohneinheiten – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Wohneinheiten</h2>
+  <a href="{{ url_for('liegenschaften') }}">← Liegenschaften</a>
+</div>
+
+<p class="hint">
+  Wohneinheiten bilden die physische Wohnung/Einheit ab — unabhängig vom jeweiligen Mieter.
+  So bleibt die Belegungs-Historie (wer wohnte wann in welcher Einheit) nachvollziehbar,
+  auch über Mieterwechsel hinweg. Zuordnung erfolgt im Mieter-Formular.
+</p>
+
+{% if not gruppen %}
+<div class="empty-state">
+  {{ ic.i('einheiten', 30) }}
+  <h3>Noch keine Wohneinheiten angelegt</h3>
+  <p>Ohne Einheiten hängen Mieter direkt an der Liegenschaft — die Belegungs-Historie
+     über Mieterwechsel hinweg geht dann verloren.</p>
+  <a class="btn btn-primary" href="{{ url_for('liegenschaften') }}">Zu den Liegenschaften</a>
+</div>
+{% endif %}
+
+{% for lg, einheiten in gruppen.items() %}
+<section class="card" style="margin-bottom:20px">
+  <h3>{{ lg or '— ohne Liegenschaft —' }}</h3>
+  {% for we in einheiten %}
+  <form method="post" id="weform-{{ we.id }}" style="display:none">
+    <input type="hidden" name="action" value="save">
+    <input type="hidden" name="we_id" value="{{ we.id }}">
+  </form>
+  {% endfor %}
+  <table class="list">
+    <thead>
+      <tr>
+        <th>Einheit</th>
+        <th>Etage</th>
+        <th class="r">qm</th>
+        <th>Aktueller Mieter</th>
+        <th>Historie</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for we in einheiten %}
+      <tr>
+        <td>
+          <input name="bezeichnung" form="weform-{{ we.id }}" value="{{ we.bezeichnung }}"
+                 style="width:140px" onchange="this.form.requestSubmit()">
+        </td>
+        <td>
+          <input name="etage" form="weform-{{ we.id }}" value="{{ we.etage or '' }}"
+                 style="width:60px" onchange="this.form.requestSubmit()">
+        </td>
+        <td class="r">
+          <input type="number" step="0.01" name="qm" form="weform-{{ we.id }}" value="{{ we.qm or '' }}"
+                 style="width:80px; text-align:right" onchange="this.form.requestSubmit()">
+        </td>
+        <td>
+          {% if we.aktueller_mieter %}
+            <a href="{{ url_for('mieter_edit', mieter_id=we.aktueller_mieter.id) }}">{{ we.aktueller_mieter.name }}</a>
+            <span class="hint">seit {{ we.aktueller_mieter.mietbeginn|dedeu if we.aktueller_mieter.mietbeginn else '?' }}</span>
+          {% else %}
+            <span class="muted">— frei / unzugeordnet —</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if we.historie|length > 1 %}
+            <details>
+              <summary class="hint" style="cursor:pointer">{{ we.historie|length }} Mieter gesamt</summary>
+              <ul style="margin:6px 0 0 18px; font-size:12px">
+                {% for h in we.historie %}
+                <li>
+                  <a href="{{ url_for('mieter_edit', mieter_id=h.id) }}">{{ h.name }}</a>
+                  ({{ h.mietbeginn|dedeu if h.mietbeginn else '?' }}
+                   – {{ h.mietende|dedeu if h.mietende else 'laufend' }})
+                </li>
+                {% endfor %}
+              </ul>
+            </details>
+          {% elif we.historie|length == 1 %}
+            <span class="hint">1 Mieter</span>
+          {% else %}
+            <span class="muted">—</span>
+          {% endif %}
+        </td>
+        <td class="nowrap">
+          <input name="notiz" form="weform-{{ we.id }}" value="{{ we.notiz or '' }}"
+                 placeholder="Notiz" style="width:100px" onchange="this.form.requestSubmit()">
+          <form method="post" style="display:inline" onsubmit="return confirm('Wohneinheit löschen?')">
+            <input type="hidden" name="action" value="loeschen">
+            <input type="hidden" name="we_id" value="{{ we.id }}">
+            <button class="btn btn-small btn-link">löschen</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+
+<div class="card" style="max-width:480px">
+  <h3>Neue Wohneinheit anlegen</h3>
+  <form method="post">
+    <input type="hidden" name="action" value="neu">
+    <label>Liegenschaft *
+      <select name="liegenschaft" required>
+        <option value="">— bitte wählen —</option>
+        {% for l in liegenschaften %}
+        <option value="{{ l }}">{{ l }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="grid2" style="margin:12px 0">
+      <label>Bezeichnung *
+        <input name="bezeichnung" required placeholder="z.B. 1. Etage">
+      </label>
+      <label>Etage
+        <input name="etage" placeholder="z.B. EG, 1, 2 …">
+      </label>
+    </div>
+    <label>qm
+      <input type="number" step="0.01" name="qm" placeholder="0,00">
+    </label>
+    <div class="actions">
+      <button class="btn btn-primary">+ Anlegen</button>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

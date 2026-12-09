@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Beleg {{ b.beleg_nr }}{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <h2>Beleg {{ b.beleg_nr }}</h2>
+  <span style="margin-left:auto; display:flex; gap:8px;">
+    <a class="btn btn-small" href="{{ url_for('beleg_liste', jahr=b.jahr) }}">← Archiv</a>
+    <a class="btn btn-small" href="{{ url_for('beleg_datei', beleg_id=b.id) }}" target="_blank">Datei öffnen</a>
+  </span>
+</div>
+
+{% if b.status == 'storniert' %}
+  <div class="karte" style="border-left:4px solid #b3261e">
+    <strong>Storniert</strong> am {{ b.storniert_am }} — {{ b.storno_grund }}.
+    Der Beleg bleibt im Archiv, die Nummer bleibt vergeben.
+  </div>
+{% endif %}
+
+{% if not unveraendert %}
+  <div class="karte" style="border-left:4px solid #b3261e">
+    <strong>Die Datei weicht vom gespeicherten Fingerabdruck ab.</strong>
+    Erwartet: <code>{{ b.sha256[:16] }}…</code>. Entweder wurde die Datei im Archiv
+    verändert oder sie fehlt. Für steuerliche Zwecke gilt dieser Beleg damit als nicht
+    gesichert — bitte das Original erneut einscannen.
+  </div>
+{% endif %}
+
+<div style="display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start;">
+  <div style="flex:0 0 260px;">
+    <div class="karte">
+      <img src="{{ url_for('beleg_vorschau', beleg_id=b.id) }}" alt="Vorschau"
+           style="width:100%; border:1px solid var(--border); border-radius:6px;"
+           onerror="this.style.display='none'">
+      <dl class="kv">
+        <dt>Erfasst</dt><dd>{{ b.erfasst_am }}</dd>
+        <dt>Quelle</dt><dd>{{ 'Scanner' if b.quelle == 'scan' else 'Upload' }}</dd>
+        <dt>Original</dt><dd style="word-break:break-all">{{ b.dateiname_original }}</dd>
+        <dt>Größe</dt><dd>{{ (b.groesse / 1024)|round|int }} kB</dd>
+        <dt>Erkennung</dt><dd>{{ b.ocr_verfahren or 'keine' }}</dd>
+        <dt>SHA-256</dt><dd style="word-break:break-all; font-size:11px">{{ b.sha256 }}</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div style="flex:1 1 420px;">
+    {% if pruefhinweise %}
+      <div class="karte" style="border-left:4px solid #b3261e">
+        <h3 style="margin-top:0">Prüfhinweise</h3>
+        {% for h in pruefhinweise %}
+          <p style="margin:6px 0; font-size:14px;">
+            {{ '⚠' if h.stufe == 'hoch' else 'ℹ' }} {{ h.text }}
+          </p>
+        {% endfor %}
+        <p class="hint" style="margin:10px 0 0;">
+          Gehören mehrere Belege zusammen, verknüpfe sie einfach mit derselben
+          Buchung — zusammengeführt wird bewusst nichts automatisch.
+        </p>
+      </div>
+    {% endif %}
+
+    <form method="post" class="karte">
+      <input type="hidden" name="action" value="speichern">
+      <h3>Belegdaten</h3>
+      <div class="feldzeile">
+        <label>Belegdatum<input type="date" name="beleg_datum" value="{{ b.beleg_datum or '' }}"></label>
+        <label>Betrag<input name="betrag" style="width:110px"
+          value="{{ '%.2f'|format(b.betrag)|replace('.', ',') if b.betrag else '' }}"></label>
+        <label>Rechnungsnummer<input name="rechnungsnummer" value="{{ b.rechnungsnummer or '' }}"></label>
+        <label>Belegtyp
+          <select name="belegtyp">
+            <option value="1" {% if b.belegtyp == '1' %}selected{% endif %}>Rechnungseingang</option>
+            <option value="2" {% if b.belegtyp == '2' %}selected{% endif %}>Rechnungsausgang</option>
+          </select>
+        </label>
+      </div>
+      <div class="feldzeile">
+        <label style="flex:1 1 240px">Lieferant<input name="lieferant" value="{{ b.lieferant or '' }}"></label>
+        <label>Kategorie
+          <select name="kategorie">
+            <option value="">– offen –</option>
+            {% for k in kategorien %}
+              <option value="{{ k.key }}" {% if b.kategorie == k.key %}selected{% endif %}>{{ k.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Liegenschaft
+          <select name="liegenschaft">
+            <option value="">– ohne –</option>
+            {% for l in liegenschaften %}
+              <option value="{{ l }}" {% if b.liegenschaft == l %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <label style="display:block; font-size:12px; color:var(--muted)">Notiz
+        <input name="notiz" value="{{ b.notiz or '' }}" style="width:100%; padding:6px 8px;
+               border:1px solid var(--border); border-radius:6px">
+      </label>
+      <button class="btn" style="margin-top:12px">Speichern</button>
+    </form>
+
+    <div class="karte">
+      <h3>Verknüpfte Buchungen</h3>
+      {% if links %}
+        <table class="tabelle">
+          <tbody>
+            {% for l in links %}
+              <tr>
+                <td>{{ l.typ_label }}</td>
+                <td>{{ l.ziel.buchungsdatum if l.link.ziel_typ == 'ausgabe' else l.ziel.datum }}</td>
+                <td style="text-align:right">{{ '%.2f'|format(l.ziel.betrag)|replace('.', ',') }} €</td>
+                <td>{{ l.ziel.name if l.link.ziel_typ == 'ausgabe' else l.ziel.bezeichnung }}</td>
+                <td>
+                  <form method="post" style="display:inline">
+                    <input type="hidden" name="action" value="loesen">
+                    <input type="hidden" name="link_id" value="{{ l.link.id }}">
+                    <button class="btn btn-small">lösen</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="hint">Noch keine Buchung verknüpft.</p>
+      {% endif %}
+
+      <h4 style="margin-top:18px">Manuelle Buchung verknüpfen</h4>
+      <p class="hint" style="margin:0 0 8px;">
+        Für Zahlungen, die nicht über ein eingelesenes Konto liefen — Barzahlung oder
+        ein anderes Konto. Erst unter
+        <a href="{{ url_for('vv_buchungen') }}">Manuelle Buchungen</a> anlegen, dann hier
+        verknüpfen. Betragsgleiche stehen oben.
+      </p>
+      {% if m_buchungen %}
+        <form method="post" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="hidden" name="action" value="verknuepfen">
+          <input type="hidden" name="ziel_typ" value="vv_buchung">
+          <select name="ziel_id" style="flex:1 1 320px; padding:6px 8px;
+                  border:1px solid var(--border); border-radius:6px;">
+            {% for m in m_buchungen %}
+              <option value="{{ m.id }}">
+                {{ m.datum }} · {{ '%.2f'|format(m.betrag)|replace('.', ',') }} €
+                · {{ (m.bezeichnung or '—')[:40] }}{% if not m.unpassend %}  ✓ betragsgleich{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-small">verknüpfen</button>
+        </form>
+      {% else %}
+        <p class="hint" style="margin:0;">Es gibt noch keine manuellen Buchungen.</p>
+      {% endif %}
+
+      {% if vorschlaege %}
+        <h4 style="margin-top:16px">Vorschläge aus dem Kontoauszug</h4>
+        {% for v in vorschlaege %}
+          <form method="post" style="display:flex; gap:10px; align-items:center; padding:4px 0;
+                                     border-bottom:1px solid var(--border); font-size:13px;">
+            <input type="hidden" name="action" value="verknuepfen">
+            <input type="hidden" name="ziel_typ" value="ausgabe">
+            <input type="hidden" name="ziel_id" value="{{ v.a.id }}">
+            <span style="width:90px">{{ v.a.buchungsdatum }}</span>
+            <span style="width:90px; text-align:right">{{ '%.2f'|format(v.a.betrag)|replace('.', ',') }} €</span>
+            <span style="flex:1">{{ v.a.name }} — {{ (v.a.zweck or '')[:60] }}</span>
+            <button class="btn btn-small">verknüpfen</button>
+          </form>
+        {% endfor %}
+      {% endif %}
+    </div>
+
+    {% if b.ocr_text %}
+      <details class="karte">
+        <summary>Erkannter Belegtext</summary>
+        <pre style="white-space:pre-wrap; font-size:12px; max-height:320px; overflow:auto;">{{ b.ocr_text }}</pre>
+      </details>
+    {% endif %}
+
+    <div class="karte">
+      <h3>Journal</h3>
+      <table class="tabelle">
+        <tbody>
+          {% for j in journal %}
+            <tr>
+              <td style="white-space:nowrap">{{ j.zeit }}</td>
+              <td>{{ j.aktion }}</td>
+              <td>{{ j.feld or '' }}</td>
+              <td style="color:var(--muted)">{{ j.alt or '' }}</td>
+              <td>{{ j.neu or '' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if b.status != 'storniert' %}
+      <form method="post" class="karte">
+        <input type="hidden" name="action" value="storno">
+        <h3>Stornieren</h3>
+        <p class="hint">Löschen gibt es bewusst nicht — die Nummernfolge muss lückenlos
+          bleiben. Ein stornierter Beleg fällt aus Auswertung und Export heraus.</p>
+        <div style="display:flex; gap:8px;">
+          <input name="storno_grund" placeholder="Grund (Pflicht)" style="flex:1; padding:6px 8px;
+                 border:1px solid var(--border); border-radius:6px">
+          <button class="btn btn-small">Stornieren</button>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<style>
+.feldzeile { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
+.feldzeile label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+.feldzeile input, .feldzeile select { padding:6px 8px; border:1px solid var(--border);
+  border-radius:6px; font-size:14px; }
+.kv { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:12px; margin-top:12px; }
+.kv dt { color:var(--muted); }
+.kv dd { margin:0; }
+</style>
+{% endblock %}

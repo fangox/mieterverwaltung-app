@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Ausgaben zuordnen – V+V{% endblock %}
+
+{% macro kat_select(name, aktuell, id=None) %}
+<select name="{{ name }}" {% if id %}id="{{ id }}"{% endif %} class="kat-select">
+  <option value="">– nicht zugeordnet –</option>
+  {% for gruppe, titel in [('wk', 'Werbungskosten'), ('einnahme', 'Einnahmen'), ('neutral', 'Nicht V+V')] %}
+    <optgroup label="{{ titel }}">
+      {% for k in kategorien if k.gruppe == gruppe %}
+        <option value="{{ k.key }}" {% if k.get('verteilbar') %}data-verteilbar="1"{% endif %}
+                {% if aktuell == k.key %}selected{% endif %}>{{ k.label }}</option>
+      {% endfor %}
+    </optgroup>
+  {% endfor %}
+</select>
+{% endmacro %}
+
+{% macro lg_select(name, aktuell) %}
+<select name="{{ name }}" class="lg-select">
+  <option value="">– ohne Liegenschaft –</option>
+  {% for l in liegenschaften %}
+    <option value="{{ l }}" {% if aktuell == l %}selected{% endif %}>{{ l }}</option>
+  {% endfor %}
+</select>
+{% endmacro %}
+
+{% block content %}
+<div class="toolbar">
+  <h2>Ausgaben zuordnen {{ jahr }}</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap;">
+    <select name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}
+        <option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>
+      {% endfor %}
+    </select>
+    <select name="filter" onchange="this.form.submit()">
+      <option value="offen" {% if modus == 'offen' %}selected{% endif %}>nur offene</option>
+      <option value="zugeordnet" {% if modus == 'zugeordnet' %}selected{% endif %}>nur zugeordnete</option>
+      <option value="alle" {% if modus == 'alle' %}selected{% endif %}>alle</option>
+    </select>
+    <input name="q" value="{{ q }}" placeholder="Suche Name/Zweck" style="padding:6px 10px;
+           border:1px solid var(--border); border-radius:6px; width:180px">
+    <button class="btn btn-small">Filtern</button>
+  </form>
+  <span style="margin-left:auto">
+    <a class="btn btn-small" href="{{ url_for('vv_uebersicht', jahr=jahr) }}">← zur Aufstellung</a>
+  </span>
+</div>
+
+<p class="hint">
+  Jede Abbuchung aus dem Kontoauszug bekommt eine Werbungskosten-Kategorie und eine
+  Liegenschaft. Was nicht zur Vermietung gehört, ordnest du als <em>Privat / nicht V+V</em>
+  ein — dann verschwindet es aus der Liste der offenen Posten.
+  Noch <strong>{{ n_offen }}</strong> offen in {{ jahr }}.
+</p>
+
+<form method="post" class="bulk-bar">
+  <input type="hidden" name="action" value="regeln_anwenden">
+  <input type="hidden" name="jahr" value="{{ jahr }}">
+  <input type="hidden" name="filter" value="{{ modus }}">
+  <button class="btn btn-small">⚡ Merkregeln auf alle offenen anwenden</button>
+  <span class="hint">{{ regeln|length }} Regel{{ 'n' if regeln|length != 1 }} gespeichert</span>
+</form>
+
+<form method="post" id="bulkform" class="bulk-bar">
+  <input type="hidden" name="action" value="bulk">
+  <input type="hidden" name="jahr" value="{{ jahr }}">
+  <input type="hidden" name="filter" value="{{ modus }}">
+  <input type="hidden" name="q" value="{{ q }}">
+  <strong>Markierte:</strong>
+  {{ kat_select('bulk_kategorie', '') }}
+  {{ lg_select('bulk_liegenschaft', default_lg) }}
+  <button class="btn btn-small btn-primary">zuordnen</button>
+</form>
+
+{% if rows %}
+<table class="list vv-aus">
+  <thead>
+    <tr>
+      <th style="width:24px"><input type="checkbox" onclick="alleMarkieren(this)"></th>
+      <th style="width:88px">Datum</th>
+      <th>Empfänger / Zweck</th>
+      <th class="r" style="width:96px">Betrag</th>
+      <th style="width:52px" title="Beleg vorhanden?">Beleg</th>
+      <th style="width:420px">Zuordnung</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for a in rows %}
+    <tr class="{{ 'offen' if not a.kategorie }}">
+      <td><input type="checkbox" name="ids" value="{{ a.id }}" form="bulkform" class="mark"></td>
+      <td>{{ a.buchungsdatum|dedeu }}</td>
+      <td>
+        <strong>{{ a.name or '—' }}</strong>
+        {% if a.zweck %}<br><small class="muted">{{ a.zweck[:110] }}</small>{% endif %}
+      </td>
+      <td class="r">{{ a.betrag|eur }}</td>
+      <td style="text-align:center">
+        {% set n_belege = belege_je_ausgabe.get(a.id, 0) %}
+        {% if n_belege %}
+          <span title="{{ n_belege }} Beleg(e) verknüpft">📎{% if n_belege > 1 %}{{ n_belege }}{% endif %}</span>
+        {% else %}
+          <span class="muted" title="Kein Beleg verknüpft">—</span>
+        {% endif %}
+      </td>
+      <td>
+        <form method="post" class="zeile-form">
+          <input type="hidden" name="action" value="zuordnen">
+          <input type="hidden" name="id" value="{{ a.id }}">
+          <input type="hidden" name="jahr" value="{{ jahr }}">
+          <input type="hidden" name="filter" value="{{ modus }}">
+          <input type="hidden" name="q" value="{{ q }}">
+          {{ kat_select('kategorie', a.kategorie) }}
+          {{ lg_select('liegenschaft', a.liegenschaft or default_lg) }}
+          <label class="vj" title="Verteilung nach § 82b EStDV">
+            <select name="verteilung_jahre">
+              {% for n in range(1, 6) %}
+                <option value="{{ n }}" {% if (a.verteilung_jahre or 1) == n %}selected{% endif %}>
+                  {{ n }} J.</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label class="merk" title="Künftig alle Buchungen mit diesem Namen genauso zuordnen">
+            <input type="checkbox" name="regel_merken" value="1"> merken
+          </label>
+          <button class="btn btn-small btn-primary">✓</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if rows|length == 500 %}
+  <p class="hint">Nur die ersten 500 Buchungen werden angezeigt — grenze über Suche oder Filter ein.</p>
+{% endif %}
+{% else %}
+  <div class="empty-state">
+    {% if modus == 'offen' %}
+      {{ ic.i('vv', 30) }}
+      <h3>Alles zugeordnet</h3>
+      <p>Jede Abbuchung aus {{ jahr }} hat eine Kategorie — für die Anlage V ist hier nichts offen.</p>
+    {% else %}
+      {{ ic.i('zahlungen', 30) }}
+      <h3>Keine Abbuchungen gefunden</h3>
+      <p>Abbuchungen kommen aus dem Ausgaben-CSV des Kontos. Prüfe Jahr, Suchbegriff
+         und Filter oben.</p>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% if regeln %}
+<h3 style="margin-top:32px">Merkregeln</h3>
+<p class="hint">Enthält der Empfängername, der Verwendungszweck oder die Referenz einer
+  Abbuchung das Muster, wird sie beim Klick auf „Merkregeln anwenden“ automatisch zugeordnet.</p>
+<table class="list" style="max-width:820px">
+  <thead>
+    <tr><th>Muster</th><th>Kategorie</th><th>Liegenschaft</th><th class="r">Treffer</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for r in regeln %}
+    <tr>
+      <td><code>{{ r.muster }}</code></td>
+      <td>{{ kat_by_key[r.kategorie].label if r.kategorie in kat_by_key else r.kategorie }}</td>
+      <td>{{ r.liegenschaft or '—' }}</td>
+      <td class="r">{{ r.treffer }}</td>
+      <td>
+        <form method="post" class="inline">
+          <input type="hidden" name="action" value="regel_loeschen">
+          <input type="hidden" name="regel_id" value="{{ r.id }}">
+          <input type="hidden" name="jahr" value="{{ jahr }}">
+          <button class="btn btn-small">löschen</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<style>
+.bulk-bar {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 14px; margin-bottom: 12px;
+}
+.vv-aus td { vertical-align: top; }
+.vv-aus tr.offen td { background: #fffdf5; }
+.vv-aus .r { text-align: right; font-variant-numeric: tabular-nums; }
+.zeile-form { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.kat-select, .lg-select, .zeile-form select {
+  padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px;
+  font-size: 12px; max-width: 190px;
+}
+.lg-select { max-width: 130px; }
+.zeile-form .vj { display: none; margin: 0; }
+.zeile-form .vj select { width: 62px; }
+.zeile-form .merk { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; }
+</style>
+
+<script>
+function alleMarkieren(box) {
+  document.querySelectorAll('.mark').forEach(function (c) { c.checked = box.checked; });
+}
+// Das Feld fuer die Verteilung auf mehrere Jahre nur bei § 82b zeigen
+function vjToggle(sel) {
+  var form = sel.closest('.zeile-form');
+  if (!form) return;
+  var opt = sel.options[sel.selectedIndex];
+  var vj = form.querySelector('.vj');
+  if (vj) vj.style.display = opt && opt.dataset.verteilbar ? 'block' : 'none';
+}
+document.querySelectorAll('.zeile-form .kat-select').forEach(function (sel) {
+  vjToggle(sel);
+  sel.addEventListener('change', function () { vjToggle(sel); });
+});
+</script>
+{% endblock %}

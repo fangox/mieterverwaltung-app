@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Betriebskostenabrechnung {{ jahr.jahr }} – {{ mieter.name }}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Arial, sans-serif; font-size: 13px;
+    color: #000; background: #fff; padding: 30px 40px;
+    max-width: 760px; margin: 0 auto;
+  }
+  .no-print { margin-bottom: 20px; }
+  @media print { .no-print { display: none; } }
+
+  .logo-row { display: flex; justify-content: space-between; margin-bottom: 32px; }
+  .logo-row h1 { font-size: 20px; font-weight: 700; }
+  .logo-row .datum { text-align: right; color: #444; }
+
+  .adresse-block { margin-bottom: 28px; }
+  .adresse-block .von { color: #666; font-size: 11px; margin-bottom: 6px; }
+
+  .betreff { margin-bottom: 20px; }
+  .betreff h2 { font-size: 16px; margin-bottom: 4px; }
+  .betreff p { color: #444; }
+
+  table.pos { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+  table.pos th {
+    text-align: left; border-bottom: 2px solid #000; padding: 5px 6px;
+    font-size: 12px;
+  }
+  table.pos th.r, table.pos td.r { text-align: right; }
+  table.pos td {
+    padding: 5px 6px; border-bottom: 1px solid #ddd;
+  }
+  table.pos tr.total td {
+    font-weight: 700; border-top: 2px solid #000; border-bottom: none; padding-top: 8px;
+  }
+
+  .abr-box {
+    border: 1px solid #ccc; border-radius: 4px; padding: 14px 16px; margin-bottom: 20px;
+  }
+  .abr-box h3 { font-size: 14px; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+  .abr-zeile { display: flex; justify-content: space-between; padding: 4px 0; }
+  .abr-zeile.total {
+    font-weight: 700; font-size: 14px; margin-top: 8px;
+    padding-top: 8px; border-top: 1px solid #000;
+  }
+  .abr-zeile.sub { color: #555; font-size: 12px; }
+  .gut { color: #1f9d55; }
+  .nach { color: #c0392b; }
+
+  .ergebnis-box {
+    padding: 16px; margin-bottom: 24px; border-radius: 4px; font-size: 14px;
+  }
+  .ergebnis-gut { background: #e6f5ec; border: 1px solid #a7d7b7; }
+  .ergebnis-nach { background: #fde9e7; border: 1px solid #f0a9a4; }
+  .ergebnis-null { background: #f6f7f9; border: 1px solid #ddd; }
+
+  .vz-box { margin: 14px 0; padding: 10px 12px; background: #eef3ff; border: 1px solid #cdd9f5;
+            border-radius: 6px; font-size: 13px; line-height: 1.5; }
+  .fusstext { font-size: 12px; color: #555; margin-top: 24px; border-top: 1px solid #ddd; padding-top: 12px; }
+</style>
+</head>
+<body>
+
+<div class="no-print">
+  <button onclick="nkDruck()" style="
+    padding: 8px 16px; background: #2952cc; color: #fff; border: none;
+    border-radius: 6px; cursor: pointer; font-size: 14px; margin-right: 10px;
+  ">🖨 Drucken / Als PDF speichern</button>
+  <a href="{{ url_for('nk_edit', nk_id=jahr.id) }}"
+     style="color:#2952cc; font-size:13px;">← zurück zur Abrechnung</a>
+</div>
+
+<div class="logo-row">
+  <div>
+    <h1>Mietverwaltung</h1>
+    <div style="color:#555; font-size:12px; margin-top:4px;">Eigentümer</div>
+  </div>
+  <div class="datum">
+    {{ heute|dedeu }}<br>
+    {% if mieter.objekt %}<strong>{{ mieter.objekt }}</strong>{% endif %}
+  </div>
+</div>
+
+<div class="adresse-block">
+  <div class="von">An:</div>
+  <div><strong>{{ mieter.name }}</strong></div>
+  {% if mieter.objekt %}
+  <div>{{ mieter.objekt }}</div>
+  {% endif %}
+</div>
+
+<div class="betreff">
+  <h2>Betriebskostenabrechnung {{ jahr.jahr }}</h2>
+  <p>Abrechnungszeitraum: 01.01.{{ jahr.jahr }} – 31.12.{{ jahr.jahr }}{% if jahr.liegenschaft %} &nbsp;·&nbsp; {{ jahr.liegenschaft }}{% endif %}</p>
+  {% if abr.qm %}<p>Wohnfläche: {{ abr.qm|eur }} m²{% if mit_schluessel and personen %} &nbsp;·&nbsp; Personen: {{ personen }}{% endif %}</p>{% endif %}
+</div>
+
+{# ── Kostenaufstellung ────────────────────────────────────────────── #}
+<table class="pos">
+  <thead>
+    <tr>
+      <th>Kostenposition</th>
+      <th class="r">Gesamtkosten</th>
+      {% if mit_schluessel %}
+      <th>Umlageschlüssel</th>
+      <th class="r">Ihr Anteil</th>
+      {% else %}
+      <th class="r">Ihr Anteil ({{ anteil_pct|round(2) }} %)</th>
+      {% endif %}
+      {% if lohn_mieter %}<th class="r">davon Lohn (§ 35a)</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for d in detail %}
+    <tr>
+      <td>{{ d.bezeichnung }}</td>
+      <td class="r">{{ d.betrag_gesamt|eur }} €</td>
+      {% if mit_schluessel %}<td>{{ d.schluessel_label }} ({{ d.quote_pct|eur }} %)</td>{% endif %}
+      <td class="r">{{ d.mieter_anteil|eur }} €</td>
+      {% if lohn_mieter %}<td class="r">{{ d.mieter_lohn|eur if d.mieter_lohn else '' }}{{ ' €' if d.mieter_lohn }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    <tr class="total">
+      <td>Gesamtbetrag umlagefähige Betriebskosten</td>
+      <td class="r">{{ jahr.gesamt_kosten|eur }} €</td>
+      {% if mit_schluessel %}<td></td>{% endif %}
+      <td class="r">{{ abr.nk_anteil|eur }} €</td>
+      {% if lohn_mieter %}<td class="r">{{ lohn_mieter|eur }} €</td>{% endif %}
+    </tr>
+  </tbody>
+</table>
+
+{% if lohn_mieter %}
+<p class="hint" style="margin-top:10px; font-size:12px">
+  <strong>Hinweis § 35a EStG:</strong> In Ihren anteiligen Kosten ist ein Lohn-/
+  Arbeitskostenanteil von <strong>{{ lohn_mieter|eur }} €</strong> enthalten (ohne Gewähr).
+  Diesen Betrag können Sie ggf. in Ihrer Einkommensteuererklärung als haushaltsnahe
+  Dienstleistungen / Handwerkerleistungen geltend machen.
+</p>
+{% endif %}
+
+{# ── Abrechnung ───────────────────────────────────────────────────── #}
+<div class="abr-box">
+  <h3>Abrechnung</h3>
+
+  <div class="abr-zeile">
+    <span>Ihr NK-Anteil (Betriebskosten)</span>
+    <span>{{ abr.nk_anteil|eur }} €</span>
+  </div>
+  <div class="abr-zeile">
+    <span>Geleistete NK-Vorauszahlungen {{ jahr.jahr }}</span>
+    <span>− {{ abr.nk_vz|eur }} €</span>
+  </div>
+  <div class="abr-zeile {% if nk_differenz < -0.01 %}nach{% elif nk_differenz > 0.01 %}gut{% endif %}">
+    <span>NK-Differenz</span>
+    <span>
+      {% if nk_differenz < -0.01 %}
+        {{ (nk_differenz * -1)|eur }} € (Nachzahlung)
+      {% elif nk_differenz > 0.01 %}
+        {{ nk_differenz|eur }} € (Guthaben)
+      {% else %}
+        ±0,00 €
+      {% endif %}
+    </span>
+  </div>
+
+  {% if abr.hk_vz or abr.techem %}
+  <div style="margin-top:10px; padding-top:10px; border-top:1px solid #eee;">
+    {% if abr.hk_vz %}
+    <div class="abr-zeile sub">
+      <span>Geleistete HK-Vorauszahlungen {{ jahr.jahr }} (an Techem gemeldet)</span>
+      <span>{{ abr.hk_vz|eur }} €</span>
+    </div>
+    {% endif %}
+    {% if abr.techem %}
+    <div class="abr-zeile {% if abr.techem > 0 %}gut{% else %}nach{% endif %}">
+      <span>Techem-Ergebnis (Heizkostenabrechnung)</span>
+      <span>
+        {% if abr.techem > 0 %}
+          {{ abr.techem|eur }} € (Guthaben)
+        {% else %}
+          {{ (abr.techem * -1)|eur }} € (Nachzahlung)
+        {% endif %}
+      </span>
+    </div>
+    <div style="font-size:11.5px; color:#555; font-style:italic; margin-top:4px;">
+      Das Techem-Ergebnis betrifft ausschließlich die Heizkosten. Ihr verbindliches
+      Gesamtergebnis steht unten unter „Guthaben gesamt" bzw. „Nachzahlung gesamt".
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="abr-zeile total {% if abr.saldo > 0.01 %}gut{% elif abr.saldo < -0.01 %}nach{% endif %}">
+    <span>
+      {% if abr.saldo > 0.01 %}Guthaben gesamt{% elif abr.saldo < -0.01 %}Nachzahlung gesamt{% else %}Saldo{% endif %}
+    </span>
+    <span>
+      {% if abr.saldo > 0.01 %}
+        {{ abr.saldo|eur }} €
+      {% elif abr.saldo < -0.01 %}
+        {{ (abr.saldo * -1)|eur }} €
+      {% else %}
+        ±0,00 €
+      {% endif %}
+    </span>
+  </div>
+</div>
+
+{# ── Ergebnis-Text ────────────────────────────────────────────────── #}
+{% if abr.saldo > 0.01 %}
+<div class="ergebnis-box ergebnis-gut">
+  <strong>Sie haben ein Guthaben von {{ abr.saldo|eur }} €.</strong><br>
+  Dieser Betrag wird Ihnen auf Ihr Konto erstattet. Bitte teilen Sie uns bei Bedarf
+  Ihre aktuelle Bankverbindung mit.
+</div>
+{% elif abr.saldo < -0.01 %}
+<div class="ergebnis-box ergebnis-nach">
+  <strong>Es ergibt sich eine Nachzahlung von {{ (abr.saldo * -1)|eur }} €.</strong><br>
+  {% if abr.bezahlt_am %}
+  Der Betrag wurde am {{ abr.bezahlt_am|dedeu }} beglichen.
+  {% else %}
+  Bitte überweisen Sie diesen Betrag innerhalb von 30 Tagen
+  {% if mandant and mandant.iban %}auf folgendes Konto:<br>
+    <span style="font-size:13px">
+      {{ mandant.kontoinhaber or mandant.name }} · IBAN {{ mandant.iban }}{% if mandant.bic %} · BIC {{ mandant.bic }}{% endif %}{% if mandant.bank %} · {{ mandant.bank }}{% endif %}
+    </span>
+  {% else %}.{% endif %}
+  {% endif %}
+</div>
+{% else %}
+<div class="ergebnis-box ergebnis-null">
+  <strong>Die Abrechnung ergibt einen ausgeglichenen Saldo (±0,00 €).</strong>
+</div>
+{% endif %}
+
+{% if abr.notiz %}
+<p style="font-size:12px; color:#555; margin-bottom:16px;"><em>Hinweis: {{ abr.notiz }}</em></p>
+{% endif %}
+
+{# Erscheint NUR, wenn in der Abrechnung unter "VZ neu" ein Betrag
+   freigegeben wurde. Der rechnerische Vorschlag allein druckt nichts. #}
+{% if vz_neu %}
+<div class="vz-box">
+  <strong>Anpassung Ihrer Vorauszahlung</strong><br>
+  Auf Basis dieser Abrechnung ergibt sich eine neue monatliche
+  Betriebskosten-Vorauszahlung von
+  <strong>{{ vz_neu|eur }} €</strong>{% if vz_alt %} (bisher {{ vz_alt|eur }} €){% endif %}.
+  Bitte passen Sie Ihren Dauerauftrag entsprechend an.
+</div>
+{% endif %}
+
+<p style="font-size:12px; color:#555; margin:14px 0;">
+  Die Abrechnungsunterlagen (Belege) können nach Terminvereinbarung eingesehen werden.
+</p>
+
+<div class="fusstext">
+  Erstellt am {{ heute|dedeu }} · Mietverwaltung (lokal)
+  {% if jahr.notiz %} · {{ jahr.notiz }}{% endif %}
+</div>
+
+<script>
+// Druck robust ausloesen: erst wenn die Seite geladen, die Schriften bereit und
+// ein Frame gezeichnet ist. Verhindert den leeren ersten Ausdruck (Paint-Timing
+// bei einem frisch geoeffneten Tab). Startet beim Oeffnen automatisch.
+function nkDruck() {
+  try { window.focus(); } catch (e) {}
+  window.print();
+}
+window.addEventListener('load', function () {
+  var los = function () {
+    requestAnimationFrame(function () { requestAnimationFrame(nkDruck); });
+  };
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(los); }
+  else { setTimeout(los, 200); }
+});
+</script>
+</body>
+</html>

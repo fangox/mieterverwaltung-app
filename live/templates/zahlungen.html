@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Zahlungen – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Zahlungen</h2>
+  <div class="filters">
+    <a href="{{ url_for('zahlungen', filter='offen') }}"
+       class="btn {% if filter == 'offen' %}btn-primary{% endif %}"
+       title="Noch nicht bestätigte Buchungen — die Arbeitsliste">nur offene{% if offen_n %}
+       <span class="badge badge-warn">{{ offen_n }}</span>{% endif %}</a>
+    <a href="{{ url_for('zahlungen', filter='alle') }}"
+       class="btn {% if filter == 'alle' and not mieter_filter %}btn-primary{% endif %}">alle</a>
+    {% if not mieter_filter %}
+    <a href="{{ url_for('zahlungen', filter=filter, zeitraum=('alle' if zeitraum != 'alle' else '3m')) }}"
+       class="btn btn-small" title="Zeitraum der Liste umschalten">
+      {% if zeitraum == 'alle' %}› letzte 3 Monate{% else %}› alle Zeiträume{% endif %}</a>
+    {% endif %}
+    <form method="get" action="{{ url_for('zahlungen') }}" class="inline" style="display:inline-flex;gap:4px;align-items:center;">
+      <select name="mieter_id" onchange="this.form.submit()" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;">
+        <option value="">— Mieter filtern —</option>
+        {% for m in mieter %}
+          <option value="{{ m.id }}" {% if mieter_filter == m.id|string %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+      {% if mieter_filter %}
+        <a href="{{ url_for('zahlungen') }}" class="btn btn-small">✕</a>
+      {% endif %}
+    </form>
+    <form method="post" action="{{ url_for('rematch') }}" class="inline">
+      <button class="btn">Auto-Match neu starten</button>
+    </form>
+    <a href="{{ url_for('zahlungen_aufraeumen') }}" class="btn">🧹 Aufräumen</a>
+  </div>
+</div>
+
+{% if konten|length > 1 %}
+<div class="lg-chips card">
+  <span class="lg-chips-label">Konto:</span>
+  <a href="{{ url_for('zahlungen', filter=filter, zeitraum=zeitraum, konto='') }}"
+     class="chip {% if not konto_wahl %}chip-on{% endif %}">Alle Konten</a>
+  {% for k in konten %}
+    {% if k.konto %}
+    <a href="{{ url_for('zahlungen', filter=filter, zeitraum=zeitraum, konto=k.konto) }}"
+       class="chip {% if k.konto == konto_wahl %}chip-on{% endif %}"
+       title="{{ k.konto }} — {{ k.n }} Buchungen">{{ k.kurz }} <small>({{ k.n }})</small></a>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+<details class="card" style="margin-bottom:16px">
+  <summary style="cursor:pointer;font-weight:600">+ Zahlung manuell erfassen (Bar / anderes Konto)</summary>
+  <form method="post" action="{{ url_for('zahlung_manuell') }}" style="margin-top:12px">
+    <div class="grid2">
+      <label>Datum
+        <input type="date" name="buchungsdatum" value="{{ today }}" required>
+      </label>
+      <label>Betrag (€)
+        <input type="number" step="0.01" name="betrag" placeholder="0,00" required>
+      </label>
+      <label>Mieter
+        <select name="mieter_id">
+          <option value="">— nicht zugeordnet —</option>
+          {% for m in mieter %}
+            <option value="{{ m.id }}">{{ m.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Mietmonat
+        <input type="month" name="monat">
+      </label>
+      <label>Zweck / Notiz
+        <input name="zweck" placeholder="z.B. Barmiete Mai 2026">
+      </label>
+      <div style="display:flex;gap:16px;align-items:flex-end;padding-bottom:4px">
+        <label class="inline"><input type="checkbox" name="ist_kaution"> Kaution</label>
+        <label class="inline"><input type="checkbox" name="ist_nk_abrechnung"> NK-Abrechnung</label>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:8px">
+      <button class="btn btn-primary">Speichern</button>
+    </div>
+  </form>
+</details>
+
+{% if not zahlungen %}
+  <div class="empty-state">
+  {{ ic.i('zahlungen', 30) }}
+  <h3>Noch keine Zahlungen</h3>
+  <p>Zahlungen kommen aus dem Kontoauszug: Outbank-CSV exportieren und hier einlesen.
+     Die Zuordnung zu Mietern läuft danach automatisch über Name und IBAN.</p>
+  <a class="btn btn-primary" href="{{ url_for('upload') }}">CSV importieren</a>
+</div>
+{% else %}
+
+<table class="list zahlungen">
+  <thead>
+    <tr>
+      <th>Datum</th><th>Betrag</th><th>Auftraggeber</th><th>Verwendungszweck</th>
+      <th>Mieter</th><th>Mietmonat</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for z in zahlungen %}
+    <tr {% if z.bestaetigt %}class="row-ok"{% elif not z.mieter_id %}class="row-warn"{% elif z.ist_nk_abrechnung %}class="row-nk"{% endif %}>
+      <td class="nowrap">{{ z.buchungsdatum|dedeu }}</td>
+      <td class="r">
+        <strong>{{ z.betrag|eur }} €</strong>
+        {% if z.ist_nk_abrechnung %}<br><span class="badge badge-nk">NK</span>{% endif %}
+        {% if z.ist_kaution %}<br><span class="badge">Kaution</span>{% endif %}
+      </td>
+      <td>
+        {{ z.name }}
+        {% if z.iban %}<br><small><code>{{ z.iban }}</code></small>{% endif %}
+      </td>
+      <td><small>{{ z.zweck }}</small></td>
+      {% if z.bestaetigt %}
+      <td colspan="2">
+        <span class="badge badge-ok">✓ {{ z.mieter_name or 'bestätigt (ohne Mieter)' }}</span>
+        {% if z.zugeordnet_monat %}<small class="muted"> · {{ z.zugeordnet_monat }}</small>{% endif %}
+      </td>
+      <td class="nowrap">
+        <form method="post" action="{{ url_for('zahlung_reaktivieren', zid=z.id) }}" class="inline"
+              title="Bestätigung aufheben — Buchung kommt zurück in die Arbeitsliste">
+          <button class="btn btn-small">↩ reaktivieren</button>
+        </form>
+        <a class="btn btn-small" href="{{ url_for('zahlung_aufteilen', zid=z.id) }}" title="In Miete + Kaution o.ä. aufteilen">aufteilen</a>
+        <form method="post" action="{{ url_for('zahlung_loeschen', zid=z.id) }}" class="inline" onsubmit="return confirm('Zahlung löschen?')">
+          <button class="btn btn-link">×</button>
+        </form>
+      </td>
+      {% else %}
+      <td colspan="2">
+        <form method="post" action="{{ url_for('zahlung_zuordnen', zid=z.id) }}" class="inline-zu">
+          <select name="mieter_id">
+            <option value="">— nicht zugeordnet —</option>
+            {% for m in mieter %}
+              <option value="{{ m.id }}" {% if m.id == z.mieter_id %}selected{% endif %}>{{ m.name }}</option>
+            {% endfor %}
+          </select>
+          <input type="month" name="monat" value="{{ z.zugeordnet_monat or '' }}">
+          <button class="btn btn-small btn-primary" title="Mieter zuordnen und als bestätigt abhaken">setzen ✓</button>
+        </form>
+      </td>
+      <td class="nowrap">
+        <form method="post" action="{{ url_for('zahlung_bestaetigen', zid=z.id) }}" class="inline"
+              title="Ohne Änderung als geprüft bestätigen (z. B. Auto-Treffer oder Buchung ohne Mieter)">
+          <button class="btn btn-small btn-ok">✓ bestätigen</button>
+        </form>
+        <form method="post" action="{{ url_for('zahlung_nk_toggle', zid=z.id) }}" class="inline" title="Als NK-Nachzahlung markieren (fließt nicht in Mietzahlungen)">
+          <button class="btn btn-small {% if z.ist_nk_abrechnung %}btn-primary{% endif %}">NK</button>
+        </form>
+        <form method="post" action="{{ url_for('zahlung_kaution_toggle', zid=z.id) }}" class="inline" title="Als Kaution markieren/entmarkieren (Kaution zählt nicht als Miete)">
+          <button class="btn btn-small {% if z.ist_kaution %}btn-primary{% endif %}">Kaution</button>
+        </form>
+        <a class="btn btn-small" href="{{ url_for('zahlung_aufteilen', zid=z.id) }}" title="In Miete + Kaution o.ä. aufteilen">aufteilen</a>
+        <form method="post" action="{{ url_for('zahlung_loeschen', zid=z.id) }}" class="inline" onsubmit="return confirm('Zahlung löschen?')">
+          <button class="btn btn-link">×</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<p class="hint">Arbeitsliste „nur offene" zeigt die noch nicht bestätigten Buchungen (Standard: letzte 3 Monate).
+  Mieter wählen und „setzen ✓" hakt sie ab; „✓ bestätigen" quittiert einen Auto-Treffer oder eine
+  Buchung ohne Mieter. Falsch zugeordnet? In „alle" die Zeile „↩ reaktivieren" — sie kommt zurück in die
+  Liste. Maximal 500 Zeilen pro Seite.</p>
+{% endif %}
+
+{% endblock %}

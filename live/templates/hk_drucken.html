@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Heizkostenabrechnung {{ mieter.name }}{% endblock %}
+{% block content %}
+
+<div class="toolbar no-print">
+  <h2>Heizkostenabrechnung</h2>
+  <span style="margin-left:auto; display:inline-flex; gap:8px">
+    <a class="btn btn-small" href="{{ url_for('hk_edit', hk_id=hk.id) }}">← zurück</a>
+    <button type="button" class="btn btn-small btn-primary" onclick="window.print()">🖨 Drucken</button>
+  </span>
+</div>
+
+<div class="doc">
+  <div class="doc-head">
+    <div class="absender">
+      {% if mandant %}<strong>{{ mandant.name }}</strong>{% if mandant.adresse %}<br>{{ mandant.adresse }}{% endif %}
+        {% if mandant.steuernummer %}<br><small>StNr. {{ mandant.steuernummer }}</small>{% endif %}
+      {% endif %}
+    </div>
+    <div class="datum">{{ heute|dedeu }}</div>
+  </div>
+
+  <h1>Heizkostenabrechnung</h1>
+  <p class="an"><strong>{{ mieter.name }}</strong>
+    {% if mieter.extern_adresse %}<br>{{ mieter.extern_adresse }}{% endif %}</p>
+
+  <table class="doc-meta">
+    <tr><td>Objekt / Liegenschaft:</td><td>{{ hk.liegenschaft }}</td></tr>
+    <tr><td>Abrechnungszeitraum:</td><td>{{ hk.zeitraum_von|dedeu }} – {{ hk.zeitraum_bis|dedeu }}</td></tr>
+    {% if hk.bezeichnung %}<tr><td>Bezeichnung:</td><td>{{ hk.bezeichnung }}</td></tr>{% endif %}
+  </table>
+
+  <table class="pos">
+    <tbody>
+      <tr><td>Ihr Heizkostenanteil (lt. Abrechnung)</td>
+        <td class="r">{{ posten.kosten|eur }} €</td></tr>
+      <tr><td>Geleistete Heizkosten-Vorauszahlungen</td>
+        <td class="r">− {{ posten.vorauszahlung|eur }} €</td></tr>
+      <tr class="total {% if differenz < -0.01 %}nach{% elif differenz > 0.01 %}gut{% endif %}">
+        <td>{% if differenz < -0.01 %}Nachzahlung{% elif differenz > 0.01 %}Guthaben{% else %}Ausgeglichen{% endif %}</td>
+        <td class="r">
+          {% if differenz < -0.01 %}{{ (differenz * -1)|eur }} €
+          {% elif differenz > 0.01 %}{{ differenz|eur }} €
+          {% else %}±0,00 €{% endif %}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  {% if differenz < -0.01 %}
+  <div class="zahlhinweis">
+    <strong>Bitte überweisen Sie die Nachzahlung von {{ (differenz * -1)|eur }} € innerhalb von 30 Tagen{% if mandant and mandant.iban %} auf folgendes Konto:{% else %}.{% endif %}</strong>
+    {% if mandant and mandant.iban %}<br>
+      {{ mandant.kontoinhaber or mandant.name }} · IBAN {{ mandant.iban }}{% if mandant.bic %} · BIC {{ mandant.bic }}{% endif %}{% if mandant.bank %} · {{ mandant.bank }}{% endif %}
+    {% endif %}
+  </div>
+  {% elif differenz > 0.01 %}
+  <div class="zahlhinweis">
+    Ihr Guthaben von {{ differenz|eur }} € wird Ihnen erstattet — bitte teilen Sie uns bei
+    Bedarf Ihre Bankverbindung mit.
+  </div>
+  {% endif %}
+
+  <p class="hinweis">
+    Die Verteilung der Heizkosten erfolgt verbrauchsabhängig gemäß Heizkostenverordnung
+    (externe Abrechnung). Diese Abrechnung ist getrennt von der Betriebskostenabrechnung.
+    Die Abrechnungsunterlagen können nach Terminvereinbarung eingesehen werden.
+  </p>
+</div>
+
+<style>
+.doc { max-width: 720px; background: #fff; padding: 8px 4px; }
+.doc-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+.doc-head .absender { font-size: 13px; line-height: 1.4; }
+.doc-head .datum { font-size: 13px; color: var(--muted); }
+.doc h1 { font-size: 20px; margin: 0 0 12px; }
+.doc .an { margin: 0 0 18px; }
+.doc-meta { font-size: 13px; margin-bottom: 20px; border-collapse: collapse; }
+.doc-meta td { padding: 2px 12px 2px 0; vertical-align: top; }
+.doc-meta td:first-child { color: var(--muted); }
+table.pos { width: 100%; border-collapse: collapse; }
+table.pos td { padding: 8px 6px; border-bottom: 1px solid var(--border); }
+table.pos .r { text-align: right; font-variant-numeric: tabular-nums; }
+table.pos tr.total td { font-weight: 700; font-size: 16px; border-top: 2px solid var(--text); border-bottom: none; }
+table.pos tr.total.nach td { color: var(--warn); }
+table.pos tr.total.gut td { color: var(--ok); }
+.zahlhinweis { font-size: 13px; margin-top: 16px; padding: 10px 12px;
+  background: #f7f7f9; border-radius: 6px; line-height: 1.5; }
+.hinweis { font-size: 12px; color: var(--muted); margin-top: 18px; }
+@media print {
+  header, nav, .toolbar, .no-print, .demo-banner, .sidebar, .topbar { display: none !important; }
+  body { padding: 0; }
+  @page { margin: 20mm; }
+}
+</style>
+{% endblock %}

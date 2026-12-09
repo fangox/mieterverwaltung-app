@@ -1,0 +1,8 @@
+{# Spamschutz fuer oeffentliche Formulare (Baustein mail-missbrauchsschutz):
+   Honeypot website_url (fuer Menschen unsichtbar) + Ladezeitpunkt ts per JS.
+   Server: _bot_verdacht() in app.py. #}
+<div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
+  <label>Website (bitte leer lassen)<input type="text" name="website_url" tabindex="-1" autocomplete="off" value=""></label>
+</div>
+<input type="hidden" name="ts" value="" class="js-formular-ts">
+<script>document.querySelectorAll('.js-formular-ts').forEach(function(f){if(!f.value)f.value=Date.now();});</script>

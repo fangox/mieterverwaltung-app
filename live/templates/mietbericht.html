@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Miet-Report – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Miet-Report</h2>
+</div>
+
+<p class="hint" style="max-width:860px">
+  Zweimal im Monat bekommst du eine E-Mail, welche Mieten bezahlt sind und welche noch fehlen.
+  Die App verschickt sie von deinem Rechner aus über <strong>dein eigenes Postfach</strong>,
+  deine Mieterdaten gehen dabei nicht über fremde Server. Verschickt wird, wenn die App läuft;
+  ein verpasster Termin wird beim nächsten Start im selben Monat nachgeholt.
+</p>
+
+<div class="card" style="max-width:860px">
+  <p style="margin:0 0 6px;font-size:13px;color:var(--muted)">Stand jetzt</p>
+  <p style="margin:0;font-size:18px;font-weight:700">{{ bericht.bezahlt }} von {{ bericht.gesamt }} Mieten im {{ bericht.monat }} bezahlt</p>
+  <p class="hint" style="margin:8px 0 0">Fällig am {{ bericht.faellig.strftime('%d.%m.%Y') }} (3. Werktag, § 556b BGB).
+    {% if bericht.offene %}Offen insgesamt: <strong>{{ bericht.summe_offen|eur }} €</strong>.{% endif %}</p>
+</div>
+
+{% if local_only %}
+<form class="card" method="post" style="max-width:860px">
+  <input type="hidden" name="aktion" value="speichern">
+  <h3 style="margin-top:0">Einstellungen</h3>
+  <label class="inline"><input type="checkbox" name="aktiv" value="1" {{ 'checked' if einst.aktiv }}> Miet-Report verschicken</label>
+  <div style="display:flex;gap:14px;flex-wrap:wrap">
+    <label>Am Tag <input type="number" name="tag1" min="1" max="28" value="{{ einst.tage[0] if einst.tage else 7 }}" style="width:90px"></label>
+    <label>und am Tag <input type="number" name="tag2" min="1" max="28" value="{{ einst.tage[1] if einst.tage|length > 1 else 21 }}" style="width:90px"></label>
+  </div>
+  <label class="inline"><input type="checkbox" name="nur_bei_offenen" value="1" {{ 'checked' if einst.nur_bei_offenen }}> Nur schicken, wenn noch etwas offen ist</label>
+
+  <h3>Dein Postfach (Postausgang, SMTP)</h3>
+  <p class="hint" style="margin-top:0">Die Angaben findest du bei deinem Mail-Anbieter unter „E-Mail-Programm einrichten“. Bei Gmail und iCloud brauchst du ein App-Passwort.</p>
+  <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0 12px">
+    <label>Server <input type="text" name="smtp_host" value="{{ einst.smtp_host }}" placeholder="smtp.beispiel.de"></label>
+    <label>Port <input type="number" name="smtp_port" value="{{ einst.smtp_port }}"></label>
+    <label>Verschlüsselung
+      <select name="smtp_sicherheit">
+        <option value="starttls" {{ 'selected' if einst.smtp_sicherheit != 'ssl' }}>STARTTLS (587)</option>
+        <option value="ssl" {{ 'selected' if einst.smtp_sicherheit == 'ssl' }}>SSL/TLS (465)</option>
+      </select></label>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">
+    <label>Benutzername <input type="text" name="smtp_benutzer" value="{{ einst.smtp_benutzer }}" autocomplete="off"></label>
+    <label>Passwort <input type="password" name="smtp_passwort" value="" autocomplete="new-password"
+      placeholder="{{ 'gespeichert, leer lassen zum Behalten' if einst.smtp_passwort else '' }}"></label>
+    <label>Absender <input type="email" name="absender" value="{{ einst.absender }}" placeholder="du@beispiel.de"></label>
+    <label>Empfänger <input type="email" name="empfaenger" value="{{ einst.empfaenger }}" placeholder="du@beispiel.de"></label>
+  </div>
+  <p class="hint">Das Passwort liegt nur auf diesem Rechner, in einer Datei, die nur dein Benutzerkonto lesen kann.</p>
+  <button class="btn btn-primary" type="submit">Speichern</button>
+</form>
+
+<div class="card" style="max-width:860px">
+  <form method="post" style="display:inline"><input type="hidden" name="aktion" value="test">
+    <button class="btn" type="submit" {{ 'disabled' if not (einst.smtp_host and einst.empfaenger) }}>Bericht jetzt an mich schicken</button></form>
+  {% if einst.gesendet %}
+    <p class="hint" style="margin:12px 0 0">Zuletzt: {% for k, v in (einst.gesendet|dictsort)[-3:]|reverse %}{{ k }} ({{ v.replace('T', ' ') }}){{ ', ' if not loop.last }}{% endfor %}</p>
+  {% endif %}
+  {% if einst.letzter_fehler %}<p class="hint" style="margin:8px 0 0;color:var(--warn)">Letzter Fehler: {{ einst.letzter_fehler }}</p>{% endif %}
+</div>
+{% else %}
+<p class="hint" style="max-width:860px">Das ist die Online-Demo: Hier siehst du die Vorschau. Den Versand richtest du in deiner eigenen App auf deinem Rechner ein.</p>
+{% endif %}
+
+<div class="card" style="max-width:860px">
+  <h3 style="margin-top:0">Vorschau</h3>
+  <p class="hint" style="margin-top:0">Betreff: <strong>{{ betreff }}</strong></p>
+  <iframe title="Vorschau des Miet-Reports" srcdoc="{{ vorschau }}" style="width:100%;height:560px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe>
+</div>
+
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Mandanten / Eigentümer – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Mandanten / Eigentümer</h2>
+</div>
+
+<p class="hint" style="max-width:760px">
+  Jede Liegenschaft gehört einem <strong>Eigentümer (Mandant)</strong>. Für eine
+  ordnungsgemäße Steuererklärung wird die V+V-Aufstellung je Mandant getrennt geführt —
+  gehört z. B. ein Objekt deiner Mutter, ist es ein eigener Mandant mit eigener Anlage V.
+  Name, Anschrift und Steuernummer erscheinen im Kopf des Ausdrucks/Exports.
+</p>
+
+{% if mandanten %}
+<table class="list" style="max-width:960px">
+  <thead>
+    <tr><th>Name</th><th>Anschrift</th><th>Steuernummer</th><th class="r">Liegenschaften</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for m in mandanten %}
+    <tr>
+      <td><strong>{{ m.name }}</strong>
+        {% if m.notiz %}<br><small class="muted">{{ m.notiz }}</small>{% endif %}
+      </td>
+      <td>{{ m.adresse or '—' }}</td>
+      <td>{{ m.steuernummer or '—' }}</td>
+      <td class="r">{{ m.n_lg }}</td>
+      <td>
+        <details>
+          <summary class="btn btn-small">ändern</summary>
+          <form method="post" class="m-form">
+            <input type="hidden" name="id" value="{{ m.id }}">
+            <label>Name <input name="name" value="{{ m.name }}" required></label>
+            <label>Anschrift <input name="adresse" value="{{ m.adresse or '' }}" placeholder="Straße, PLZ Ort"></label>
+            <label>Steuernummer <input name="steuernummer" value="{{ m.steuernummer or '' }}"></label>
+            <label>Kontoinhaber <input name="kontoinhaber" value="{{ m.kontoinhaber or '' }}"></label>
+            <label>IBAN <input name="iban" value="{{ m.iban or '' }}"></label>
+            <label>BIC <input name="bic" value="{{ m.bic or '' }}"></label>
+            <label>Bank <input name="bank" value="{{ m.bank or '' }}"></label>
+            <label>Notiz <input name="notiz" value="{{ m.notiz or '' }}"></label>
+            <div class="actions">
+              <button class="btn btn-small btn-primary">Speichern</button>
+              <button class="btn btn-small btn-danger" name="action" value="delete"
+                      onclick="return confirm('Mandant löschen? Die Liegenschaften bleiben erhalten, verlieren aber ihre Zuordnung.')">Löschen</button>
+            </div>
+          </form>
+        </details>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  {{ ic.i('mandant', 30) }}
+  <h3>Noch kein Mandant angelegt</h3>
+  <p>Mandanten sind die Eigentümer hinter den Liegenschaften. Mit mehr als einem
+     erscheint oben links ein Umschalter, der die ganze App auf diesen Eigentümer filtert.</p>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:22px; max-width:560px">
+  <h3>Neuen Mandanten anlegen</h3>
+  <form method="post" class="m-form">
+    <label>Name * <input name="name" placeholder="z. B. Vor- und Nachname" required></label>
+    <label>Anschrift <input name="adresse" placeholder="Straße, PLZ Ort"></label>
+    <label>Steuernummer <input name="steuernummer" placeholder="z. B. 13/133/13333"></label>
+    <label>Kontoinhaber <input name="kontoinhaber"></label>
+    <label>IBAN <input name="iban" placeholder="DE.."></label>
+    <label>BIC <input name="bic"></label>
+    <label>Bank <input name="bank"></label>
+    <label>Notiz <input name="notiz"></label>
+    <div class="actions"><button class="btn btn-primary">+ Anlegen</button></div>
+  </form>
+</div>
+
+<h3 style="margin-top:32px">Liegenschaften zuordnen</h3>
+<table class="list" style="max-width:760px">
+  <thead>
+    <tr><th>Liegenschaft</th><th>Eigentümer (Mandant)</th></tr>
+  </thead>
+  <tbody>
+    {% for l in liegenschaften %}
+    <tr>
+      <td><strong>{{ l.name }}</strong></td>
+      <td>
+        <form method="post" class="inline zuordnung">
+          <input type="hidden" name="action" value="zuordnen">
+          <input type="hidden" name="liegenschaft_id" value="{{ l.id }}">
+          <select name="mandant_id" onchange="this.form.submit()">
+            <option value="" {% if not l.mandant_id %}selected{% endif %}>– ohne –</option>
+            {% for m in mandanten %}
+              <option value="{{ m.id }}" {% if l.mandant_id == m.id %}selected{% endif %}>{{ m.name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<style>
+.m-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.m-form label { display: block; font-size: 12px; color: var(--muted); }
+.m-form input {
+  display: block; width: 100%; padding: 7px 9px; margin-top: 3px;
+  border: 1px solid var(--border); border-radius: 5px; font-size: 13px;
+}
+.m-form .actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.zuordnung select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 5px; font-size: 13px; }
+details summary { cursor: pointer; display: inline-block; list-style: none; }
+details summary::-webkit-details-marker { display: none; }
+.list .r { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+{% endblock %}

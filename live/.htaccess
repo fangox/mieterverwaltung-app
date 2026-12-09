@@ -1,0 +1,65 @@
+# Mietverwaltung — Apache-Konfiguration
+
+# CGI-Handler fuer .fcgi-Dateien
+AddHandler cgi-script .fcgi
+# -MultiViews ist wichtig: sonst versucht Apache, /belege und /datev per
+# Inhaltsaushandlung auf belege.py bzw. datev.py abzubilden. Die sind gesperrt,
+# und die Anfrage endet als 404, statt an Flask durchgereicht zu werden.
+Options +ExecCGI -Indexes -MultiViews
+
+# Default-Dokument
+DirectoryIndex index.fcgi
+
+RewriteEngine On
+
+# Statische Dateien direkt servieren (kein Re-Route)
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [L]
+
+# Alle anderen Requests an index.fcgi weiterleiten
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(.*)$ /index.fcgi/$1 [L]
+
+# Sensible Dateien blockieren
+<FilesMatch "\.(py|db|conf|pyc|wsgi|sqlite3?)$">
+    Require all denied
+</FilesMatch>
+
+# Nutzerdatei (Passwort-Hashes, E-Mails, Reset-Tokens) nie ausliefern,
+# auch nicht, falls die Dateirechte mal auf 644 stehen
+<FilesMatch "^demo_users\.json">
+    Require all denied
+</FilesMatch>
+
+# Schutz fuer interne Verzeichnisse (Templates nie oeffentlich – nur server-seitig gerendert)
+RedirectMatch 403 ^/data(/|$)
+RedirectMatch 403 ^/uploads(/|$)
+# Kein eigener Riegel fuer /belege — das waere die App-Route und wuerde sie
+# sperren. Die Belegdateien liegen bewusst unter data/belege/<nutzer>/ und
+# sind damit schon durch die data-Regel oben geschuetzt.
+RedirectMatch 403 ^/__pycache__(/|$)
+RedirectMatch 403 ^/vendor(/|$)
+RedirectMatch 403 ^/templates(/|$)
+RedirectMatch 403 ^/briefe(/|$)
+RedirectMatch 403 ^/(vt[0-9]+)(/|$)
+# Interna, die nicht ins Netz gehoeren (Paketversionen, SSH-Hinweis, Changelog, Template-Kopien)
+RedirectMatch 403 ^/(requirements|VERSION)\.txt$
+RedirectMatch 403 ^/(demo_admin|demo_registrieren|notion_mieterverwaltung|base)\.html$
+
+# Quell-/Backup-Dateien blockieren (.bak, .bak-xyz, .orig, .save, .tmp, .swp)
+RedirectMatch 403 (?i)\.(bak|orig|save|tmp|swp)(-[a-z0-9._-]+)?$
+
+# SEO: X-Robots-Tag wird direkt von Flask gesetzt (after_request in app.py).
+# Nur / und /faq geben keinen noindex-Header; alle App-Pfade bekommen ihn.
+
+# BEGIN Security-Header (2026-07-31)
+# camera=(self), weil die Demo Belege per Foto erfassen koennen soll;
+# microphone/payment/usb werden nirgends gebraucht.
+<IfModule mod_headers.c>
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), camera=(self), microphone=(), payment=(), usb=()"
+</IfModule>
+# END Security-Header

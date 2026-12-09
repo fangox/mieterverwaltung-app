@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}AfA-Objekte – V+V{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Abschreibung (AfA)</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center;">
+    <label for="jahr">Jahr:</label>
+    <select id="jahr" name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}
+        <option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <span style="margin-left:auto">
+    <a class="btn btn-small" href="{{ url_for('vv_uebersicht', jahr=jahr) }}">← zur Aufstellung</a>
+  </span>
+</div>
+
+<p class="hint" style="max-width:760px">
+  Abgeschrieben wird nur das <strong>Gebäude</strong>, nicht der Grund und Boden — deshalb
+  der Gebäudeanteil in Prozent der Anschaffungskosten (Kaufpreis inkl. Nebenkosten wie
+  Notar, Grunderwerbsteuer, Grundbuch). Der übliche lineare Satz liegt bei
+  <strong>2 %</strong> (Fertigstellung ab 1925), bei älteren Gebäuden 2,5 %; für
+  Wohngebäude mit Baubeginn ab 2023 sind es 3 %. Im Jahr der Anschaffung wird
+  monatsgenau gerechnet (§ 7 Abs. 1 Satz 4 EStG).
+  <strong>Die Werte solltest du mit deinem Steuerberater abgleichen.</strong>
+</p>
+
+{% if objekte %}
+<table class="list" style="max-width:1000px">
+  <thead>
+    <tr>
+      <th>Liegenschaft / Objekt</th>
+      <th class="r">Anschaffungskosten</th>
+      <th class="r">Gebäudeanteil</th>
+      <th class="r">Bemessung</th>
+      <th class="r">Satz</th>
+      <th>Beginn</th>
+      <th class="r">AfA {{ jahr }}</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for o in objekte %}
+    <tr>
+      <td>
+        <strong>{{ o.row.bezeichnung }}</strong><br>
+        <small class="muted">{{ o.row.liegenschaft or 'ohne Liegenschaft' }}</small>
+      </td>
+      <td class="r">{{ o.row.anschaffungskosten|eur }}</td>
+      <td class="r">{{ o.row.gebaeude_anteil|eur }} %</td>
+      <td class="r">{{ o.bemessung|eur }}</td>
+      <td class="r">{{ o.row.afa_satz|eur }} %</td>
+      <td>{{ o.row.afa_beginn|dedeu or '—' }}</td>
+      <td class="r"><strong>{{ o.jahresbetrag|eur }}</strong></td>
+      <td>
+        <details>
+          <summary class="btn btn-small">ändern</summary>
+          <form method="post" class="afa-form">
+            <input type="hidden" name="id" value="{{ o.row.id }}">
+            <input type="hidden" name="jahr" value="{{ jahr }}">
+            <label>Bezeichnung <input name="bezeichnung" value="{{ o.row.bezeichnung }}"></label>
+            <label>Liegenschaft
+              <select name="liegenschaft">
+                <option value="">– ohne –</option>
+                {% for l in liegenschaften %}
+                  <option value="{{ l }}" {% if o.row.liegenschaft == l %}selected{% endif %}>{{ l }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <label>Anschaffungskosten €
+              <input name="anschaffungskosten" value="{{ o.row.anschaffungskosten|eur }}"></label>
+            <label>Gebäudeanteil %
+              <input name="gebaeude_anteil" value="{{ o.row.gebaeude_anteil|eur }}"></label>
+            <label>AfA-Satz % <input name="afa_satz" value="{{ o.row.afa_satz|eur }}"></label>
+            <label>Beginn <input type="date" name="afa_beginn" value="{{ o.row.afa_beginn or '' }}"></label>
+            <label>Notiz <input name="notiz" value="{{ o.row.notiz or '' }}"></label>
+            <div class="actions">
+              <button class="btn btn-small btn-primary">Speichern</button>
+              <button class="btn btn-small btn-danger" name="action" value="delete"
+                      onclick="return confirm('AfA-Objekt löschen?')">Löschen</button>
+            </div>
+          </form>
+        </details>
+      </td>
+    </tr>
+    <tr class="verlauf">
+      <td colspan="8">
+        <small class="muted">Verlauf:
+          {% for j, b in o.verlauf %}
+            <span class="{{ 'aktiv' if j == jahr }}">{{ j }}: {{ b|eur }} €</span>
+            {%- if not loop.last %} · {% endif %}
+          {% endfor %}
+        </small>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  {{ ic.i('vv', 30) }}
+  <h3>Noch kein AfA-Objekt angelegt</h3>
+  <p>Ohne Abschreibung fehlt in der Anlage V der größte Werbungskostenposten.
+     Erfasse Anschaffungskosten, Gebäudeanteil und Beginn — die jährliche AfA
+     wird daraus gerechnet.</p>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:24px; max-width:640px">
+  <h3>Neues AfA-Objekt</h3>
+  <form method="post" class="afa-form">
+    <input type="hidden" name="jahr" value="{{ jahr }}">
+    <label>Bezeichnung <input name="bezeichnung" placeholder="z. B. Gebäude" required></label>
+    <label>Liegenschaft
+      <select name="liegenschaft">
+        <option value="">– ohne –</option>
+        {% for l in liegenschaften %}
+          <option value="{{ l }}" {% if default_lg == l %}selected{% endif %}>{{ l }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Anschaffungskosten € <input name="anschaffungskosten" placeholder="250.000,00"></label>
+    <label>Gebäudeanteil % <input name="gebaeude_anteil" value="80"></label>
+    <label>AfA-Satz % <input name="afa_satz" value="2"></label>
+    <label>Beginn (Anschaffung/Fertigstellung) <input type="date" name="afa_beginn"></label>
+    <label>Notiz <input name="notiz" placeholder="z. B. Aufteilung laut Kaufvertrag"></label>
+    <div class="actions"><button class="btn btn-primary">+ Anlegen</button></div>
+  </form>
+</div>
+
+<style>
+.list .r { text-align: right; font-variant-numeric: tabular-nums; }
+.afa-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.afa-form label { display: block; font-size: 12px; color: var(--muted); }
+.afa-form input, .afa-form select {
+  display: block; width: 100%; padding: 6px 8px; margin-top: 3px;
+  border: 1px solid var(--border); border-radius: 5px; font-size: 13px;
+}
+.afa-form .actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+details summary { cursor: pointer; display: inline-block; list-style: none; }
+details summary::-webkit-details-marker { display: none; }
+details[open] { min-width: 420px; display: block; }
+tr.verlauf td { padding-top: 0; border-bottom: 1px solid var(--border); }
+tr.verlauf .aktiv { color: var(--text); font-weight: 600; }
+</style>
+{% endblock %}

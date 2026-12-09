@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Absender – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Absender aus Kontoauszug</h2>
+  <div class="filters">
+    <a href="{{ url_for('absender', filter='offen') }}"
+       class="btn {% if nur_offen %}btn-primary{% endif %}">nur unzugeordnete</a>
+    <a href="{{ url_for('absender', filter='alle') }}"
+       class="btn {% if not nur_offen %}btn-primary{% endif %}">alle</a>
+    <form method="post" action="{{ url_for('rematch') }}" class="inline" style="display:inline">
+      <input type="hidden" name="next" value="{{ url_for('absender', filter='offen') }}">
+      <button class="btn" title="Versucht für alle bisher unzugeordneten Zahlungen erneut, einen Mieter zu finden — sinnvoll nachdem du neue Mieter angelegt hast.">
+        ↻ Auto-Match neu starten
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if konten|length > 1 %}
+<div class="lg-chips card">
+  <span class="lg-chips-label">Konto:</span>
+  <a href="{{ url_for('absender', filter=('offen' if nur_offen else 'alle'), konto='') }}"
+     class="chip {% if not konto_wahl %}chip-on{% endif %}">Alle Konten</a>
+  {% for k in konten %}
+    {% if k.konto %}
+    <a href="{{ url_for('absender', filter=('offen' if nur_offen else 'alle'), konto=k.konto) }}"
+       class="chip {% if k.konto == konto_wahl %}chip-on{% endif %}"
+       title="{{ k.konto }} — {{ k.n }} Buchungen, zuletzt {{ k.letzte|dedeu }}">{{ k.kurz }} <small>({{ k.n }})</small></a>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+<p class="hint">
+  Hier siehst du alle Auftraggeber aus den bereits importierten Zahlungen, gruppiert nach Name + IBAN.
+  Klick auf <strong>„als Mieter anlegen"</strong> öffnet das Mieter-Formular mit vorausgefülltem Namen
+  und IBAN — beim Speichern werden alle bestehenden Zahlungen dieses Absenders automatisch zugeordnet.
+  Wenn du Mieter erst <em>nach</em> dem Import angelegt hast, klick auf <strong>„↻ Auto-Match neu starten"</strong>,
+  damit die offenen Zahlungen den neuen Mietern zugeordnet werden.
+</p>
+
+{% if not absender %}
+  <div class="empty-state">
+  {{ ic.i('suche', 30) }}
+  <h3>Keine {% if nur_offen %}unzugeordneten {% endif %}Absender</h3>
+  <p>{% if nur_offen %}Jeder Absender ist einem Mieter zugeordnet — hier ist nichts mehr zu tun.
+     {% else %}Absender entstehen beim CSV-Import aus den Kontoauszügen.{% endif %}</p>
+</div>
+{% else %}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Auftraggeber</th>
+      <th>IBAN</th>
+      <th class="r">Buchungen</th>
+      <th class="r">Summe</th>
+      <th>Erste</th>
+      <th>Letzte</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for a in absender %}
+    <tr {% if a.n_offen == a.n_buchungen %}class="row-warn"{% endif %}>
+      <td><strong>{{ a.name or "(leer)" }}</strong></td>
+      <td><small><code>{{ a.iban or "—" }}</code></small></td>
+      <td class="r">{{ a.n_buchungen }}{% if a.n_offen and a.n_offen != a.n_buchungen %}
+        <br><small>({{ a.n_offen }} offen)</small>{% endif %}</td>
+      <td class="r"><strong>{{ a.summe|eur }} €</strong></td>
+      <td class="nowrap">{{ a.erste|dedeu }}</td>
+      <td class="nowrap">{{ a.letzte|dedeu }}</td>
+      <td>
+        {% if a.n_offen == 0 %}
+          <span class="badge badge-ok">→ {{ a.bsp_mieter_name }}</span>
+        {% elif a.n_offen < a.n_buchungen %}
+          <span class="badge">teilweise → {{ a.bsp_mieter_name }}</span>
+        {% else %}
+          <span class="badge badge-warn">unzugeordnet</span>
+        {% endif %}
+      </td>
+      <td class="nowrap">
+        {% if a.n_offen > 0 %}
+          <a class="btn btn-primary btn-small"
+             href="{{ url_for('mieter_neu', name=a.name, iban=a.iban, **{'from': 'absender'}) }}">→ als Mieter anlegen</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vermieter-Software mit Anlage V | Mieterverwaltung.org</title>
+<meta name="description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für den Mac, deine Daten bleiben auf deinem Rechner.">
+<meta property="og:title" content="Vermieter-Software mit Anlage V | Mieterverwaltung.org">
+<meta property="og:description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für den Mac, deine Daten bleiben auf deinem Rechner.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://mieterverwaltung.org/">
+<meta property="og:image" content="https://mieterverwaltung.org/static/icon-512.png">
+<meta property="og:locale" content="de_DE">
+<link rel="canonical" href="https://mieterverwaltung.org/">
+<meta name="theme-color" content="#14202D">
+<meta property="og:site_name" content="Mieterverwaltung.org">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Vermieter-Software mit Anlage V | Mieterverwaltung.org">
+<meta name="twitter:description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für den Mac, deine Daten bleiben auf deinem Rechner.">
+<meta name="twitter:image" content="https://mieterverwaltung.org/static/icon-512.png">
+<link rel="icon" href="/static/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoObject",
+  "name": "Mieterverwaltung.org erklärt: Mieten, Nebenkosten, Belege und Anlage V",
+  "description": "Wie private Vermieter mit Mieterverwaltung.org Mieteingänge per Bankimport zuordnen, Nebenkosten tagegenau abrechnen, Belege archivieren und die Überschussrechnung für die Anlage V erstellen.",
+  "thumbnailUrl": "https://mieterverwaltung.org/static/video/mieterverwaltung-erklaervideo-poster.jpg",
+  "contentUrl": "https://mieterverwaltung.org/static/video/mieterverwaltung-erklaervideo.mp4",
+  "embedUrl": "https://www.youtube.com/watch?v=MCi5OOgbTWQ",
+  "uploadDate": "2026-09-29T12:00:00+02:00",
+  "duration": "PT2M17S",
+  "inLanguage": "de"
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Mieterverwaltung.org",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "macOS 12 oder neuer (Apple-Chip)",
+  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+  "isAccessibleForFree": true,
+  "browserRequirements": "Aktueller Chrome, Firefox, Safari oder Edge",
+  "description": "Vermieter-Software für private Vermieter und kleine Hausverwaltungen zur Verwaltung von Mietzahlungen, Nebenkostenabrechnungen, Belegen und der Anlage V (Vermietung und Verpachtung, §21 EStG).",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR",
+     "description": "Kostenlos und Open Source (GNU AGPL 3.0), alle Funktionen"},
+  "featureList": [
+    "Mietzahlungs-Tracking mit Soll/Ist-Vergleich",
+    "V+V-Überschussrechnung / Anlage V (§21 EStG) mit AfA, §82b und CSV-Export",
+    "Belegarchiv mit Prüfsumme und DATEV-Export",
+    "Nebenkostenabrechnung mit tagegenauer Verteilung und §35a-Ausweis",
+    "Heizkostenabrechnung als eigenes Dokument",
+    "Techem-Gesamtabrechnung (PDF) automatisch je Mieter einlesen und zuordnen",
+    "Mehrere Eigentümer (Mandanten) getrennt je Steuernummer verwalten",
+    "Mieterhöhung mit automatischer Dokumenterstellung",
+    "Kautionskonten-Verwaltung",
+    "Import von Kontoauszügen (CSV/Outbank)",
+    "Läuft lokal als App auf deinem eigenen Rechner, ohne Cloud",
+    "SQLite-Datenbank, keine externen Abhängigkeiten"
+  ],
+  "screenshot": "https://mieterverwaltung.org/static/icon-512.png",
+  "author": {
+    "@type": "Organization",
+    "name": "fangox – software & web services",
+    "url": "https://fangox.com"
+  },
+  "datePublished": "2025-01-15",
+  "dateModified": "2026-12-09"
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+      {
+          "@type": "Question",
+          "name": "Was ist Mieterverwaltung.org?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Mieterverwaltung.org ist eine Vermieter-Software für private Vermieter und kleine Hausverwaltungen. Sie begleitet den kompletten Jahreslauf: Mietzahlungen verfolgen, Nebenkosten abrechnen, Belege archivieren und am Jahresende die Anlage V (Vermietung und Verpachtung) erstellen. Die App ist kostenlos und Open Source und läuft auf deinem eigenen Rechner."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Erstellt die Software die Anlage V für die Steuererklärung?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Ja. Die Software erstellt je Liegenschaft und Eigentümer eine Überschussrechnung nach § 21 EStG (Zufluss-/Abflussprinzip) als Vorarbeit für die Anlage V: Einnahmen gegen Werbungskosten, inklusive AfA-Berechnung, Verteilung von Erhaltungsaufwand nach § 82b und CSV-Export für den Steuerberater. Kautionen bleiben außen vor. Das ersetzt keine Steuerberatung, AfA-Werte und die Aufteilung Kaltmiete/Umlagen bitte prüfen lassen."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Kann ich Belege archivieren und nach DATEV exportieren?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Ja. Belege (PDF/JPG/PNG/TIFF/HEIC) lassen sich hochladen oder aus einem überwachten Ordner einlesen. Sie bekommen eine fortlaufende Belegnummer, eine SHA-256-Prüfsumme und ein Änderungsjournal und werden den passenden Kontobewegungen zugeordnet. Für den Steuerberater gibt es einen DATEV-Export."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Kann die Software die Techem-Heizkostenabrechnung übernehmen?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Ja. Du lädst die Techem-Gesamtabrechnung als PDF hoch; die Software erkennt je Techem-Nutzer-Nummer das Ergebnis (Nachzahlung oder Guthaben), ordnet es automatisch dem richtigen Mieter zu und schneidet die passende Seite als Nachweis für den Mieterbrief aus. Die Texterkennung läuft lokal auf deinem Rechner; die erkannten Beträge bestätigst du vor der Übernahme. Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem. So funktioniert die Techem-Übernahme."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Was kostet die Software?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Nichts. Die App ist kostenlos, ohne Abo, ohne Stufen und ohne Einheiten-Grenze. Wenn du dir eine Anpassung oder eine zusätzliche Funktion wünschst, kannst du sie als Auftrag anfragen."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Warum ist die App kostenlos?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Die Software ist als Open Source unter der GNU AGPL 3.0 veröffentlicht. Der Quellcode liegt öffentlich auf GitHub. Wer die App weiterentwickelt und anbietet, muss seine Änderungen ebenfalls offenlegen."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Kann ich mehrere Eigentümer getrennt verwalten?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Ja. Jede Liegenschaft gehört einem Mandanten (Eigentümer) mit eigener Steuernummer. Ein Umschalter filtert alle Ansichten, und die Anlage V wird je Eigentümer getrennt geführt. Ideal, wenn du auch Objekte von Angehörigen verwaltest."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Kann ich die Software vorab ausprobieren?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Ja, über die kostenlose Live-Demo. Du kannst sie ohne Anmeldung direkt im Browser ausprobieren. Oder du lädst gleich die App herunter und startest mit Beispieldaten."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Für wen eignet sich die Software?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Die Software ist für private Vermieter und kleine Hausverwaltungen gedacht. Sie bündelt Mietzahlungs-Tracking, Nebenkosten, Belege, Mieterhöhungen, Kautionsverwaltung und die Anlage V, ohne Buchhaltungswissen. Alle Daten liegen lokal auf deinem eigenen Rechner. Zur Übersicht."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Kann ich Excel durch Mieterverwaltung.org ersetzen?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Ja. Typische Excel-Listen für Mieter, Mietzahlungen, Nebenkosten, Belege und die Anlage V können durch die Software ersetzt oder deutlich reduziert werden. Der CSV-Bankimport ordnet die Zahlungen beim monatlichen Abgleich den Mietern zu. Mehr zur Excel-Alternative."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Wo liegen meine Daten?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "In einem Ordner auf deinem eigenen Rechner, als SQLite-Datei. Es gibt kein Kundenkonto und keinen Server, auf dem deine Verwaltung gespeichert wird. Die App fragt höchstens einmal am Tag bei GitHub nach einer neuen Version; Daten aus deiner Verwaltung schickt sie dabei nicht mit."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Wie komme ich an die App?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Über den Knopf Für Mac herunterladen. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Aktuell gibt es die fertige App für Macs mit Apple-Chip."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Wie bekomme ich Updates?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Die App zeigt dir einen Hinweis, wenn es eine neue Version gibt. Du lädst sie herunter und ersetzt die alte App. Deine Daten liegen in einem eigenen Ordner und bleiben dabei, wo sie sind. Eine Sicherung vorher ist trotzdem sinnvoll."
+          }
+      },
+      {
+          "@type": "Question",
+          "name": "Kann ich mir eine Funktion programmieren lassen?",
+          "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Ja, als Auftrag. Beschreib im Formular, was die App zusätzlich können soll. Aufwand und Preis klären wir vorher gemeinsam."
+          }
+      }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "fangox – software &amp; web services",
+  "alternateName": "Mieterverwaltung by fangox",
+  "url": "https://mieterverwaltung.org/",
+  "logo": "https://mieterverwaltung.org/static/icon-512.png",
+  "sameAs": ["https://fangox.com"],
+  "contactPoint": {
+    "@type": "ContactPoint",
+    "contactType": "customer support",
+    "email": "info@mieterverwaltung.org",
+    "telephone": "+49-157-51737131",
+    "areaServed": "DE",
+    "availableLanguage": "German"
+  }
+}
+</script>
+<link rel="stylesheet" href="/static/basis.css?v=2">
+<link rel="stylesheet" href="/static/start.css?v=4">
+{% include "_matomo.html" %}
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+
+<nav class="top" aria-label="Hauptnavigation">
+    <div class="wrap">
+        <a class="logo" href="/" aria-label="Mieterverwaltung.org Startseite">
+            <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
+            <span>Mieterverwaltung<b>.org</b></span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="#features">Funktionen</a></li>
+            <li><a href="#vv">Anlage V</a></li>
+            <li><a href="#preise">Open Source</a></li>
+            <li class="opt"><a href="/ratgeber">Ratgeber</a></li>
+            <li class="opt"><a href="/hilfe/">Hilfe</a></li>
+            <li><a href="/live">Live-Demo</a></li>
+            <li><a class="btn btn-ink btn-small" href="/download">Herunterladen</a></li>
+        </ul>
+    </div>
+</nav>
+
+<main id="inhalt">
+<section class="hero" id="hero">
+    <div class="wrap">
+        <div>
+            <p class="eyebrow">Open Source · kostenlos · läuft auf deinem Rechner</p>
+            <h1 id="beats">
+                <span class="beat">Miete.</span>
+                <span class="beat">Nebenkosten.</span>
+                <span class="beat">Belege.</span>
+                <span class="beat">Anlage&nbsp;V.</span>
+                <span class="all beat"><mark>Ein Vermieterjahr.</mark></span>
+            </h1>
+            <p class="lead">Mieterverwaltung.org begleitet private Vermieter durch das ganze Jahr: Du siehst jeden Monat, wer bezahlt hat, rechnest die Nebenkosten ab und bereitest die Überschussrechnung für die Anlage&nbsp;V vor. Die App ist kostenlos, ohne Abo und ohne Konto, und deine Daten liegen auf deinem eigenen Rechner.</p>
+            <div class="ctas">
+                <a class="btn btn-ink" href="/download">Für Mac herunterladen <span class="arr" aria-hidden="true">→</span></a>
+                <a class="btn btn-line" href="/live">Live-Demo ansehen</a>
+            </div>
+            <ul class="proof">
+                <li>Alle Funktionen, ohne Einheiten-Grenze</li>
+                <li>Quellcode offen (AGPL&nbsp;3.0)</li>
+                <li>Kein Konto, keine Werbung</li>
+            </ul>
+            <p class="small" style="margin-top:14px">Aktuell als App für Macs mit Apple-Chip (macOS&nbsp;12 oder neuer). <a href="{{ quellcode_url }}" rel="noopener">Quellcode auf GitHub</a></p>
+        </div>
+
+        <div class="day" id="year" aria-label="Beispiel: ein Vermieterjahr mit Mieterverwaltung.org">
+            <div class="day-head">
+                <div class="day-clock mono" id="clock">Jan</div>
+                <span>Ein Vermieterjahr,<br>im Zeitraffer</span>
+            </div>
+            <div class="day-bar"><i id="daybar"></i></div>
+            <ol class="day-list" id="daylist">
+                <li data-t="Jan"><time>Jan</time><span>Kontoauszug eingelesen, 3 von 4 Mieten zugeordnet</span><span class="tag auto">automatisch</span></li>
+                <li data-t="Jan"><time>Jan</time><span>Rückstand DG: Miete seit 18 Tagen offen</span><span class="tag auto">automatisch</span></li>
+                <li data-t="Mär"><time>Mär</time><span>Malerrechnung als Beleg archiviert und verknüpft</span><span class="tag">du</span></li>
+                <li data-t="Mai"><time>Mai</time><span>Techem-PDF eingelesen, Beträge je Mieter erkannt</span><span class="tag auto">automatisch</span></li>
+                <li data-t="Jun"><time>Jun</time><span>Nebenkostenabrechnung als PDF für jeden Mieter</span><span class="tag">du</span></li>
+                <li data-t="Sep"><time>Sep</time><span>Mieterhöhung als Word-Dokument erstellt</span><span class="tag">du</span></li>
+                <li data-t="Dez"><time>Dez</time><span>Überschussrechnung steht: 6.170&nbsp;€ aus V+V</span><span class="tag auto">automatisch</span></li>
+            </ol>
+            <div class="day-foot"><span>Beispieldaten</span><button type="button" id="replay">Nochmal abspielen</button></div>
+        </div>
+    </div>
+</section>
+
+<section class="strip" aria-label="Grundsätze">
+    <div class="wrap">
+        <ul>
+            <li><strong>Deine Daten bleiben bei dir</strong><span>Die App speichert alles auf deinem Rechner. Kein Server, keine Cloud.</span></li>
+            <li><strong>Kostenlos und offen</strong><span>Kein Abo, keine Stufen. Der Quellcode steht unter der AGPL&nbsp;3.0.</span></li>
+            <li><strong>Steuer inklusive</strong><span>Überschussrechnung für die Anlage V, Belegarchiv und DATEV-Export.</span></li>
+            <li><strong>Gebaut für Privatvermieter</strong><span>Für Vermieter mit ein paar bis zu einigen hundert Einheiten.</span></li>
+        </ul>
+    </div>
+</section>
+
+<section class="video" id="video">
+    <div class="wrap">
+        <p class="kicker">In gut zwei Minuten erklärt</p>
+        <h2>So arbeitet Mieterverwaltung.org.</h2>
+        <div class="video-box">
+            <video controls preload="none" playsinline poster="/static/video/mieterverwaltung-erklaervideo-poster.jpg" aria-label="Erklärvideo zu Mieterverwaltung.org">
+                <source src="/static/video/mieterverwaltung-erklaervideo.mp4" type="video/mp4">
+                Dein Browser kann dieses Video nicht abspielen. <a href="/static/video/mieterverwaltung-erklaervideo.mp4">Video herunterladen</a>.
+            </video>
+        </div>
+        <p class="video-note">Mit Ton · 2:17 Min. · Beispieldaten</p>
+    </div>
+</section>
+
+<section class="band" id="zyklus">
+    <div class="wrap">
+        <div class="copy">
+            <p class="kicker">Mietzahlungen</p>
+            <h2>Offene Mieten auf einen Blick.</h2>
+            <p class="intro">Du lädst den Kontoauszug als CSV hoch, die Software ordnet die Zahlungen den Mietern zu, die sie erkennt. Den Rest ordnest du mit einem Klick zu. Die Soll/Ist-Matrix zeigt dir auf einen Blick, wer bezahlt hat und wer nicht.</p>
+            <ul class="feats">
+                <li><span><b>Bankimport ohne Abtippen:</b> Outbank und Standard-CSV, das Format erkennt die Software selbst. Zuordnung nach Name, IBAN und Verwendungszweck.</span></li>
+                <li><span><b>Jeder Import umkehrbar:</b> Alles wird protokolliert und lässt sich mit einem Klick wieder rückgängig machen.</span></li>
+                <li><span><b>Soll/Ist über 3 bis 60 Monate:</b> farbig je Liegenschaft und Mieter, sortiert vom Erdgeschoss aufwärts.</span></li>
+                <li><span><b>Kautionen getrennt:</b> Kautions-Soll je Mieter, Zahlungen werden erkannt und separat von der Miete geführt.</span></li>
+            </ul>
+            <a class="more" href="/mietzahlungen-verwalten">Mehr zu Mietzahlungen verwalten →</a>
+        </div>
+        <div class="sheet" id="matrix" aria-label="Beispiel einer Soll/Ist-Übersicht">
+            <div class="sheet-head"><strong>Soll / Ist · Juni 2026</strong><span>Musterstraße 12</span></div>
+            <div class="matrix">
+                <table>
+                    <thead><tr><th scope="col">Mieter</th><th scope="col">Einheit</th><th scope="col" class="num">Soll</th><th scope="col" class="num">Ist</th><th scope="col">Status</th></tr></thead>
+                    <tbody>
+                        <tr><td>Anna Berger</td><td>EG</td><td class="num">1.080,00&nbsp;€</td><td class="num">1.080,00&nbsp;€</td><td><span class="chip ok"><i></i>Bezahlt 02.06.</span></td></tr>
+                        <tr><td>T. Kowalski</td><td>1. OG</td><td class="num">950,00&nbsp;€</td><td class="num">950,00&nbsp;€</td><td><span class="chip ok"><i></i>Bezahlt 01.06.</span></td></tr>
+                        <tr><td>Fam. Yılmaz</td><td>2. OG</td><td class="num">1.240,00&nbsp;€</td><td class="num">1.240,00&nbsp;€</td><td><span class="chip ok"><i></i>Bezahlt 03.06.</span></td></tr>
+                        <tr class="late"><td>M. Steiner</td><td>DG</td><td class="num">1.130,00&nbsp;€</td><td class="num">0,00&nbsp;€</td><td><span class="chip late"><i></i>18 Tage offen</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="sheet-foot"><span>Eingang <b>3.270&nbsp;€</b> von 4.400&nbsp;€ Soll</span><span>aus dem CSV-Bankimport zugeordnet</span></div>
+        </div>
+    </div>
+</section>
+
+<section class="band soft flip" id="techem">
+    <div class="wrap">
+        <div class="copy">
+            <p class="kicker">Nebenkosten und Heizkosten</p>
+            <h2>Die Abrechnung, jedes Jahr nach denselben Regeln.</h2>
+            <p class="intro">Vorauszahlungen gegen echte Kosten, tagegenau nach Mietzeit verteilt, auch beim Mieterwechsel. Die Techem-Gesamtabrechnung liest die Software direkt aus dem PDF.</p>
+            <ul class="feats">
+                <li><span><b>Umlageschlüssel je Kostenposition:</b> nach Wohnfläche, Personen, je Wohneinheit oder mit eigenem Wert.</span></li>
+                <li><span><b>Heizkosten als eigenes Dokument,</b> der Lohnanteil nach §&nbsp;35a steht ausgewiesen auf der Abrechnung.</span></li>
+                <li><span><b>Techem ohne Abtippen:</b> Je Nutzer-Nummer erkennt die Software Nachzahlung oder Guthaben, ordnet es dem Mieter zu und hängt die passende Seite als Nachweis an. Du bestätigst vor der Übernahme.</span></li>
+                <li><span><b>Neue Vorauszahlung:</b> Die Software schlägt sie vor, du gibst sie frei.</span></li>
+            </ul>
+            <a class="more" href="/techem-heizkostenabrechnung-einlesen">So funktioniert die Techem-Übernahme →</a>
+            <p class="small" style="margin-top:14px">Texterkennung läuft lokal auf deinem Rechner. Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem.</p>
+        </div>
+        <div class="bill" aria-hidden="true">
+            <div class="bill-top">
+                <div class="to"><b>Frau Anna Berger</b><br>Musterstraße 12, Erdgeschoss<br>12345 Musterstadt</div>
+                <div class="no">Nebenkosten 2025<br>01.01. bis 31.12.<br>365 von 365 Tagen</div>
+            </div>
+            <div class="bill-rx">Umlage nach Wohnfläche: 72 m² von 310 m² · tagegenau<br>Heizkosten laut Techem-Abrechnung, Nutzer-Nr. 0042</div>
+            <table>
+                <tr><td>Grundsteuer</td><td>210,40 €</td></tr>
+                <tr><td>Müllabfuhr</td><td>148,20 €</td></tr>
+                <tr><td>Hausreinigung <small>(davon §&nbsp;35a: 96,00 €)</small></td><td>176,00 €</td></tr>
+                <tr><td>Heizung und Warmwasser</td><td>612,30 €</td></tr>
+                <tr class="sum"><td>Ihr Anteil</td><td>1.146,90 €</td></tr>
+                <tr><td>Geleistete Vorauszahlungen</td><td>− 1.080,00 €</td></tr>
+                <tr class="res"><td>Nachzahlung</td><td>66,90 €</td></tr>
+            </table>
+            <div class="stamp-row"><span class="stamp">Techem-Seite anbei</span></div>
+        </div>
+    </div>
+</section>
+
+<section class="band dark" id="vv">
+    <div class="wrap">
+        <div class="copy">
+            <p class="kicker">Anlage V</p>
+            <h2>Die Steuer entsteht nebenbei, das ganze Jahr über.</h2>
+            <p class="intro">Jede erfasste Miete und jede zugeordnete Ausgabe landet in der Überschussrechnung nach §&nbsp;21 EStG. Am Jahresende steht die Vorarbeit für die Anlage&nbsp;V, getrennt nach Eigentümer, mit AfA und Belegen.</p>
+            <ul class="feats">
+                <li><span><b>Zufluss und Abfluss nach §&nbsp;11:</b> Einnahmen gegen Werbungskosten, Kautionen bleiben außen vor.</span></li>
+                <li><span><b>AfA und Erhaltungsaufwand:</b> lineare Gebäude-AfA, größere Erhaltungsaufwendungen auf bis zu fünf Jahre verteilt nach §&nbsp;82b EStDV.</span></li>
+                <li><span><b>Mehrere Eigentümer:</b> Jede Liegenschaft gehört einem Mandanten mit eigener Steuernummer. Ein Umschalter filtert alle Ansichten.</span></li>
+                <li><span><b>Für den Steuerberater:</b> Ausdruck, CSV-Export oder DATEV.</span></li>
+            </ul>
+            <p class="small" style="margin-top:18px;color:#9FB0C3">Die Aufstellung ist eine Vorarbeit und ersetzt keine Steuerberatung. AfA-Werte und Aufteilung bitte prüfen lassen.</p>
+        </div>
+        <div class="ledger" id="ledger" aria-label="Beispiel einer Überschussrechnung: Einnahmen 18.000 Euro, Werbungskosten 11.830 Euro, Überschuss 6.170 Euro">
+            <div class="ledger-head"><strong>Überschussrechnung</strong><span>Musterstraße 12 · 2025</span></div>
+            <div class="ledger-bar"><i id="ledgerbar"></i></div>
+            <div class="lgrp">Einnahmen</div>
+            <div class="lrow"><span>Mieteinnahmen (kalt)</span><span class="v">14.760,00</span></div>
+            <div class="lrow"><span>Umlagen / NK-Vorauszahlungen</span><span class="v">3.240,00</span></div>
+            <div class="lrow sum"><span>Summe der Einnahmen</span><span class="v">18.000,00</span></div>
+            <div class="lgrp">Werbungskosten</div>
+            <div class="lrow"><span>AfA Gebäude, 2&nbsp;% linear</span><span class="v">4.200,00</span></div>
+            <div class="lrow"><span>Erhaltungsaufwand (§&nbsp;82b)</span><span class="v">2.850,00</span></div>
+            <div class="lrow"><span>Schuldzinsen</span><span class="v">3.600,00</span></div>
+            <div class="lrow"><span>Sonstige Werbungskosten</span><span class="v">1.180,00</span></div>
+            <div class="lrow sum"><span>Summe der Werbungskosten</span><span class="v">11.830,00</span></div>
+            <div class="lrow res"><span>Überschuss aus V+V</span><span class="v"><mark>6.170,00&nbsp;€</mark></span></div>
+            <div class="ledger-foot"><span>Beispielwerte</span><span class="okchip" id="ledgerok">Überschuss berechnet</span></div>
+            <div class="ledger-actions" aria-hidden="true"><span>Drucken</span><span>CSV-Export</span><span>DATEV</span></div>
+        </div>
+    </div>
+</section>
+
+<section class="band" id="belege">
+    <div class="wrap">
+        <div class="copy">
+            <p class="kicker">Belege und DATEV</p>
+            <h2>Jede Rechnung hat ihren Platz. Und ihre Buchung.</h2>
+            <p class="intro">Belege lädst du hoch oder lässt sie aus einem Ordner einlesen. Die Software legt sie mit Belegnummer und Prüfsumme ab und schlägt die passende Kontobewegung vor.</p>
+            <ul class="feats">
+                <li><span><b>Nachvollziehbar:</b> fortlaufende Belegnummer, SHA-256-Prüfsumme und Änderungsjournal.</span></li>
+                <li><span><b>Alle üblichen Formate:</b> PDF, JPG, PNG, TIFF und HEIC direkt vom Handy.</span></li>
+                <li><span><b>Zuordnung per Vorschlagsliste:</b> Beleg und Buchung gehören zusammen, auch in der Anlage&nbsp;V.</span></li>
+                <li><span><b>DATEV-Export</b> für deine Steuerberatung.</span></li>
+            </ul>
+        </div>
+        <div class="sheet inbox" aria-hidden="true">
+            <div class="sheet-head"><strong>Belegeingang</strong><span>Belegarchiv 2025</span></div>
+            <div class="row"><b>Malerbetrieb Kaya</b><span class="num">2.850,00&nbsp;€</span><div class="meta"><span class="mono">B-2025-014</span><span class="pill">verknüpft</span><span>Erhaltungsaufwand, §&nbsp;82b</span></div></div>
+            <div class="row"><b>Stadtwerke Musterstadt</b><span class="num">412,00&nbsp;€</span><div class="meta"><span class="mono">B-2025-015</span><span class="pill">verknüpft</span><span>Umlagefähig, Wasser</span></div></div>
+            <div class="row"><b>Gebäudeversicherung</b><span class="num">318,40&nbsp;€</span><div class="meta"><span class="mono">B-2025-016</span><span class="pill q">Vorschlag prüfen</span><span>Buchung vom 14.03.</span></div></div>
+            <div class="sheet-foot"><span class="mono">SHA-256 geprüft · Journal aktiv</span><span><b>DATEV-Export</b></span></div>
+        </div>
+    </div>
+</section>
+
+<section class="sec soft" id="features">
+    <div class="wrap">
+        <p class="kicker">Funktionen</p>
+        <h2>Alles, was sonst in fünf Excel-Listen steckt.</h2>
+        <p class="intro">Jede Funktion ist aus der Praxis entstanden, für Vermieter mit ein paar bis rund 300 Einheiten.</p>
+        <div class="grid">
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16v18H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div><h3>V+V und Anlage&nbsp;V</h3><p>Überschussrechnung je Liegenschaft nach §&nbsp;21 EStG, mit AfA, §&nbsp;82b-Verteilung und CSV-Export.</p></article>
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/><path d="m9 14 2 2 4-4"/></svg></div><h3>Belege und DATEV</h3><p>GoBD-Belegarchiv mit fortlaufender Nummer und Prüfsumme, verknüpft mit der Buchung.</p></article>
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></div><h3>Soll/Ist-Matrix</h3><p>Farbige Monatsübersicht je Liegenschaft und Mieter, Zeitraum frei wählbar.</p></article>
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/></svg></div><h3>Nebenkosten und Heizkosten</h3><p>Tagegenaue Verteilung, Umlageschlüssel je Position, §&nbsp;35a-Ausweis, PDF je Mieter.</p></article>
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="10" r="2.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M15 20a4.5 4.5 0 0 1 6.5-4"/></svg></div><h3>Mehrere Eigentümer</h3><p>Mandanten mit eigener Steuernummer, die Anlage&nbsp;V läuft je Eigentümer getrennt.</p></article>
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg></div><h3>Kontoauszug-Import</h3><p>Outbank und Standard-CSV, automatische Zuordnung, jeder Import umkehrbar.</p></article>
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/></svg></div><h3>Mieterhöhung per Knopfdruck</h3><p>Mieter wählen, neue Miete und Datum eingeben, das Schreiben entsteht als Word-Datei. Ersetzt keine Rechtsberatung.</p></article>
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 6v6c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V6z"/></svg></div><h3>Kautionskonten</h3><p>Kaution je Mieter, getrennt von der Miete geführt. Mischzahlungen lassen sich aufteilen.</p></article>
+            <article><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-6 7 6v11"/><path d="M10 21v-6h4v6"/></svg></div><h3>Immobilienwert</h3><p>Ertragswert aus Jahresnettomiete und Vervielfältiger als grober Portfolio-Wert. Ersetzt kein Gutachten.</p></article>
+        </div>
+    </div>
+</section>
+
+<section class="sec" id="preise">
+    <div class="wrap">
+        <p class="kicker">Kostenlos und Open Source</p>
+        <h2>Kostenlos. Ohne Abo. Ohne Stufen.</h2>
+        <p class="intro">Mieterverwaltung.org ist freie Software. Du lädst die App herunter und nutzt alle Funktionen, mit so vielen Häusern und Wohnungen, wie du möchtest.</p>
+        <div class="tarife">
+            <article class="tarif">
+                <h3>Die App</h3>
+                <p class="tarif-preis">0&nbsp;€</p>
+                <p class="tarif-unter">kein Abo, kein Konto</p>
+                <ul>
+                    <li>Alle Funktionen, ohne Einheiten-Grenze</li>
+                    <li>Kontoauszug-Import, Nebenkosten, Anlage&nbsp;V, Belege, DATEV-Export</li>
+                    <li>Keine Werbung, keine Anmeldung</li>
+                    <li>Mac mit Apple-Chip, signiert und von Apple notarisiert</li>
+                </ul>
+                <a class="btn btn-ink" href="/download">Für Mac herunterladen</a>
+            </article>
+            <article class="tarif">
+                <h3>Open Source</h3>
+                <p class="tarif-preis">AGPL&nbsp;3.0</p>
+                <p class="tarif-unter">Quellcode öffentlich auf GitHub</p>
+                <ul>
+                    <li>Du darfst die Software nutzen, ändern und weitergeben</li>
+                    <li>Jeder kann nachlesen, was die App mit Daten macht</li>
+                    <li>Wer eine veränderte Fassung anbietet, auch als Onlinedienst, muss deren Quellcode ebenfalls offenlegen</li>
+                </ul>
+                <a class="btn btn-line" href="{{ quellcode_url }}" rel="noopener">Quellcode ansehen</a>
+            </article>
+            <article class="tarif dunkel">
+                <span class="tarif-marke">Auf Anfrage</span>
+                <h3>Für dich angepasst</h3>
+                <p class="tarif-preis">Individuell</p>
+                <p class="tarif-unter">nach Absprache</p>
+                <ul>
+                    <li>Dir fehlt eine Funktion?</li>
+                    <li>Die App soll zu deinen Abläufen passen?</li>
+                    <li>Ich übernehme Erweiterungen und Anpassungen als Auftrag.</li>
+                </ul>
+                <a class="btn btn-white" href="#kontakt">Anpassung anfragen</a>
+            </article>
+        </div>
+
+        <h3 style="margin-top:56px;font-size:22px;letter-spacing:-.02em">Was Open Source hier bedeutet</h3>
+        <div class="grid" style="margin-top:20px">
+            <article><h3>Deine Daten</h3><p>Die App speichert alles in einem Ordner auf deinem Rechner. Zur Datensicherung kopierst du diesen Ordner, zum Beispiel per Time Machine.</p></article>
+            <article><h3>Internet</h3><p>Die App fragt höchstens einmal am Tag bei GitHub nach, ob es eine neue Version gibt. Daten aus deiner Verwaltung schickt sie dabei nicht mit.</p></article>
+            <article><h3>Ohne Gewähr</h3><p>Die Software wird so bereitgestellt, wie sie ist. Steuerliche Auswertungen wie die Anlage&nbsp;V sind eine Hilfe und ersetzen keine Steuerberatung.</p></article>
+        </div>
+    </div>
+</section>
+
+<section class="sec soft" id="weg">
+    <div class="wrap">
+        <p class="kicker">So kommst du dazu</p>
+        <h2>In vier Schritten zur eigenen Mieterverwaltung.</h2>
+        <p class="intro">In der Live-Demo siehst du die Funktionen im Browser. Die App lädst du direkt herunter, ohne Formular.</p>
+        <div class="grid four">
+            <article><span class="step">01</span><h3>Live-Demo ansehen</h3><p>Im Browser ausprobieren, ohne Anmeldung.</p></article>
+            <article><span class="step">02</span><h3>App herunterladen</h3><p>Die Datei kommt direkt von GitHub. Öffnen und die App in den Ordner „Programme“ ziehen.</p></article>
+            <article><span class="step">03</span><h3>Starten</h3><p>Die Verwaltung öffnet sich im Browser, läuft aber auf deinem Rechner. Ein Klick auf das Dock-Symbol bringt sie zurück.</p></article>
+            <article><span class="step">04</span><h3>Loslegen</h3><p>Erst mit Beispieldaten ausprobieren oder gleich Liegenschaft und Mieter anlegen.</p></article>
+        </div>
+        <div class="ctas">
+            <a class="btn btn-ink" href="/download">Für Mac herunterladen <span class="arr" aria-hidden="true">→</span></a>
+            <a class="btn btn-line" href="/live">Live-Demo ansehen</a>
+        </div>
+    </div>
+</section>
+
+<section class="fit" id="fuer-wen">
+    <div class="wrap">
+        <div class="yes">
+            <h2>Passt zu dir, wenn …</h2>
+            <ul>
+                <li>du privat vermietest, ob eine Wohnung oder einige hundert,</li>
+                <li>du die Anlage&nbsp;V selbst vorbereiten willst,</li>
+                <li>du eine kleine Hausverwaltung führst,</li>
+                <li>du deine Excel-Listen endlich ablösen möchtest,</li>
+                <li>du Objekte mehrerer Eigentümer getrennt führst, zum Beispiel von Angehörigen.</li>
+            </ul>
+            <a class="more" href="/vermieter-software">Mehr zur Vermieter-Software →</a>
+        </div>
+        <div class="no">
+            <h2>Passt nicht, wenn …</h2>
+            <ul>
+                <li>du ein großes Wohnungsunternehmen mit mehr als 500 Einheiten führst,</li>
+                <li>du Enterprise-Prozesse mit ERP-Anbindung brauchst,</li>
+                <li>du eine vollständige Finanzbuchhaltung mit Bilanz suchst,</li>
+                <li>du überwiegend Gewerbeeinheiten verwaltest.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="faq" id="faq">
+    <div class="wrap">
+        <p class="kicker">Häufige Fragen</p>
+        <h2 style="margin-top:12px">Was Vermieter am häufigsten fragen.</h2>
+        <div class="faq-list">
+            <details>
+                <summary>Was ist Mieterverwaltung.org?</summary>
+                <p>Mieterverwaltung.org ist eine Vermieter-Software für private Vermieter und kleine Hausverwaltungen. Sie begleitet den kompletten Jahreslauf: Mietzahlungen verfolgen, Nebenkosten abrechnen, Belege archivieren und am Jahresende die Anlage V (Vermietung und Verpachtung) erstellen. Die App ist kostenlos und Open Source und läuft auf deinem eigenen Rechner.</p>
+            </details>
+            <details>
+                <summary>Erstellt die Software die Anlage V für die Steuererklärung?</summary>
+                <p>Ja. Die Software erstellt je Liegenschaft und Eigentümer eine Überschussrechnung nach <a href="#vv">§&nbsp;21 EStG</a> (Zufluss-/Abflussprinzip) als Vorarbeit für die Anlage V: Einnahmen gegen Werbungskosten, inklusive AfA-Berechnung, Verteilung von Erhaltungsaufwand nach §&nbsp;82b und CSV-Export für den Steuerberater. Kautionen bleiben außen vor. Das ersetzt keine Steuerberatung, AfA-Werte und die Aufteilung Kaltmiete/Umlagen bitte prüfen lassen.</p>
+            </details>
+            <details>
+                <summary>Kann ich Belege archivieren und nach DATEV exportieren?</summary>
+                <p>Ja. Belege (PDF/JPG/PNG/TIFF/HEIC) lassen sich hochladen oder aus einem überwachten Ordner einlesen. Sie bekommen eine fortlaufende Belegnummer, eine SHA-256-Prüfsumme und ein Änderungsjournal und werden den passenden Kontobewegungen zugeordnet. Für den Steuerberater gibt es einen DATEV-Export.</p>
+            </details>
+            <details>
+                <summary>Kann die Software die Techem-Heizkostenabrechnung übernehmen?</summary>
+                <p>Ja. Du lädst die Techem-Gesamtabrechnung als PDF hoch; die Software erkennt je Techem-Nutzer-Nummer das Ergebnis (Nachzahlung oder Guthaben), ordnet es automatisch dem richtigen Mieter zu und schneidet die passende Seite als Nachweis für den Mieterbrief aus. Die Texterkennung läuft lokal auf deinem Rechner; die erkannten Beträge bestätigst du vor der Übernahme. Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem. <a href="/techem-heizkostenabrechnung-einlesen">So funktioniert die Techem-Übernahme.</a></p>
+            </details>
+            <details>
+                <summary>Was kostet die Software?</summary>
+                <p>Nichts. Die App ist kostenlos, ohne Abo, ohne Stufen und ohne Einheiten-Grenze. Wenn du dir eine Anpassung oder eine zusätzliche Funktion wünschst, kannst du sie <a href="#kontakt">als Auftrag anfragen</a>.</p>
+            </details>
+            <details>
+                <summary>Warum ist die App kostenlos?</summary>
+                <p>Die Software ist als Open Source unter der GNU AGPL&nbsp;3.0 veröffentlicht. Der Quellcode liegt öffentlich <a href="{{ quellcode_url }}" rel="noopener">auf GitHub</a>. Wer die App weiterentwickelt und anbietet, muss seine Änderungen ebenfalls offenlegen.</p>
+            </details>
+            <details>
+                <summary>Kann ich mehrere Eigentümer getrennt verwalten?</summary>
+                <p>Ja. Jede Liegenschaft gehört einem Mandanten (Eigentümer) mit eigener Steuernummer. Ein Umschalter filtert alle Ansichten, und die Anlage V wird je Eigentümer getrennt geführt. Ideal, wenn du auch Objekte von Angehörigen verwaltest.</p>
+            </details>
+            <details>
+                <summary>Kann ich die Software vorab ausprobieren?</summary>
+                <p>Ja, über die <a href="/live">kostenlose Live-Demo</a>. Du kannst sie ohne Anmeldung direkt im Browser ausprobieren. Oder du lädst gleich die App herunter und startest mit Beispieldaten.</p>
+            </details>
+            <details>
+                <summary>Für wen eignet sich die Software?</summary>
+                <p>Die Software ist für private Vermieter und kleine Hausverwaltungen gedacht. Sie bündelt Mietzahlungs-Tracking, Nebenkosten, Belege, Mieterhöhungen, Kautionsverwaltung und die Anlage V, ohne Buchhaltungswissen. Alle Daten liegen lokal auf deinem eigenen Rechner. <a href="#fuer-wen">Zur Übersicht.</a></p>
+            </details>
+            <details>
+                <summary>Kann ich Excel durch Mieterverwaltung.org ersetzen?</summary>
+                <p>Ja. Typische Excel-Listen für Mieter, Mietzahlungen, Nebenkosten, Belege und die Anlage V können durch die Software ersetzt oder deutlich reduziert werden. Der CSV-Bankimport ordnet die Zahlungen beim monatlichen Abgleich den Mietern zu. <a href="/excel-alternative-fuer-vermieter">Mehr zur Excel-Alternative.</a></p>
+            </details>
+            <details>
+                <summary>Wo liegen meine Daten?</summary>
+                <p>In einem Ordner auf deinem eigenen Rechner, als SQLite-Datei. Es gibt kein Kundenkonto und keinen Server, auf dem deine Verwaltung gespeichert wird. Die App fragt höchstens einmal am Tag bei GitHub nach einer neuen Version; Daten aus deiner Verwaltung schickt sie dabei nicht mit.</p>
+            </details>
+            <details>
+                <summary>Wie komme ich an die App?</summary>
+                <p>Über den Knopf <a href="/download">Für Mac herunterladen</a>. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Aktuell gibt es die fertige App für Macs mit Apple-Chip.</p>
+            </details>
+            <details>
+                <summary>Wie bekomme ich Updates?</summary>
+                <p>Die App zeigt dir einen Hinweis, wenn es eine neue Version gibt. Du lädst sie herunter und ersetzt die alte App. Deine Daten liegen in einem eigenen Ordner und bleiben dabei, wo sie sind. Eine Sicherung vorher ist trotzdem sinnvoll.</p>
+            </details>
+            <details>
+                <summary>Kann ich mir eine Funktion programmieren lassen?</summary>
+                <p>Ja, als Auftrag. Beschreib im <a href="#kontakt">Formular</a>, was die App zusätzlich können soll. Aufwand und Preis klären wir vorher gemeinsam.</p>
+            </details>
+        </div>
+        <a class="more" href="/faq">Alle Fragen und Antworten →</a>
+    </div>
+</section>
+
+<section class="end" id="kontakt">
+    <div class="wrap">
+        <div>
+            <p class="kicker">Weiterentwicklung und Anpassung</p>
+            <h2 style="margin-top:12px">Die App soll mehr können?</h2>
+            <p class="intro">Ich entwickle Mieterverwaltung.org und übernehme Erweiterungen und Anpassungen an eigene Abläufe als Auftrag. Beschreib kurz, was du brauchst.</p>
+            <ul class="feats">
+                <li><span><b>Zusätzliche Funktionen:</b> etwa eigene Auswertungen, Briefvorlagen oder Importe.</span></li>
+                <li><span><b>Anpassung:</b> Felder, Abläufe und Ausdrucke so, wie du arbeitest.</span></li>
+                <li><span><b>Fehler gefunden?</b> Gerne auch als <a href="{{ quellcode_url }}/issues" rel="noopener">Issue auf GitHub</a>.</span></li>
+            </ul>
+            <div class="contact">
+                <span>Ralf Fangmeier, fangox · software &amp; web services</span>
+                <span>E-Mail <a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a></span>
+                <span>Telefon <a href="tel:+4915751737131">+49 157 5173 7131</a></span>
+            </div>
+        </div>
+{% if danke %}
+        <div class="form thanks">
+            <div class="form-head"><strong>Nachricht erhalten</strong></div>
+            <p>Danke, <strong>{{ vorname }}</strong>. Deine Nachricht ist angekommen.</p>
+            <a class="btn btn-line" href="/">Zurück zur Startseite</a>
+        </div>
+{% else %}
+        <form class="form" action="/anfrage" method="post">
+            <div class="form-head"><strong>Anpassung anfragen</strong><span>unverbindlich</span></div>
+            <div class="frow">
+                <label for="cf-name">Name <span class="req">*</span></label>
+                <input type="text" id="cf-name" name="name" required placeholder="Max Mustermann" autocomplete="name">
+            </div>
+            <div class="frow">
+                <label for="cf-email">E-Mail <span class="req">*</span></label>
+                <input type="email" id="cf-email" name="email" required placeholder="max@beispiel.de" autocomplete="email">
+            </div>
+            <div class="frow">
+                <label for="cf-einheiten">Wie viele Einheiten verwaltest du?</label>
+                <select id="cf-einheiten" name="einheiten">
+                    <option value="" selected>Bitte wählen</option>
+                    <option>1–5 Einheiten</option>
+                    <option>6–20 Einheiten</option>
+                    <option>21–50 Einheiten</option>
+                    <option>mehr als 50 Einheiten</option>
+                </select>
+            </div>
+            <div class="frow">
+                <label for="cf-nachricht">Was soll die App zusätzlich können?</label>
+                <textarea id="cf-nachricht" name="nachricht" placeholder="z. B. eigene Auswertung, Briefvorlage, Import aus meiner Bank …"></textarea>
+            </div>
+            <div class="consent">
+                <input type="checkbox" id="cf-dsgvo" name="dsgvo" required>
+                <label for="cf-dsgvo">Ich habe die <a href="/datenschutz">Datenschutzerklärung</a> gelesen und stimme der Verarbeitung meiner Daten zu. <span class="req">*</span></label>
+            </div>
+            {% include "_spamschutz.html" %}
+            <button class="btn btn-ink" type="submit">Nachricht senden <span class="arr" aria-hidden="true">→</span></button>
+        </form>
+{% endif %}
+    </div>
+</section>
+</main>
+
+<footer>
+    <div class="wrap">
+        <div class="fgrid">
+            <div>
+                <a class="logo" href="/" aria-label="Mieterverwaltung.org Startseite">
+                    <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
+                    <span>Mieterverwaltung<b>.org</b></span>
+                </a>
+                <p>Vermieter-Software für private Vermieter und kleine Hausverwaltungen, von der Miete bis zur Anlage&nbsp;V. Kostenlos und Open Source.</p>
+            </div>
+            <div>
+                <h3>Software</h3>
+                <ul>
+                    <li><a href="/vermieter-software">Vermieter-Software</a></li>
+                    <li><a href="/mietzahlungen-verwalten">Mietzahlungen verwalten</a></li>
+                    <li><a href="/nebenkostenabrechnung-software">Nebenkostenabrechnung</a></li>
+                    <li><a href="/techem-heizkostenabrechnung-einlesen">Techem-Abrechnung einlesen</a></li>
+                    <li><a href="#vv">Anlage V / V+V</a></li>
+                    <li><a href="/excel-alternative-fuer-vermieter">Excel-Alternative</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Ressourcen</h3>
+                <ul>
+                    <li><a href="/ratgeber">Ratgeber</a></li>
+                    <li><a href="/notion-mieterverwaltung">Notion-Dashboard (gratis)</a></li>
+                    <li><a href="/faq">Fragen und Antworten</a></li>
+                    <li><a href="/hilfe/">Hilfe und Dokumentation</a></li>
+                    <li><a href="https://fangox.com" rel="noopener">fangox.com</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Kontakt</h3>
+                <ul>
+                    <li><a href="/download">App herunterladen</a></li>
+                    <li><a href="#kontakt">Anpassung anfragen</a></li>
+                    <li><a href="/live">Live-Demo</a></li>
+                    <li><a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a></li>
+                    <li><a href="tel:+4915751737131">+49 157 5173 7131</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="legal-row">
+            <span>© 2026 fangox · software &amp; web services</span>
+            <ul>
+                                <li><a href="/impressum">Impressum</a></li>
+                <li><a href="/datenschutz">Datenschutz</a></li>
+            </ul>
+        </div>
+    </div>
+</footer>
+
+<script>
+(function () {
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* Überschrift: ein Wort pro Taktschlag */
+    var beats = document.querySelectorAll('#beats .beat');
+    if (still) { beats.forEach(function (b) { b.classList.add('on'); }); }
+    else { beats.forEach(function (b, i) { setTimeout(function () { b.classList.add('on'); }, 250 + i * 420); }); }
+
+    /* Vermieterjahr im Zeitraffer */
+    var items = document.querySelectorAll('#daylist li');
+    var clock = document.getElementById('clock');
+    var bar = document.getElementById('daybar');
+    var timer;
+    function playYear() {
+        clearTimeout(timer);
+        items.forEach(function (li) { li.classList.remove('done', 'now'); });
+        var i = 0;
+        (function step() {
+            if (i > 0) items[i - 1].classList.remove('now');
+            if (i >= items.length) return;
+            items[i].classList.add('done', 'now');
+            clock.textContent = items[i].dataset.t;
+            bar.style.width = Math.round((i + 1) / items.length * 100) + '%';
+            i++;
+            timer = setTimeout(step, still ? 0 : 1100);
+        })();
+    }
+    document.getElementById('replay').addEventListener('click', playYear);
+
+    /* Soll/Ist: Status erscheint Zeile für Zeile */
+    function playMatrix() {
+        document.querySelectorAll('#matrix .chip').forEach(function (c, i) {
+            setTimeout(function () { c.classList.add('on'); }, still ? 0 : 300 + i * 380);
+        });
+    }
+
+    /* Anlage V: füllt sich Position für Position */
+    function playLedger() {
+        var rows = document.querySelectorAll('#ledger .lrow');
+        var lbar = document.getElementById('ledgerbar');
+        rows.forEach(function (r, i) {
+            setTimeout(function () {
+                r.classList.add('on');
+                lbar.style.width = Math.round((i + 1) / rows.length * 100) + '%';
+                if (i === rows.length - 1) document.getElementById('ledgerok').classList.add('on');
+            }, still ? 0 : 300 + i * 260);
+        });
+    }
+
+    var plays = { year: playYear, matrix: playMatrix, ledger: playLedger };
+    var targets = Object.keys(plays).map(function (id) { return document.getElementById(id); });
+    if ('IntersectionObserver' in window) {
+        var seen = new IntersectionObserver(function (entries) {
+            entries.forEach(function (e) {
+                if (!e.isIntersecting) return;
+                plays[e.target.id]();
+                seen.unobserve(e.target);
+            });
+        }, { threshold: .35 });
+        targets.forEach(function (t) { seen.observe(t); });
+    } else { playYear(); playMatrix(); playLedger(); }
+})();
+</script>
+</body>
+</html>

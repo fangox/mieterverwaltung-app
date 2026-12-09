@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Neues Passwort – Mieterverwaltung</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="/static/basis.css?v=2">
+<link rel="stylesheet" href="/static/seite.css?v=2">
+</head>
+<body>
+<div class="login-box">
+  <h1>Mieterverwaltung</h1>
+  {% if ungueltig %}
+    <div class="error">Dieser Link ist abgelaufen oder wurde schon benutzt.</div>
+    <p class="pw-vergessen"><a href="{{ url_for('passwort_vergessen') }}">Neuen Link anfordern</a></p>
+  {% else %}
+    <p class="sub">Leg dein neues Passwort fest (mindestens 10 Zeichen).</p>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post">
+      <input type="hidden" name="t" value="{{ token }}">
+      <label for="pw1">Neues Passwort</label>
+      <input type="password" id="pw1" name="pw1" autocomplete="new-password" minlength="10" required autofocus>
+      <label for="pw2">Nochmal</label>
+      <input type="password" id="pw2" name="pw2" autocomplete="new-password" minlength="10" required>
+      <button type="submit">Passwort speichern</button>
+    </form>
+  {% endif %}
+</div>
+</body>
+</html>

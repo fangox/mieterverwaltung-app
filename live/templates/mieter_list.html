@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% set kind = kind|default('wohnung') %}
+{% set titel = titel|default('Mieter') %}
+{% set neu_label = neu_label|default('+ Neuer Mieter') %}
+{% set neu_url = neu_url|default(url_for('mieter_neu')) %}
+{% block title %}{{ titel }} – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>{{ titel }}</h2>
+  <a href="{{ neu_url }}" class="btn btn-primary">{{ neu_label }}</a>
+  {% if kind == 'wohnung' %}<a href="{{ url_for('mieter_drucken') }}" target="_blank" class="btn">🖨 Liste drucken</a>{% endif %}
+</div>
+
+{% if not mieter %}
+  <div class="empty-state">
+    {{ ic.i('mieter' if kind == 'wohnung' else 'stellplatz', 30) }}
+    <h3>{% if kind == 'wohnung' %}Noch keine Mieter angelegt{% else %}Noch keine Stellplätze oder Garagen angelegt{% endif %}</h3>
+    <p>{% if kind == 'wohnung' %}Ein Mieter braucht mindestens Name, Mietbeginn und eine Kondition,
+       damit Soll und Ist im Dashboard zusammenfinden.{% else %}Stellplätze und Garagen werden wie Mieter
+       geführt, können aber einem Hauptmieter zugeordnet werden.{% endif %}</p>
+    <a class="btn btn-primary" href="{{ neu_url }}">{{ neu_label }}</a>
+  </div>
+{% else %}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>{% if kind == 'wohnung' %}Objekt{% else %}Stellplatz / Garage{% endif %}</th>
+      {% if kind == 'stellplatz' %}<th>Typ</th><th>Hauptmieter</th>{% endif %}
+      <th>IBAN</th>
+      <th>Mietbeginn</th>
+      <th>Mietende</th>
+      <th>Konditionen</th>
+      <th>Zahlungen</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for m in mieter %}
+    <tr {% if not m.aktiv %}class="muted"{% endif %}>
+      <td><a href="{{ url_for('mieter_edit', mieter_id=m.id) }}">{{ m.name }}</a>
+        {% if not m.aktiv %}<span class="badge">inaktiv</span>{% endif %}
+      </td>
+      <td>
+        {% if m.we_bezeichnung %}
+          {{ m.we_bezeichnung }}{% if m.we_qm %} ({{ m.we_qm|eur }} qm){% endif %}
+          {% if m.objekt %}<br><span class="hint">{{ m.objekt }}</span>{% endif %}
+        {% else %}
+          {{ m.objekt or "" }}
+        {% endif %}
+      </td>
+      {% if kind == 'stellplatz' %}
+      <td>{{ ('Garage' if m.typ == 'garage' else 'Stellplatz') }}</td>
+      <td>
+        {% if m.parent_mieter_id %}
+          <a href="{{ url_for('mieter_edit', mieter_id=m.parent_mieter_id) }}">{{ m.parent_name }}</a>
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </td>
+      {% endif %}
+      <td><code>{{ m.iban or "" }}</code></td>
+      <td>{{ m.mietbeginn|dedeu }}</td>
+      <td>{{ m.mietende|dedeu }}</td>
+      <td>{{ m.n_kond }}</td>
+      <td>{{ m.n_zahl }}</td>
+      <td><a href="{{ url_for('mieter_edit', mieter_id=m.id) }}">bearbeiten</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% endblock %}

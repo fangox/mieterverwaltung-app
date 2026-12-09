@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Belege scannen{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <h2>Belege scannen</h2>
+  <span style="margin-left:auto; display:flex; gap:8px;">
+    <a class="btn btn-small" href="{{ url_for('beleg_liste') }}">Belegarchiv</a>
+    <a class="btn btn-small" href="{{ url_for('datev_seite') }}">DATEV-Export</a>
+  </span>
+</div>
+
+<p class="hint">
+  Der Scanner legt seine PDFs im Eingangsordner ab, hier werden sie eingelesen: Text
+  erkennen, Betrag und Datum vorschlagen, passende Abbuchung finden. Die Originaldatei
+  wandert unverändert ins Archiv und bekommt eine fortlaufende Belegnummer.
+  {% if not ocr.vision and not ocr.pdftotext %}
+    <br><strong>Achtung:</strong> Auf diesem Rechner läuft keine Texterkennung —
+    Belege werden archiviert, die Felder musst du von Hand eintragen.
+  {% endif %}
+</p>
+
+{% if eingang and eingang.schwer %}
+  <div class="karte" style="border-left:4px solid #b3261e">
+    <strong>Der Eingangsordner stimmt nicht:</strong><br>
+    {{ eingang.meldung }}
+  </div>
+{% endif %}
+
+{% set scan_jahr = cfg.scan_jahr or '' %}
+<div class="karte" style="display:flex; gap:24px; flex-wrap:wrap; align-items:flex-end;">
+  {% if cfg.scan_ordner %}
+  <form method="post">
+    <input type="hidden" name="action" value="ordner_einlesen">
+    <input type="hidden" name="scan_jahr" value="{{ scan_jahr }}">
+    <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">
+      Eingangsordner: <code>{{ cfg.scan_ordner }}</code>
+    </div>
+    <button class="btn">
+      Scans einlesen{% if wartend %} ({{ wartend }} wartend){% endif %}
+    </button>
+  </form>
+  {% endif %}
+
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="action" value="upload">
+    <input type="hidden" name="scan_jahr" value="{{ scan_jahr }}">
+    <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">
+      oder Dateien hochladen (PDF, JPG, PNG, TIFF, HEIC)
+    </div>
+    <input type="file" name="dateien" multiple accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.heic">
+    <button class="btn btn-small">Hochladen</button>
+  </form>
+
+  <form method="get" style="border-left:1px solid var(--border); padding-left:20px;">
+    <div style="font-size:13px; color:var(--muted); margin-bottom:6px;">
+      Belegjahr, falls kein Datum erkannt wird
+    </div>
+    <select name="scan_jahr_setzen" onchange="this.form.submit()">
+      <option value="">laufendes Jahr</option>
+      {% for j in jahre_range|reverse %}
+        <option value="{{ j }}" {% if scan_jahr == j|string %}selected{% endif %}>{{ j }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+{% if scan_jahr %}
+  <p class="hint" style="margin-top:10px;">
+    Belege ohne erkennbares Datum werden dem Jahr <strong>{{ scan_jahr }}</strong> zugeordnet
+    — passend zum Nachscannen eines älteren Jahrgangs. Belege <em>mit</em> erkanntem Datum
+    behalten ihr eigenes Datum.
+  </p>
+{% endif %}
+
+{% if not arbeit %}
+  <p class="hint" style="margin-top:24px;">
+    Keine offenen Belege. {% if wartend %}Es warten {{ wartend }} Datei(en) im
+    Eingangsordner — oben auf „Scans einlesen“.{% endif %}
+  </p>
+{% else %}
+  <p class="hint" style="margin-top:24px;">
+    <strong>{{ n_offen }}</strong> offene(r) Beleg(e){% if n_offen > arbeit|length %},
+    davon die ersten {{ arbeit|length }} unten{% endif %}.
+  </p>
+{% endif %}
+
+{% for e in arbeit %}
+  {% set b = e.b %}
+  <div class="karte beleg-karte">
+    <div class="beleg-bild">
+      {% if e.vorschau %}
+        <a href="{{ url_for('beleg_datei', beleg_id=b.id) }}" target="_blank">
+          <img src="{{ url_for('beleg_vorschau', beleg_id=b.id) }}" alt="Vorschau {{ b.beleg_nr }}">
+        </a>
+      {% else %}
+        <a class="beleg-platzhalter" href="{{ url_for('beleg_datei', beleg_id=b.id) }}"
+           target="_blank">Datei öffnen</a>
+      {% endif %}
+      <div class="beleg-meta">
+        {{ b.beleg_nr }} · {{ b.dateiname_original }}<br>
+        Erkennung: {{ b.ocr_verfahren or 'keine' }}
+      </div>
+    </div>
+
+    <form method="post" class="beleg-form">
+      <input type="hidden" name="beleg_id" value="{{ b.id }}">
+
+      {% for h in e.pruefhinweise %}
+        <div class="pruefhinweis {{ 'hoch' if h.stufe == 'hoch' else 'weich' }}">
+          {{ '⚠' if h.stufe == 'hoch' else 'ℹ' }} {{ h.text }}
+        </div>
+      {% endfor %}
+      <div class="feldzeile">
+        <label>Belegdatum
+          <input type="date" name="beleg_datum" value="{{ b.beleg_datum or '' }}">
+        </label>
+        <label>Betrag (brutto)
+          <input name="betrag" value="{{ '%.2f'|format(b.betrag)|replace('.', ',') if b.betrag else '' }}"
+                 inputmode="decimal" style="width:110px">
+        </label>
+        <label>Rechnungsnummer
+          <input name="rechnungsnummer" value="{{ b.rechnungsnummer or '' }}" style="width:150px">
+        </label>
+      </div>
+      <div class="feldzeile">
+        <label style="flex:1 1 260px;">Lieferant
+          <input name="lieferant" value="{{ b.lieferant or '' }}">
+        </label>
+        <label>Kategorie
+          <select name="kategorie">
+            <option value="">– offen –</option>
+            {% for gruppe, titel in [('wk','Werbungskosten'),('einnahme','Einnahmen'),('neutral','Nicht V+V')] %}
+              <optgroup label="{{ titel }}">
+                {% for k in kategorien if k.gruppe == gruppe %}
+                  <option value="{{ k.key }}" {% if b.kategorie == k.key %}selected{% endif %}>{{ k.label }}</option>
+                {% endfor %}
+              </optgroup>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Liegenschaft
+          <select name="liegenschaft">
+            <option value="">– ohne –</option>
+            {% for l in liegenschaften %}
+              <option value="{{ l }}" {% if (b.liegenschaft or default_lg) == l %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+
+      {% if e.vorschlaege %}
+        <div class="vorschlaege">
+          <div class="vorschlag-titel">Passende Abbuchungen — betragsgleich, beste zuerst:</div>
+          {% for v in e.vorschlaege %}
+            <label class="vorschlag {% if loop.first %}top{% endif %}">
+              <input type="checkbox" name="ausgabe_id" value="{{ v.a.id }}"
+                     {% if loop.first and v.punkte >= 75 %}checked{% endif %}>
+              <span class="v-datum">{{ v.a.buchungsdatum }}</span>
+              <span class="v-betrag">{{ '%.2f'|format(v.a.betrag)|replace('.', ',') }} €</span>
+              <span class="v-name">{{ v.a.name or '–' }}</span>
+              <span class="v-zweck">{{ (v.a.zweck or '')[:70] }}</span>
+              <span class="v-punkte" title="Übereinstimmung">{{ v.punkte|round|int }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="hint" style="margin:10px 0 0;">
+          {% if b.betrag %}
+            Keine Abbuchung über {{ '%.2f'|format(b.betrag)|replace('.', ',') }} € gefunden.
+            Betrag korrigieren, oder den Beleg später in der
+            <a href="{{ url_for('beleg_detail', beleg_id=b.id) }}">Belegakte</a> zuordnen.
+          {% else %}
+            Kein Betrag erkannt — bitte eintragen, dann erscheinen die Vorschläge.
+          {% endif %}
+        </p>
+      {% endif %}
+
+      <div class="feldzeile" style="margin-top:12px;">
+        <button class="btn" name="action" value="zuordnen">Zuordnen und erledigen</button>
+        <button class="btn btn-small" name="action" value="spaeter">Nur speichern</button>
+        <a class="btn btn-small" href="{{ url_for('beleg_detail', beleg_id=b.id) }}">Belegakte</a>
+      </div>
+    </form>
+  </div>
+{% endfor %}
+
+<style>
+.beleg-karte { display:flex; gap:20px; align-items:flex-start; margin-top:16px; flex-wrap:wrap; }
+.beleg-bild { flex:0 0 190px; }
+.beleg-bild img { width:190px; border:1px solid var(--border); border-radius:6px; display:block; }
+.beleg-platzhalter { display:flex; align-items:center; justify-content:center; width:190px;
+  height:250px; border:1px dashed var(--border); border-radius:6px; color:var(--muted); }
+.beleg-meta { font-size:11px; color:var(--muted); margin-top:6px; word-break:break-all; }
+.beleg-form { flex:1 1 460px; }
+.feldzeile { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
+.feldzeile label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+.feldzeile input, .feldzeile select { padding:6px 8px; border:1px solid var(--border);
+  border-radius:6px; font-size:14px; }
+.vorschlaege { border-top:1px solid var(--border); padding-top:10px; margin-top:6px; }
+.vorschlag-titel { font-size:12px; color:var(--muted); margin-bottom:6px; }
+.vorschlag { display:grid; grid-template-columns:22px 88px 92px 1fr 1.4fr 34px; gap:8px;
+  align-items:center; padding:5px 6px; border-radius:5px; font-size:13px; }
+.vorschlag:hover { background:rgba(0,0,0,.04); }
+.vorschlag.top { background:rgba(46,125,50,.09); }
+.v-betrag { text-align:right; font-variant-numeric:tabular-nums; }
+.v-zweck { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.v-punkte { text-align:right; color:var(--muted); font-size:11px; }
+.pruefhinweis { font-size:13px; line-height:1.45; padding:8px 11px; border-radius:6px;
+  margin-bottom:10px; }
+.pruefhinweis.hoch { background:rgba(179,38,30,.09); border:1px solid rgba(179,38,30,.3);
+  color:#8c1d18; }
+.pruefhinweis.weich { background:rgba(0,0,0,.04); border:1px solid var(--border);
+  color:var(--muted); }
+</style>
+{% endblock %}

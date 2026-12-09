@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilfe &amp; Dokumentation – Mieterverwaltung by fangox</title>
+<meta name="description" content="Vollständige Dokumentation der Mieterverwaltung-Software: Dashboard, Mieter, Zahlungen, NK-Abrechnung, Mieterhöhung, Kaution, Import, 2FA.">
+<link rel="icon" href="/static/favicon.png" type="image/png">
+<link rel="stylesheet" href="/static/basis.css?v=2">
+<link rel="stylesheet" href="/static/seite.css?v=1">
+{% include "_matomo.html" %}
+</head>
+<body>
+
+<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptnavigation">
+    <div class="wrap">
+        <a class="logo" href="/" aria-label="Mieterverwaltung.org Startseite">
+            <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
+            <span>Mieterverwaltung<b>.org</b></span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="/#features">Funktionen</a></li>
+            <li><a href="/#vv">Anlage V</a></li>
+            <li><a href="/#preise">Open Source</a></li>
+            <li class="opt"><a href="/ratgeber">Ratgeber</a></li>
+            <li class="opt"><a href="/hilfe/">Hilfe</a></li>
+            <li><a href="/live">Live-Demo</a></li>
+            <li><a class="btn btn-ink btn-small" href="/download">Herunterladen</a></li>
+        </ul>
+    </div>
+</nav>
+
+<div id="inhalt" class="doc-layout">
+  <aside class="doc-sidebar">
+    <nav>
+      <a href="#dashboard">Dashboard</a>
+      <a href="#liegenschaften">Liegenschaften</a>
+      <a href="#mieter">Mieter</a>
+      <a href="#zahlungen">Zahlungen</a>
+      <a href="#nebenkosten">NK-Abrechnung</a>
+      <a href="#mieterhoehung">Mieterhöhung</a>
+      <a href="#kaution">Kaution</a>
+      <a href="#import">Import</a>
+      <a href="#statistik">Statistik</a>
+      <a href="#absender">Absender</a>
+      <a href="#2fa">2FA</a>
+      <a href="#stellplaetze">Stellplätze</a>
+    </nav>
+  </aside>
+
+  <div class="doc-content">
+    <h1>Dokumentation</h1>
+    <p class="sub">Vollständige Anleitung für alle Funktionen der Mieterverwaltung.</p>
+
+    <!-- Dashboard -->
+    <section class="doc-section" id="dashboard">
+      <h2>Dashboard (Monatsmatrix)</h2>
+      <p>Das Dashboard ist die zentrale Übersicht. Es zeigt in einer Matrix alle Mieter über mehrere Monate mit dem Status der Mietzahlungen. Jede Zelle ist farblich codiert:</p>
+      <table>
+        <tr><th>Status</th><th>Farbe</th><th>Bedeutung</th></tr>
+        <tr><td>✓ Bezahlt</td><td>Grün</td><td>Die Soll-Miete ist vollständig eingegangen</td></tr>
+        <tr><td>~ Teilweise</td><td>Gelb</td><td>Ein Teilbetrag ist eingegangen (< Soll)</td></tr>
+        <tr><td>✗ Offen</td><td>Rot</td><td>Keine Zahlung im Monat</td></tr>
+        <tr><td>⊕ Überzahlt</td><td>Violett</td><td>Mehr als die Soll-Miete eingegangen</td></tr>
+      </table>
+
+      <h3>Zeitraum einstellen</h3>
+      <p>Mit dem Bereichs-Filter stellst du ein, wie viele Monate angezeigt werden (3 bis 60 Monate). Der Standardwert ist 18 Monate. Der aktuelle Monat wird mit einer blauen Umrandung hervorgehoben.</p>
+
+      <h3>Liegenschaftsfilter</h3>
+      <p>Wenn du mehrere Liegenschaften verwaltest, wähle oben eine aktive Liegenschaft aus. Die Matrix zeigt dann nur die Mieter dieser Liegenschaft. So behältst du auch bei 50+ Wohneinheiten den Überblick.</p>
+
+      <h3>Status-Filter</h3>
+      <p>„Laufend" zeigt nur Mieter mit aktuell aktivem Mietverhältnis. Schalte den Filter aus, um auch ausgezogene Mieter zu sehen – wichtig für NK-Abrechnungen.</p>
+
+      <div class="tip"><strong>Tipp:</strong> Klicke auf einen Mieternamen, um direkt zur Detailansicht zu gelangen. Klicke auf eine Monatszelle, um die Zahlungsdetails zu sehen.</div>
+    </section>
+
+    <!-- Liegenschaften -->
+    <section class="doc-section" id="liegenschaften">
+      <h2>Liegenschaften verwalten</h2>
+      <p>Eine Liegenschaft ist ein Gebäude oder eine Liegenschaft, in der sich deine Mietobjekte befinden. Jeder Mieter wird einer Liegenschaft zugeordnet.</p>
+
+      <h3>Liegenschaft anlegen</h3>
+      <ol>
+        <li>Gehe zu <strong>Liegenschaften</strong> in der Navigation.</li>
+        <li>Klicke auf <strong>„Neu"</strong> oder das Plus-Symbol.</li>
+        <li>Gib einen Namen ein (z. B. „Musterstraße 12") und speichere.</li>
+      </ol>
+
+      <h3>Liegenschaft umbenennen</h3>
+      <p>Öffne die Liegenschaft, ändere den Namen und speichere. Bestehende Mieter und Buchungen bleiben erhalten.</p>
+
+      <h3>Liegenschaft wechseln</h3>
+      <p>Über das Dropdown-Menü in der Navigationsleiste kannst du zwischen verschiedenen Liegenschaften umschalten. Die gesamte Ansicht (Dashboard, Mieterliste) filtert dann auf die ausgewählte Liegenschaft.</p>
+
+      <div class="note"><strong>Hinweis:</strong> Mieter ohne Liegenschaft werden auch angezeigt, wenn keine Liegenschaft ausgewählt ist.</div>
+    </section>
+
+    <!-- Mieter -->
+    <section class="doc-section" id="mieter">
+      <h2>Mieter verwalten</h2>
+
+      <h3>Neuen Mieter anlegen</h3>
+      <ol>
+        <li>Klicke auf <strong>„Mieter"</strong> in der Navigation.</li>
+        <li>Klicke auf <strong>„Neuer Mieter"</strong>.</li>
+        <li>Pflichtfelder ausfüllen:
+          <ul>
+            <li><strong>Name:</strong> Vollständiger Name oder Firma</li>
+            <li><strong>Mietbeginn:</strong> Datum des Einzugs</li>
+          </ul>
+        </li>
+        <li>Optionale Felder: Mietende, Liegenschaft, Kaltmiete, Warmmiete, NK-Vorauszahlung, HK-Vorauszahlung, Kaution, IBAN, Aliasnamen</li>
+        <li>Klicke auf <strong>„Speichern"</strong>.</li>
+      </ol>
+
+      <h3>Mieter bearbeiten</h3>
+      <p>Klicke in der Mieterliste auf den Namen oder auf <strong>„Bearbeiten"</strong>. Du kannst alle Felder nachträglich ändern, einschließlich Mietbeginn und Mietende.</p>
+
+      <h3>Konditionen verwalten</h3>
+      <p>Jeder Mieter kann mehrere Konditionen mit unterschiedlichen Gültigkeitszeiträumen haben. Das ist nützlich bei Mieterhöhungen: Die alte Kondition bleibt gültig bis zum neuen Datum. Im Dashboard wird automatisch die richtige Kondition pro Monat verwendet.</p>
+
+      <h3>Mieter deaktivieren</h3>
+      <p>Setze den Haken bei „Aktiv" ab oder trage ein Mietende ein. Der Mieter bleibt in der Datenbank (für NK-Abrechnungen), wird aber in der Standardansicht ausgeblendet.</p>
+
+      <div class="tip"><strong>Tipp:</strong> Mit Aliasnamen kannst du alternative Schreibweisen des Mieternamens hinterlegen, damit der automatische Import sie besser erkennt.</div>
+    </section>
+
+    <!-- Zahlungen -->
+    <section class="doc-section" id="zahlungen">
+      <h2>Zahlungen verwalten</h2>
+
+      <p>Im Bereich <strong>„Zahlungen"</strong> siehst du alle Buchungen als Liste – mit Datum, Betrag, Verwendungszweck und dem zugeordneten Mieter.</p>
+
+      <h3>Manuelle Zahlung erfassen</h3>
+      <ol>
+        <li>Klicke auf <strong>„Manuelle Buchung"</strong>.</li>
+        <li>Wähle: Diese Buchung einer Mietzahlung zuordnen?</li>
+        <li>Wenn ja (Standard): Die Zahlung wird in der Matrix als Miet-Ist-Wert verbucht.</li>
+        <li>Wenn nein („Sonstige Buchung"): Die Zahlung erscheint in der Liste, aber ohne Auswirkung auf die Matrix.</li>
+      </ol>
+
+      <h3>Zahlungen manuell zuordnen</h3>
+      <p>Wenn eine Buchung nicht automatisch zugeordnet wurde (IBAN/Name-Erkennung), kannst du sie manuell über das Dropdown einem Mieter zuweisen.</p>
+
+      <h3>Zahlung bearbeiten / löschen</h3>
+      <p>In der Zahlungsliste siehst du alle erfassten Transaktionen. Über die Bearbeiten-Funktion kannst du den Betrag, das Datum oder den Verwendungszweck korrigieren. Fehlerhafte Buchungen können gelöscht werden.</p>
+
+      <div class="note"><strong>Hinweis:</strong> Gelöschte Buchungen können nicht wiederhergestellt werden. Bei Unsicherheit lieber auf „Sonstige Buchung" setzen.</div>
+    </section>
+
+    <!-- Nebenkosten -->
+    <section class="doc-section" id="nebenkosten">
+      <h2>Nebenkostenabrechnung</h2>
+
+      <p>Die Nebenkostenabrechnung (NK-Abrechnung) hilft dir, die Abrechnung mit deinen Mietern zu erstellen und zu verwalten. Der gesamte Prozess ist revisionssicher dokumentiert.</p>
+
+      <h3>Voraussetzungen</h3>
+      <ul>
+        <li>Für jeden Mieter müssen die NK-Vorauszahlungen korrekt erfasst sein (Kaltmiete vs. Warmmiete).</li>
+        <li>Die geleisteten NK-Zahlungen müssen in der Buchungsliste als solche markiert sein.</li>
+      </ul>
+
+      <h3>NK-Liste</h3>
+      <p>Die Liste zeigt alle Mieter mit dem Status ihrer NK-Abrechnung für den ausgewählten Zeitraum:</p>
+      <ul>
+        <li><strong>Offen:</strong> Noch keine Abrechnung erstellt</li>
+        <li><strong>Erstellt:</strong> Abrechnung wurde erzeugt</li>
+        <li><strong>Bezahlt:</strong> Mieter hat die Nachzahlung geleistet</li>
+      </ul>
+
+      <h3>NK-Drucken</h3>
+      <p>Wähle die Liegenschaft und das Jahr. Das Tool erstellt eine Druckansicht mit allen Positionen für jeden Mieter. Du kannst diese als PDF drucken und per Post versenden.</p>
+
+      <h3>NK-Abrechnung importieren (Excel)</h3>
+      <p>Wenn du bereits eine NK-Abrechnung in Excel erstellt hast, kannst du sie über den Import ins Tool übernehmen. Das spart Doppelerfassung.</p>
+    </section>
+
+    <!-- Mieterhöhung -->
+    <section class="doc-section" id="mieterhoehung">
+      <h2>Mieterhöhung</h2>
+
+      <p>Das Tool erstellt automatisch ein Mieterhöhungs-Schreiben als DOCX-Dokument, das du nur noch unterschreiben und versenden musst.</p>
+
+      <h3>Mieterhöhung durchführen</h3>
+      <ol>
+        <li>Wähle den Mieter aus (gehe in die Detailansicht des Mieters).</li>
+        <li>Klicke auf <strong>„Mieterhöhung"</strong>.</li>
+        <li>Gib die neue Miete und das Wirksamkeitsdatum ein.</li>
+        <li>Das Tool berechnet die Differenz zur alten Miete.</li>
+        <li>In der Vorschau siehst du den generierten Brief.</li>
+        <li>Bestätige – das DOCX wird heruntergeladen.</li>
+      </ol>
+
+      <h3>Rechtliche Hinweise</h3>
+      <p>Die Vorlage ist an die aktuelle Gesetzeslage angepasst. Die Zustellung des Briefs (Unterschrift, Fristen, Mieterreaktion) liegt in deiner Verantwortung. Wir empfehlen, bei komplexen Fällen einen Rechtsanwalt für Mietrecht zu konsultieren.</p>
+
+      <div class="warn"><strong>Achtung:</strong> Nach dem Erstellen der Mieterhöhung wird automatisch eine neue Kondition angelegt. Die alte Kondition bleibt für zurückliegende Monate in der Matrix sichtbar.</div>
+    </section>
+
+    <!-- Kaution -->
+    <section class="doc-section" id="kaution">
+      <h2>Kautionskonten verwalten</h2>
+
+      <p>Das Tool unterscheidet zwischen Mietzahlungen und Kautionszahlungen. Die Kautionsverwaltung hilft dir, den Überblick über Ein- und Auszahlungen zu behalten.</p>
+
+      <h3>Kautions-Soll setzen</h3>
+      <p>Im Mietendetail unter <strong>„Kaution"</strong> trägst du den Soll-Betrag der Mietkaution ein (üblich: 3 Kaltmieten).</p>
+
+      <h3>Automatische Erkennung</h3>
+      <p>Wenn eine Buchung im Verwendungszweck das Wort „Kaution", „deposit" oder „Mietsicherheit" enthält, wird sie automatisch als Kautionszahlung markiert – vorausgesetzt, es ist keine Mischzahlung mit Mietbegriffen (wie „Miete").</p>
+
+      <h3>Mischzahlungen</h3>
+      <p>Wenn ein Mieter „Miete + Kaution April" überweist, wird die Zahlung nicht automatisch gesplitter. Du kannst den Kaution-Anteil dann manuell im Mieter-Detail unter <strong>„Kaution Ist (manuell)"</strong> pflegen.</p>
+
+      <h3>Status</h3>
+      <p>Im Dashboard siehst du auf einen Blick den Kaution-Status pro Mieter:</p>
+      <ul>
+        <li><strong>✓ Abgeschlossen:</strong> Soll = Ist</li>
+        <li><strong>~ Teilweise:</strong> Nicht vollständig eingezahlt</li>
+        <li><strong>✗ Offen:</strong> Nichts eingezahlt</li>
+      </ul>
+    </section>
+
+    <!-- Import -->
+    <section class="doc-section" id="import">
+      <h2>CSV-Import von Kontoauszügen</h2>
+
+      <p>Der Import spart dir das manuelle Erfassen jeder einzelnen Buchung. Du lädst eine CSV-Datei hoch, das Tool parst sie und ordnet die Zahlungen automatisch den Mietern zu.</p>
+
+      <h3>Vorbereitung</h3>
+      <ol>
+        <li>Exportiere deinen Kontoauszug aus dem Banking-Programm als CSV.</li>
+        <li>Unterstützte Formate: <strong>Outbank</strong> und Standard-CSV mit IBAN und Verwendungszweck.</li>
+        <li>Eine Demo-Importdatei findest du unter <code>static/demo_kontoauszug.csv</code>.</li>
+      </ol>
+
+      <h3>Import durchführen</h3>
+      <ol>
+        <li>Gehe zu <strong>„Upload"</strong> in der Navigation.</li>
+        <li>Wähle die CSV-Datei aus.</li>
+        <li>Das Tool zeigt eine Vorschau mit allen erkannten Buchungen.</li>
+        <li>Prüfe die automatische Zuordnung (Name und IBAN werden abgeglichen).</li>
+        <li>Bestätige den Import.</li>
+      </ol>
+
+      <h3>Match-Qualität</h3>
+      <table>
+        <tr><th>Stufe</th><th>Bedingung</th><th>Verhalten</th></tr>
+        <tr><td>✅ Exakt</td><td>Name oder IBAN matcht exakt einen Mieter</td><td>Automatisch zugeordnet</td></tr>
+        <tr><td>🔀 Mehrdeutig</td><td>Mehrere Mieter passen</td><td>Vorschlag – du entscheidest</td></tr>
+        <tr><td>❌ Kein Match</td><td>Kein Mieter passt</td><td>Buchung bleibt unzugeordnet</td></tr>
+      </table>
+
+      <div class="tip"><strong>Tipp:</strong> Lege vor dem Import alle Mieter an. Je mehr Alias-Namen ein Mieter hat, desto besser funktioniert der automatische Match.</div>
+    </section>
+
+    <!-- Statistik -->
+    <section class="doc-section" id="statistik">
+      <h2>Statistik</h2>
+
+      <p>Die Statistik-Seite gibt dir einen Überblick über die finanziellen Kennzahlen deiner Liegenschaften:</p>
+      <ul>
+        <li><strong>Soll-Miete gesamt:</strong> Summe aller erwarteten Mietzahlungen im Zeitraum</li>
+        <li><strong>Ist-Miete gesamt:</strong> Summe der tatsächlich eingegangenen Zahlungen</li>
+        <li><strong>Offene Positionen:</strong> Differenz = Zahlungsausfälle oder -verzögerungen</li>
+        <li><strong>NK-Vorauszahlungen:</strong> Gesamtsumme der erwarteten Nebenkosten</li>
+        <li><strong>Kautionen:</strong> Überblick über alle Kautionskonten (Soll/Ist)</li>
+      </ul>
+
+      <p>Du kannst den Zeitraum frei wählen und dir die Statistik für einzelne Liegenschaften anzeigen lassen.</p>
+    </section>
+
+    <!-- Absender -->
+    <section class="doc-section" id="absender">
+      <h2>Absender verwalten</h2>
+
+      <p>Im Bereich <strong>„Absender"</strong> hinterlegst du deine Kontaktdaten, die in Mieterhöhungs-Schreiben und NK-Dokumenten verwendet werden:</p>
+      <ul>
+        <li>Name / Firma</li>
+        <li>Straße + Hausnummer</li>
+        <li>PLZ + Ort</li>
+        <li>Telefonnummer</li>
+        <li>E-Mail-Adresse</li>
+      </ul>
+
+      <p>Diese Daten werden automatisch in generierte Dokumente eingefügt. Du musst sie also nur einmal hinterlegen.</p>
+    </section>
+
+    <!-- 2FA -->
+    <section class="doc-section" id="2fa">
+      <h2>Zwei-Faktor-Authentisierung (2FA)</h2>
+
+      <p>Das Tool unterstützt TOTP (Time-based One-Time Passwords) zur Absicherung deines Kontos. Du kannst 2FA in den Kontoeinstellungen aktivieren.</p>
+
+      <h3>2FA einrichten</h3>
+      <ol>
+        <li>Gehe zu <strong>„2FA einrichten"</strong> in deinem Profil.</li>
+        <li>Scanne den QR-Code mit einer Authenticator-App (Google Authenticator, Authy, 1Password etc.).</li>
+        <li>Gib einen Bestätigungscode aus der App ein.</li>
+        <li>Ab jetzt wird bei jedem Login zusätzlich zum Passwort ein 6-stelliger Code aus der App verlangt.</li>
+      </ol>
+
+      <h3>2FA zurücksetzen (Recovery)</h3>
+      <p>Falls du dein 2FA-Gerät verloren hast, nutze den Recovery-Code, den du beim Einrichten erhalten hast. Ohne Recovery-Code wende dich an den Support: info@mieterverwaltung.org</p>
+
+      <div class="warn"><strong>Achtung:</strong> Ohne 2FA-Code und ohne Recovery-Code ist ein Login nicht mehr möglich. Es gibt keine Hintertür aus Sicherheitsgründen. Bewahre den Recovery-Code sicher auf!</div>
+    </section>
+
+    <!-- Stellplätze -->
+    <section class="doc-section" id="stellplaetze">
+      <h2>Stellplätze verwalten</h2>
+
+      <p>Das Tool unterstützt die Verwaltung von Stellplätzen (Tiefgarage, Außenstellplätze, Garagen). Stellplätze können eigenständige Mieter sein oder als Untermieter an eine Wohnung angebunden werden.</p>
+
+      <h3>Neuen Stellplatz anlegen</h3>
+      <ol>
+        <li>Gehe zu <strong>„Stellplätze"</strong>.</li>
+        <li>Klicke auf <strong>„Neu"</strong>.</li>
+        <li>Gib Bezeichnung (z. B. „TG-Stellplatz 3"), Miete und bei Bedarf den übergeordneten Mieter (Wohnung) an.</li>
+      </ol>
+
+      <p>Wenn ein Stellplatz an einen Mieter gebunden ist (z. B. „Mieter Müller, Wohnung 3, hat Stellplatz A"), wird der Stellplatz automatisch mit der Hauptmietzahlung gruppiert. Das verhindert Doppelzahlungen in der Übersicht.</p>
+
+      <div class="note"><strong>Hinweis:</strong> Verknüpfte Stellplätze tauchen nicht separat in der Monatsmatrix auf – ihr Soll wird zur Wohnungs-Miete addiert.</div>
+    </section>
+
+  </div>
+</div>
+
+<footer>
+    <div class="wrap">
+        <div class="fgrid">
+            <div>
+                <a class="logo" href="/" aria-label="Mieterverwaltung.org Startseite">
+                    <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
+                    <span>Mieterverwaltung<b>.org</b></span>
+                </a>
+                <p>Vermieter-Software für private Vermieter und kleine Hausverwaltungen, von der Miete bis zur Anlage&nbsp;V. Kostenlos und Open Source.</p>
+            </div>
+            <div>
+                <h3>Software</h3>
+                <ul>
+                    <li><a href="/vermieter-software">Vermieter-Software</a></li>
+                    <li><a href="/mietzahlungen-verwalten">Mietzahlungen verwalten</a></li>
+                    <li><a href="/nebenkostenabrechnung-software">Nebenkostenabrechnung</a></li>
+                    <li><a href="/techem-heizkostenabrechnung-einlesen">Techem-Abrechnung einlesen</a></li>
+                    <li><a href="/#vv">Anlage V / V+V</a></li>
+                    <li><a href="/excel-alternative-fuer-vermieter">Excel-Alternative</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Ressourcen</h3>
+                <ul>
+                    <li><a href="/ratgeber">Ratgeber</a></li>
+                    <li><a href="/notion-mieterverwaltung">Notion-Dashboard (gratis)</a></li>
+                    <li><a href="/faq">Fragen und Antworten</a></li>
+                    <li><a href="/hilfe/">Hilfe und Dokumentation</a></li>
+                    <li><a href="https://fangox.com" rel="noopener">fangox.com</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Kontakt</h3>
+                <ul>
+                    <li><a href="/download">App herunterladen</a></li>
+                    <li><a href="/#kontakt">Anpassung anfragen</a></li>
+                    <li><a href="/live">Live-Demo</a></li>
+                    <li><a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a></li>
+                    <li><a href="tel:+4915751737131">+49 157 5173 7131</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="legal-row">
+            <span>© 2026 fangox · software &amp; web services</span>
+            <ul>
+                <li><a href="/impressum">Impressum</a></li>
+                <li><a href="/datenschutz">Datenschutz</a></li>
+            </ul>
+        </div>
+    </div>
+</footer>
+
+</body>
+</html>

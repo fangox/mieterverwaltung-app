@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}NK-Abrechnungen – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Betriebskostenabrechnungen</h2>
+</div>
+
+{% if jahre %}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Jahr</th>
+      <th>Liegenschaft</th>
+      <th class="r">Gesamtkosten</th>
+      <th class="r">Gesamt-qm</th>
+      <th class="r">Mieter</th>
+      <th class="r">Nachzahlungen offen</th>
+      <th class="r">Guthaben</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for j in jahre %}
+    <tr>
+      <td><strong>{{ j.jahr }}</strong></td>
+      <td>{{ j.liegenschaft or '<span class="muted">—</span>'|safe }}</td>
+      <td class="r">{{ j.gesamt_kosten|eur }} €</td>
+      <td class="r">{{ j.gesamt_qm|eur }} m²</td>
+      <td class="r">{{ j.n_mieter }}</td>
+      <td class="r">
+        {% if j.n_offen %}
+          <span class="badge badge-warn">{{ j.n_offen }} offen</span>
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </td>
+      <td class="r">
+        {% if j.n_guthaben %}
+          <span class="badge badge-ok">{{ j.n_guthaben }} Guthaben</span>
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </td>
+      <td class="nowrap">
+        <a class="btn btn-small" href="{{ url_for('nk_edit', nk_id=j.id) }}">bearbeiten</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  {{ ic.i('nk', 30) }}
+  <h3>Noch keine Betriebskostenabrechnung</h3>
+  <p>Lege unten eine Abrechnung je Jahr und Liegenschaft an — Positionen und
+     Umlageschlüssel lassen sich danach frei einstellen.</p>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:24px; max-width:480px;">
+  <h3>Neue Jahresabrechnung anlegen</h3>
+  <form method="post" action="{{ url_for('nk_neu') }}">
+    <div class="grid2" style="margin-bottom:12px">
+      <label>Abrechnungsjahr
+        <input type="number" name="jahr" value="{{ today.year - 1 }}" min="2000" max="2099" required>
+      </label>
+      <label>Liegenschaft
+        <select name="liegenschaft" required>
+          <option value="">— bitte wählen —</option>
+          {% for l in liegenschaften %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <button class="btn btn-primary">+ Anlegen</button>
+  </form>
+</div>
+
+{% endblock %}

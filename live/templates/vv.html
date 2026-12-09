@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}V+V / Anlage V – Mietverwaltung{% endblock %}
+
+{% macro betragszeile(label, betrag, hinweis, stark=False) %}
+<tr{% if stark %} class="sum"{% endif %}>
+  <td>
+    {{ label }}
+    {% if hinweis %}<span class="info" title="{{ hinweis }}">?</span>{% endif %}
+  </td>
+  <td class="r">{{ betrag|eur }}</td>
+</tr>
+{% endmacro %}
+
+{% macro objekt_tabelle(o) %}
+<table class="list vv-table">
+  <thead>
+    <tr><th>Position</th><th class="r">Betrag EUR</th></tr>
+  </thead>
+  <tbody>
+    <tr class="gruppe"><td colspan="2">Einnahmen</td></tr>
+    {% for k in einnahme_keys %}
+      {% if o.einnahmen[k] %}
+        {{ betragszeile(kat_by_key[k].label, o.einnahmen[k], kat_by_key[k].hinweis) }}
+      {% endif %}
+    {% endfor %}
+    {% if not o.e_summe %}
+      <tr><td class="muted" colspan="2">Keine Einnahmen erfasst</td></tr>
+    {% endif %}
+    {{ betragszeile("Summe der Einnahmen", o.e_summe, None, True) }}
+
+    <tr class="gruppe"><td colspan="2">Werbungskosten</td></tr>
+    {% for k in wk_keys %}
+      {% if o.wk[k] %}
+        {{ betragszeile(kat_by_key[k].label, o.wk[k], kat_by_key[k].hinweis) }}
+        {% if k == 'wk_afa' and o.afa_zeilen %}
+          {% for a in o.afa_zeilen %}
+            <tr class="detail"><td>&nbsp;&nbsp;&nbsp;{{ a.bezeichnung }}</td>
+              <td class="r">{{ a.betrag|eur }}</td></tr>
+          {% endfor %}
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+    {% if not o.wk_summe %}
+      <tr><td class="muted" colspan="2">Keine Werbungskosten erfasst</td></tr>
+    {% endif %}
+    {{ betragszeile("Summe der Werbungskosten", o.wk_summe, None, True) }}
+  </tbody>
+  <tfoot>
+    <tr class="ergebnis {{ 'neg' if o.ergebnis < 0 else 'pos' }}">
+      <td>{{ "Überschuss" if o.ergebnis >= 0 else "Verlust" }} aus Vermietung und Verpachtung</td>
+      <td class="r">{{ o.ergebnis|eur }}</td>
+    </tr>
+  </tfoot>
+</table>
+{% endmacro %}
+
+{% block content %}
+<div class="toolbar no-print">
+  <h2>Vermietung und Verpachtung {{ jahr }}</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center;">
+    <label for="jahr">Jahr:</label>
+    <select id="jahr" name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}
+        <option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <span style="display:inline-flex; gap:8px; margin-left:auto;">
+    <button type="button" class="btn btn-small" onclick="window.print()">🖨 Drucken</button>
+    <a class="btn btn-small" href="{{ url_for('vv_export', jahr=jahr) }}">⬇ CSV-Export</a>
+  </span>
+</div>
+
+<div class="vv-subnav no-print">
+  <a class="btn btn-small" href="{{ url_for('vv_ausgaben', jahr=jahr) }}">
+    Ausgaben zuordnen
+    {% if aus.offen_n %}<span class="badge badge-warn">{{ aus.offen_n }} offen</span>{% endif %}
+  </a>
+  <a class="btn btn-small" href="{{ url_for('vv_afa', jahr=jahr) }}">
+    AfA-Objekte{% if not n_afa %} <span class="badge badge-warn">fehlt</span>{% endif %}
+  </a>
+  <a class="btn btn-small" href="{{ url_for('vv_buchungen', jahr=jahr) }}">Manuelle Buchungen</a>
+  <a class="btn btn-small" href="{{ url_for('beleg_eingang') }}">
+    Belege scannen
+    {% if aus.ohne_beleg_n %}<span class="badge badge-warn">{{ aus.ohne_beleg_n }} ohne Beleg</span>{% endif %}
+  </a>
+  <a class="btn btn-small" href="{{ url_for('datev_seite', jahr=jahr) }}">DATEV-Export</a>
+  <a class="btn btn-small" href="{{ url_for('mandanten') }}">Mandanten / Eigentümer</a>
+</div>
+
+<h2 class="print-only">Vermietung und Verpachtung {{ jahr }}</h2>
+
+<p class="hint no-print">
+  Überschussrechnung nach § 21 EStG als Vorarbeit für die <strong>Anlage V</strong>,
+  getrennt nach <strong>Mandant (Eigentümer)</strong> — jeder Eigentümer ist steuerlich
+  eigenständig und bekommt seine eigene Aufstellung. Erfasst wird nach dem Zufluss-/
+  Abflussprinzip (§ 11 EStG). Kautionen bleiben außen vor.
+  <strong>Das ersetzt keine Steuerberatung</strong> — Aufteilung Kaltmiete/Umlagen
+  und AfA-Werte bitte prüfen lassen.
+</p>
+
+{% if aus.offen_n or aus.unzugeordnet_n or aus.ohne_lg_n or aus.ohne_kondition_n or aus.ohne_beleg_n %}
+<div class="vv-warn no-print">
+  <strong>Diese Aufstellung ist noch unvollständig:</strong>
+  <ul>
+    {% if aus.offen_n %}
+      <li>{{ aus.offen_n }} Abbuchung{{ 'en' if aus.offen_n != 1 }} über
+        {{ aus.offen_summe|eur }} € ohne Kategorie —
+        <a href="{{ url_for('vv_ausgaben', jahr=jahr) }}">jetzt zuordnen</a></li>
+    {% endif %}
+    {% if aus.unzugeordnet_n %}
+      <li>{{ aus.unzugeordnet_n }} Zahlungseingang{{ 'änge' if aus.unzugeordnet_n != 1 }} über
+        {{ aus.unzugeordnet_summe|eur }} € ohne Mieter — diese Beträge fehlen in den Einnahmen
+        (<a href="{{ url_for('absender') }}">Absender zuordnen</a>)</li>
+    {% endif %}
+    {% if aus.ohne_kondition_n %}
+      <li>{{ aus.ohne_kondition_n }} Zahlung{{ 'en' if aus.ohne_kondition_n != 1 }} über
+        {{ aus.ohne_kondition_summe|eur }} € ohne hinterlegte Kondition im Zahlungsmonat —
+        sie stecken vollständig in den Mieteinnahmen, weil die Aufteilung
+        Kaltmiete/Umlagen nicht berechnet werden konnte</li>
+    {% endif %}
+    {% if aus.ohne_beleg_n %}
+      <li>{{ aus.ohne_beleg_n }} Werbungskosten-Buchung{{ 'en' if aus.ohne_beleg_n != 1 }} über
+        {{ aus.ohne_beleg_summe|eur }} € ohne Beleg — bei einer Prüfung ist der Abzug
+        ohne Beleg angreifbar (<a href="{{ url_for('beleg_eingang') }}">Belege scannen</a>)</li>
+    {% endif %}
+    {% if aus.ohne_lg_n %}
+      <li>{{ aus.ohne_lg_n }} zugeordnete Abbuchung{{ 'en' if aus.ohne_lg_n != 1 }} ohne
+        Liegenschaft — sie stehen unter „{{ '(ohne Zuordnung)' }}“</li>
+    {% endif %}
+  </ul>
+</div>
+{% endif %}
+
+{% if aktiver_mandant or gefiltert %}
+<p class="hint no-print">Gefiltert
+  {% if aktiver_mandant %}auf den Mandanten <strong>{{ aktiver_mandant.name }}</strong>{% endif %}
+  {% if gefiltert %}auf die Liegenschaft <strong>{{ aktive_liegenschaft }}</strong>{% endif %}.
+</p>
+{% endif %}
+
+{% if not mandanten %}
+  <div class="empty-state">
+  {{ ic.i('vv', 30) }}
+  <h3>Für {{ jahr }} noch keine Daten</h3>
+  <p>Die Überschussrechnung zieht Einnahmen aus den Zahlungen und Werbungskosten
+     aus Belegen, AfA und manuellen Buchungen. Für dieses Jahr liegt noch nichts vor.</p>
+</div>
+{% endif %}
+
+{% for g in mandanten %}
+  <section class="vv-mandant">
+    <div class="mandant-kopf">
+      <h3>{{ g.name }}</h3>
+      <div class="mandant-meta">
+        {% if g.adresse %}<span>{{ g.adresse }}</span>{% endif %}
+        {% if g.steuernummer %}<span>Steuernummer: {{ g.steuernummer }}</span>{% endif %}
+        {% if g.id is none %}
+          <span class="muted">Diesen Liegenschaften ist noch kein Eigentümer zugeordnet —
+            <a href="{{ url_for('mandanten') }}">jetzt zuordnen</a></span>
+        {% endif %}
+      </div>
+    </div>
+
+    {% for o in g.objekte %}
+      <div class="vv-objekt">
+        <h4>{{ o.name }}</h4>
+        {{ objekt_tabelle(o) }}
+      </div>
+    {% endfor %}
+
+    {% if g.objekte|length > 1 %}
+      <table class="list vv-table vv-mandant-summe">
+        <tbody>
+          <tr class="sum"><td>Summe der Einnahmen (alle Objekte)</td>
+            <td class="r">{{ g.e_summe|eur }}</td></tr>
+          <tr class="sum"><td>Summe der Werbungskosten (alle Objekte)</td>
+            <td class="r">{{ g.wk_summe|eur }}</td></tr>
+        </tbody>
+        <tfoot>
+          <tr class="ergebnis {{ 'neg' if g.ergebnis < 0 else 'pos' }}">
+            <td>Ergebnis Anlage V — {{ g.name }}</td>
+            <td class="r">{{ g.ergebnis|eur }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    {% endif %}
+  </section>
+{% endfor %}
+
+<style>
+.vv-subnav { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.vv-subnav .badge { margin-left: 6px; }
+.vv-mandant { margin: 28px 0; padding-top: 8px; border-top: 3px solid var(--accent); }
+.mandant-kopf { margin: 0 0 12px; }
+.mandant-kopf h3 { margin: 0; font-size: 19px; }
+.mandant-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 3px;
+  font-size: 13px; color: var(--muted); }
+.vv-objekt { margin: 14px 0; page-break-inside: avoid; }
+.vv-objekt h4 { margin: 0 0 8px; font-size: 15px; }
+.vv-table { max-width: 720px; }
+.vv-table td.r, .vv-table th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.vv-table tr.gruppe td {
+  background: #f9fafc; font-weight: 600; font-size: 13px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .03em;
+}
+.vv-table tr.sum td { font-weight: 700; border-top: 1px solid var(--border); }
+.vv-table tr.detail td { color: var(--muted); font-size: 13px; padding-top: 2px; padding-bottom: 2px; }
+.vv-table tfoot tr.ergebnis td {
+  font-weight: 700; font-size: 15px; border-top: 2px solid var(--text); background: #f9fafc;
+}
+.vv-table tfoot tr.ergebnis.neg td { color: var(--warn); }
+.vv-table tfoot tr.ergebnis.pos td { color: var(--ok); }
+.vv-mandant-summe { margin-top: 10px; border: 2px solid var(--accent); }
+.vv-warn {
+  background: var(--warn-bg); border: 1px solid #f3c4bf; border-radius: 8px;
+  padding: 12px 16px; margin: 0 0 20px; font-size: 13px; max-width: 720px;
+}
+.vv-warn ul { margin: 6px 0 0; padding-left: 18px; }
+.vv-warn li { margin: 3px 0; }
+.info {
+  display: inline-block; width: 15px; height: 15px; line-height: 15px; text-align: center;
+  border-radius: 50%; background: var(--border); color: var(--muted);
+  font-size: 11px; margin-left: 5px; cursor: help;
+}
+.print-only { display: none; }
+@media print {
+  header, nav, .toolbar, .no-print, .demo-banner, .sidebar, .topbar { display: none !important; }
+  .print-only { display: block; margin: 0 0 12px; }
+  body { padding: 0; }
+  .vv-table { max-width: none; }
+  .info { display: none; }
+  @page { margin: 15mm; }
+}
+</style>
+{% endblock %}

@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Manuelle Buchungen – V+V{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Manuelle Buchungen {{ jahr }}</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center;">
+    <label for="jahr">Jahr:</label>
+    <select id="jahr" name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}
+        <option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <span style="margin-left:auto">
+    <a class="btn btn-small" href="{{ url_for('vv_uebersicht', jahr=jahr) }}">← zur Aufstellung</a>
+  </span>
+</div>
+
+<p class="hint" style="max-width:760px">
+  Für alles, was nicht im importierten Kontoauszug steht: Barzahlungen, Rechnungen von
+  einem anderen Konto, Handwerkerleistungen, Fahrtkosten, Steuerberatungskosten — oder
+  Einnahmen, die nicht als Überweisung eingegangen sind. Maßgeblich ist das Datum der
+  Zahlung (Zufluss/Abfluss, § 11 EStG).
+</p>
+
+{% if rows %}
+<table class="list" style="max-width:1000px">
+  <thead>
+    <tr>
+      <th style="width:96px">Datum</th>
+      <th>Bezeichnung</th>
+      <th>Kategorie</th>
+      <th>Liegenschaft</th>
+      <th class="r" style="width:110px">Betrag</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for b in rows %}
+    <tr>
+      <td>{{ b.datum|dedeu }}</td>
+      <td>
+        {{ b.bezeichnung or '—' }}
+        {% if b.notiz %}<br><small class="muted">{{ b.notiz }}</small>{% endif %}
+      </td>
+      <td>
+        {{ kat_by_key[b.kategorie].label if b.kategorie in kat_by_key else b.kategorie }}
+        {% if (b.verteilung_jahre or 1) > 1 %}
+          <br><small class="muted">verteilt auf {{ b.verteilung_jahre }} Jahre
+            ({{ (b.betrag / b.verteilung_jahre)|eur }} € pro Jahr)</small>
+        {% endif %}
+      </td>
+      <td>{{ b.liegenschaft or '—' }}</td>
+      <td class="r">{{ b.betrag|eur }}</td>
+      <td>
+        <form method="post" class="inline">
+          <input type="hidden" name="action" value="delete">
+          <input type="hidden" name="id" value="{{ b.id }}">
+          <input type="hidden" name="jahr" value="{{ jahr }}">
+          <button class="btn btn-small" onclick="return confirm('Buchung löschen?')">löschen</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  {{ ic.i('vv', 30) }}
+  <h3>Keine manuellen Buchungen in {{ jahr }}</h3>
+  <p>Hierher gehört, was nicht über den Kontoauszug läuft — etwa Eigenleistungen
+     oder Umbuchungen, die in der Anlage V auftauchen sollen.</p>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:24px; max-width:640px">
+  <h3>Neue Buchung</h3>
+  <form method="post" class="bu-form">
+    <input type="hidden" name="jahr" value="{{ jahr }}">
+    <label>Datum <input type="date" name="datum" value="{{ jahr }}-01-01" required></label>
+    <label>Betrag € <input name="betrag" placeholder="1.250,00" required></label>
+    <label class="weit">Bezeichnung <input name="bezeichnung" placeholder="z. B. Dachrinne erneuert"></label>
+    <label class="weit">Kategorie
+      <select name="kategorie" id="kat" required>
+        <option value="">– bitte wählen –</option>
+        {% for gruppe, titel in [('wk', 'Werbungskosten'), ('einnahme', 'Einnahmen'), ('neutral', 'Nicht V+V')] %}
+          <optgroup label="{{ titel }}">
+            {% for k in kategorien if k.gruppe == gruppe %}
+              <option value="{{ k.key }}" {% if k.get('verteilbar') %}data-verteilbar="1"{% endif %}>
+                {{ k.label }}</option>
+            {% endfor %}
+          </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Liegenschaft
+      <select name="liegenschaft">
+        <option value="">– ohne –</option>
+        {% for l in liegenschaften %}
+          <option value="{{ l }}" {% if default_lg == l %}selected{% endif %}>{{ l }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label id="vj-feld" style="display:none">Verteilen auf
+      <select name="verteilung_jahre">
+        {% for n in range(1, 6) %}<option value="{{ n }}">{{ n }} Jahr{{ 'e' if n != 1 }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="weit">Notiz <input name="notiz" placeholder="Rechnungsnummer, Handwerker, …"></label>
+    <div class="actions"><button class="btn btn-primary">+ Erfassen</button></div>
+  </form>
+</div>
+
+<style>
+.list .r { text-align: right; font-variant-numeric: tabular-nums; }
+.bu-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.bu-form label { display: block; font-size: 12px; color: var(--muted); }
+.bu-form label.weit { grid-column: 1 / -1; }
+.bu-form input, .bu-form select {
+  display: block; width: 100%; padding: 7px 9px; margin-top: 3px;
+  border: 1px solid var(--border); border-radius: 5px; font-size: 13px;
+}
+.bu-form .actions { grid-column: 1 / -1; }
+</style>
+
+<script>
+var kat = document.getElementById('kat');
+if (kat) kat.addEventListener('change', function () {
+  var opt = kat.options[kat.selectedIndex];
+  document.getElementById('vj-feld').style.display = opt && opt.dataset.verteilbar ? 'block' : 'none';
+});
+</script>
+{% endblock %}

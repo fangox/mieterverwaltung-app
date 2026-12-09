@@ -1,0 +1,18 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# Laufzeitdaten (lokaler Start, Demo): nie ins Repo
+live/data/
+live/uploads/
+live/briefe/
+live/belege/
+live/vendor/
+demo_users.json
+
+# Desktop-Build
+desktop/venv/
+desktop/build/
+desktop/dist/
+desktop/appsrc/
+desktop/*.spec

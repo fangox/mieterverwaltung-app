@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mieterliste{% if liegenschaft %} – {{ liegenschaft }}{% endif %}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; font-size: 11px; color: #000; background: #fff; padding: 26px 32px; }
+  .no-print { margin-bottom: 18px; }
+  @media print { .no-print { display: none; } body { padding: 0; } }
+  @page { size: A4 landscape; margin: 12mm; }
+
+  .kopf { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
+  .kopf h1 { font-size: 18px; font-weight: 700; }
+  .kopf .sub { color: #555; font-size: 11px; margin-top: 2px; }
+  .kopf .datum { text-align: right; color: #444; font-size: 11px; }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; border-bottom: 2px solid #000; padding: 5px 6px; font-size: 10px; white-space: nowrap; }
+  th.r, td.r { text-align: right; }
+  td { padding: 5px 6px; border-bottom: 1px solid #ddd; vertical-align: top; }
+  tr.inaktiv td { color: #999; }
+  .kontakt { color: #666; font-size: 9.5px; }
+  tr.total td { font-weight: 700; border-top: 2px solid #000; border-bottom: none; padding-top: 8px; }
+  .badge { font-size: 9px; border: 1px solid #999; border-radius: 3px; padding: 0 4px; color: #666; }
+  .fuss { margin-top: 14px; font-size: 10px; color: #666; }
+  button { padding: 8px 16px; background: #2952cc; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; margin-right: 10px; }
+  a.back { color: #2952cc; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="no-print">
+  <button onclick="window.print()">🖨 Drucken / Als PDF speichern</button>
+  <a class="back" href="{{ url_for('mieter_list') }}">← zurück zur Mieterliste</a>
+</div>
+
+<div class="kopf">
+  <div>
+    <h1>Mieterliste</h1>
+    <div class="sub">{% if liegenschaft %}{{ liegenschaft }} · {% endif %}{{ summe.n }} aktive Mieter{% if zeilen|length > summe.n %} (+ {{ zeilen|length - summe.n }} inaktiv){% endif %}</div>
+  </div>
+  <div class="datum">Stand: {{ heute|dedeu }}</div>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Objekt</th>
+      <th>Mieter</th>
+      <th class="r">m²</th>
+      <th>Mietzeitraum</th>
+      <th class="r">Kaltmiete</th>
+      <th class="r">NK-VZ</th>
+      <th class="r">HK-VZ</th>
+      <th class="r">Summe</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for z in zeilen %}
+    <tr class="{% if not z.aktiv %}inaktiv{% endif %}">
+      <td>{% if z.liegenschaft %}{{ z.liegenschaft }}{% if z.objekt %} · {% endif %}{% endif %}{{ z.objekt or '' }}</td>
+      <td>
+        {{ z.name|nnvn }}{% if not z.aktiv %} <span class="badge">inaktiv</span>{% endif %}
+        {% if z.telefon or z.email %}<br><span class="kontakt">{{ z.telefon or '' }}{% if z.telefon and z.email %} · {% endif %}{{ z.email or '' }}</span>{% endif %}
+      </td>
+      <td class="r">{% if z.qm %}{{ z.qm|eur }}{% endif %}</td>
+      <td>{{ z.mietbeginn|dedeu }}{% if z.mietende %} – {{ z.mietende|dedeu }}{% else %} –{% endif %}</td>
+      <td class="r">{{ z.kalt|eur }} €</td>
+      <td class="r">{{ z.nk|eur }} €</td>
+      <td class="r">{{ z.hk|eur }} €</td>
+      <td class="r"><strong>{{ z.summe|eur }} €</strong></td>
+    </tr>
+    {% endfor %}
+    <tr class="total">
+      <td colspan="2">Summe ({{ summe.n }} aktive)</td>
+      <td class="r">{{ summe.qm|eur }}</td>
+      <td></td>
+      <td class="r">{{ summe.kalt|eur }} €</td>
+      <td class="r">{{ summe.nk|eur }} €</td>
+      <td class="r">{{ summe.hk|eur }} €</td>
+      <td class="r">{{ summe.summe|eur }} €</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="fuss">
+  Kaltmiete/NK-VZ/HK-VZ = aktuell gültige Kondition (Stand {{ heute|dedeu }}). Summenzeile nur aktive Mieter.
+</div>
+</body>
+</html>

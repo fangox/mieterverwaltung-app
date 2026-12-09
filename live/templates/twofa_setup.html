@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2952cc">
+<title>2FA einrichten — Mietverwaltung</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-page">
+<main style="max-width:520px; margin:40px auto; padding:0 16px;">
+  <h1 style="font-size:22px; margin-bottom:8px;">Zwei-Faktor-Authentifizierung einrichten</h1>
+  <p class="hint" style="margin-bottom:20px;">
+    Einmaliger Schritt. Scanne den QR-Code mit einer Authenticator-App
+    (Google Authenticator, 1Password, Authy, Apple-Passwörter) und gib dann den
+    angezeigten 6-stelligen Code ein, um die Einrichtung zu bestätigen.
+  </p>
+
+  <div class="card" style="text-align:center;">
+    <img src="{{ qr_data_uri }}" alt="QR-Code für TOTP" style="width:240px; height:240px; max-width:100%;">
+    <p class="hint" style="margin-top:12px;">
+      <a href="{{ provisioning_uri }}" style="word-break:break-all;">otpauth://-Link öffnen</a>
+      <small style="display:block; margin-top:4px;">
+        (auf dem iPhone: tippen → öffnet automatisch in Apple-Passwörter / Authenticator-App)
+      </small>
+    </p>
+    <p style="font-family:ui-monospace,monospace; font-size:13px; color:#6b7280; margin-top:8px;">
+      Geheimnis manuell:<br>
+      <code style="font-size:14px; user-select:all;">{{ secret }}</code>
+    </p>
+  </div>
+
+  <div class="card" style="background:#fff8e6; border-color:#f0c674;">
+    <h3 style="margin-bottom:8px;">🔐 Recovery-Codes</h3>
+    <p class="hint" style="margin-bottom:12px;">
+      <strong>Jetzt ausdrucken oder sicher speichern</strong> — diese Codes werden
+      nur EINMAL angezeigt. Jeder Code ist genau einmal als Ersatz für den
+      6-stelligen 2FA-Code nutzbar. Damit kommst du wieder rein, falls dein
+      Telefon weg ist.
+    </p>
+    <ul style="font-family:ui-monospace,monospace; font-size:14px; padding-left:24px; line-height:1.8;">
+      {% for code in recovery_codes %}
+      <li><code style="user-select:all;">{{ code }}</code></li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <form method="post" class="card">
+    {% if error %}<div class="flash flash-err" style="margin-bottom:16px">{{ error }}</div>{% endif %}
+    <label>6-stelliger Code aus der App
+      <input name="code" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="one-time-code" required autofocus style="font-size:22px; letter-spacing:0.3em; text-align:center;">
+    </label>
+    <div class="actions">
+      <button class="btn btn-primary" type="submit" style="width:100%">Bestätigen &amp; 2FA aktivieren</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

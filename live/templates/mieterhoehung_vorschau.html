@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Vorschau Mieterhöhung – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Vorschau Mieterhöhung</h2>
+  <span class="badge">{{ liegenschaft }}</span>
+  <span style="flex:1"></span>
+  <a class="btn" href="{{ url_for('mieterhoehung') }}">← zurück</a>
+</div>
+
+<p class="muted" style="max-width:760px;">
+  Der Brieftext ist für alle {{ briefe|length }} Empfänger identisch.
+  Nur Anschrift, Anrede und Beträge wechseln. Unten siehst du den vollständigen
+  Brief am Beispiel des ersten Empfängers sowie eine Übersicht aller
+  Empfänger zur Kontrolle.
+</p>
+
+{% if skipped %}
+  <div class="flash flash-err">
+    Übersprungen: {{ skipped|join(', ') }}
+  </div>
+{% endif %}
+
+{# ---------- Beispielbrief ---------- #}
+<div class="card" style="max-width:760px; font-family: Calibri, 'Helvetica Neue', Arial, sans-serif;">
+  <small class="muted">Vorschau · Brief 1 von {{ briefe|length }}</small>
+
+  {# Absender #}
+  <div style="font-size:11px; color:#444; margin-top:14px;">
+    {% for z in ctx.absender %}{{ z }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+  </div>
+
+  {# Empfaenger-Adressfeld #}
+  <div style="margin-top:22px;">
+    {% for z in beispiel_adress %}{{ z }}<br>{% endfor %}
+    {{ ctx.empf_strasse }}<br>
+    {{ ctx.empf_plz_ort }}
+  </div>
+
+  {# Datum rechts #}
+  <div style="text-align:right; margin-top:18px;">
+    {{ ctx.stadt }}, {{ ctx.briefdatum_txt }}
+  </div>
+
+  {# Betreff #}
+  <p style="margin-top:18px;"><strong>Mieterhöhung zum {{ ctx.wirksam_ab_txt }}</strong></p>
+
+  {# Anrede #}
+  <p>{{ beispiel_anrede }}</p>
+
+  {# Brieftext (gerendert) #}
+  <p>{{ text_rendered.intro }}</p>
+  <p>{{ text_rendered.begruendung }}</p>
+  <p>{{ text_rendered.bitte }}</p>
+
+  {# Tabelle alt / + / neu #}
+  <table style="border-collapse:collapse; margin:8px 0; width:100%;">
+    <tr>
+      <td style="padding:4px 0;">Bisherige Nettokaltmiete</td>
+      <td style="padding:4px 0; text-align:right;">{{ '%.2f'|format(beispiel_alt) }} €</td>
+    </tr>
+    <tr>
+      <td style="padding:4px 0;">Erhöhung</td>
+      <td style="padding:4px 0; text-align:right;">+ {{ '%.2f'|format(beispiel_erh) }} €</td>
+    </tr>
+    <tr style="font-weight:bold;">
+      <td style="padding:4px 0; border-top:1px solid #999;">Neue Nettokaltmiete ab {{ ctx.wirksam_ab_kurz }}</td>
+      <td style="padding:4px 0; border-top:1px solid #999; text-align:right;">{{ '%.2f'|format(beispiel_neu) }} €</td>
+    </tr>
+  </table>
+
+  <p>{{ text_rendered.nk }}</p>
+  <p>{{ text_rendered.schluss }}</p>
+
+  <p style="margin-top:48px;">Mit freundlichen Grüßen</p>
+  <p style="margin-top:48px;">{{ ctx.unterschrift }}</p>
+</div>
+
+{# ---------- Empfänger-Übersicht ---------- #}
+<h3 style="margin-top:32px;">Empfänger ({{ briefe|length }})</h3>
+<table class="matrix" style="max-width:920px;">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Adresse</th>
+      <th>Anrede im Brief</th>
+      <th style="text-align:right;">Alt</th>
+      <th style="text-align:right;">Erhöhung</th>
+      <th style="text-align:right;">Neu</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for e in empfaenger %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{{ e.adress_zeile1 }}{% if e.adress_zeile2 %}<br>{{ e.adress_zeile2 }}{% endif %}</td>
+      <td><small>{{ e.anrede }}</small></td>
+      <td style="text-align:right;">{{ '%.2f'|format(e.alt) }} €</td>
+      <td style="text-align:right;">+ {{ '%.2f'|format(e.erh) }} €</td>
+      <td style="text-align:right;"><strong>{{ '%.2f'|format(e.neu) }} €</strong></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{# ---------- Aktions-Form ---------- #}
+<form method="post" action="{{ url_for('mieterhoehung') }}" style="margin-top:24px;">
+  {# alle Form-Werte erhalten, damit „Zurück" das Bearbeitungsformular vorbelegt #}
+  <input type="hidden" name="liegenschaft"     value="{{ liegenschaft }}">
+  {% for k, v in form.items() %}
+    {% if k.startswith('text_') %}
+      <textarea name="{{ k }}" style="display:none;">{{ v }}</textarea>
+    {% else %}
+      <input type="hidden" name="{{ k }}" value="{{ v }}">
+    {% endif %}
+  {% endfor %}
+  {# Mieter-Status (checked / Erh / Anrede) ebenfalls als Hidden mitnehmen,
+     damit „Zurück" die Auswahl behält. #}
+  {% for b in briefe %}
+    {# Die DB-id pro Brief verfuegbar zu machen waere sauberer; per Workaround
+       schicken wir nur die ausgewaehlten Mieter mit Beträgen mit. #}
+  {% endfor %}
+  {# Da `briefe` keine `id` enthält, schicken wir alle ausgewählten/Eingaben
+     direkt aus request.form. Dafür: alle `mieter_*`-Felder hidden weiterreichen. #}
+  {% for key in request.form %}
+    {% if key.startswith('mieter_') %}
+      <input type="hidden" name="{{ key }}" value="{{ request.form.get(key) }}">
+    {% endif %}
+  {% endfor %}
+
+  <div class="actions" style="display:flex; gap:12px;">
+    <button class="btn" type="submit" name="aktion" value="editieren">← Zurück zum Bearbeiten</button>
+    <button class="btn btn-primary" type="submit" name="aktion" value="generieren">Word-Dokument jetzt erzeugen</button>
+  </div>
+</form>
+
+{% endblock %}

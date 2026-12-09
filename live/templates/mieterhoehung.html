@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Mieterhöhung – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Mieterhöhung</h2>
+</div>
+
+<p class="muted" style="max-width:760px;">
+  Erzeugt ein Word-Dokument mit einem Brief pro angewählten Mieter.
+  Die aktuelle Nettokaltmiete wird aus der jüngsten gültigen Kondition
+  zum Wirksamkeitsdatum gezogen.
+</p>
+
+{# ---------- Stufe 1: Liegenschaft wählen ---------- #}
+<form method="get" class="card" style="max-width:760px;">
+  <label>Liegenschaft:
+    <select name="liegenschaft" onchange="this.form.submit()">
+      <option value="">— bitte wählen —</option>
+      {% for lg in liegenschaften %}
+        <option value="{{ lg.name }}" {% if lg.name == liegenschaft %}selected{% endif %}>{{ lg.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+</form>
+
+{% if not liegenschaft %}
+  <p class="muted">Bitte zuerst eine Liegenschaft auswählen.</p>
+{% elif not mieter_zeilen %}
+  <p class="muted">Keine aktuell laufenden Mieter für „{{ liegenschaft }}" gefunden.</p>
+{% else %}
+
+{# ---------- Stufe 2: Daten ausfüllen ---------- #}
+<form method="post" action="{{ url_for('mieterhoehung') }}">
+  <input type="hidden" name="liegenschaft" value="{{ liegenschaft }}">
+
+  <fieldset class="card">
+    <legend><strong>Absender</strong></legend>
+    <label>Zeile 1 (Name)
+      <input name="absender_1" value="{{ form.absender_1 or '' }}" placeholder="Max Mustermann" required>
+    </label>
+    <label>Zeile 2 (Straße)
+      <input name="absender_2" value="{{ form.absender_2 or '' }}" placeholder="Bachstraße 5">
+    </label>
+    <label>Zeile 3 (PLZ Ort)
+      <input name="absender_3" value="{{ form.absender_3 or '' }}" placeholder="12345 Musterstadt">
+    </label>
+    <label>Unterschrift (unter „Mit freundlichen Grüßen")
+      <input name="unterschrift" value="{{ form.unterschrift or '' }}" placeholder="Max Mustermann" required>
+    </label>
+  </fieldset>
+
+  <fieldset class="card">
+    <legend><strong>Empfänger-Anschrift (für alle Briefe)</strong></legend>
+    <label>Straße + Hausnr.
+      <input name="empf_strasse" value="{{ form.empf_strasse or '' }}" required>
+    </label>
+    <label>PLZ + Ort
+      <input name="empf_plz_ort" value="{{ form.empf_plz_ort or '' }}" required>
+    </label>
+  </fieldset>
+
+  <fieldset class="card">
+    <legend><strong>Daten & Brieftext</strong></legend>
+    <label>Briefdatum
+      <input type="date" name="briefdatum" value="{{ form.briefdatum }}" required>
+    </label>
+    <label>Wirksamkeit der Erhöhung ab
+      <input type="date" name="wirksam_ab" value="{{ form.wirksam_ab }}" required>
+    </label>
+    <label>Zustimmungsfrist (Bitte um Antwort bis)
+      <input type="date" name="zustimmung_bis" value="{{ form.zustimmung_bis }}" required>
+    </label>
+    <label>Stadt (für Briefkopf/Begründung)
+      <input name="stadt" value="{{ form.stadt or '' }}" placeholder="Musterstadt" required>
+    </label>
+    <label>Neuer Mietspiegel (Jahr)
+      <input name="mietspiegel_neu" value="{{ form.mietspiegel_neu or '' }}" required>
+    </label>
+    <label>Vorgänger-Mietspiegel (Jahr)
+      <input name="mietspiegel_alt" value="{{ form.mietspiegel_alt or '' }}" required>
+    </label>
+    <label>Durchschnittliche Kostensteigerung in %
+      <input name="prozent" type="text" value="{{ form.prozent or '5' }}" required>
+    </label>
+  </fieldset>
+
+  <fieldset class="card">
+    <legend><strong>Brieftext</strong></legend>
+    <p class="muted" style="margin-top:0;">
+      Diese Texte sind für alle Mieter gleich. Du kannst sie hier anpassen,
+      bevor die Briefe erzeugt werden. Erlaubte Platzhalter:
+      <code>{stadt}</code>, <code>{mietspiegel_neu}</code>,
+      <code>{mietspiegel_alt}</code>, <code>{prozent_txt}</code>,
+      <code>{wirksam_ab_txt}</code>, <code>{wirksam_ab_kurz}</code>,
+      <code>{zustimmung_bis_txt}</code>.
+    </p>
+    <label>Einleitung
+      <textarea name="text_intro" rows="3" style="width:100%;">{{ form.text_intro }}</textarea>
+    </label>
+    <label>Begründung
+      <textarea name="text_begruendung" rows="5" style="width:100%;">{{ form.text_begruendung }}</textarea>
+    </label>
+    <label>Bitte um Zustimmung (Einleitung der Tabelle)
+      <textarea name="text_bitte" rows="2" style="width:100%;">{{ form.text_bitte }}</textarea>
+    </label>
+    <label>Hinweis zu Betriebskosten
+      <textarea name="text_nk" rows="1" style="width:100%;">{{ form.text_nk }}</textarea>
+    </label>
+    <label>Schluss (Zustimmungsfrist)
+      <textarea name="text_schluss" rows="3" style="width:100%;">{{ form.text_schluss }}</textarea>
+    </label>
+  </fieldset>
+
+  <fieldset class="card">
+    <legend><strong>Mieter & Erhöhung</strong></legend>
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th>In Brief</th>
+          <th>Mieter</th>
+          <th>Anrede</th>
+          <th style="text-align:right;">Kaltmiete alt</th>
+          <th style="text-align:right;">Erhöhung €</th>
+          <th style="text-align:right;">Neu (Vorschau)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for z in mieter_zeilen %}
+        <tr>
+          <td><input type="checkbox" name="mieter_{{ z.id }}" value="1" {% if z.checked %}checked{% endif %}></td>
+          <td>{{ z.name }}{% if z.kalt is none %}<br><small class="muted">keine Kondition</small>{% endif %}</td>
+          <td>
+            <select name="mieter_{{ z.id }}_anrede">
+              {% for code, label in anrede_options %}
+                <option value="{{ code }}" {% if z.anrede_code == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td style="text-align:right;">{% if z.kalt is not none %}{{ '%.2f'|format(z.kalt) }} €{% else %}—{% endif %}</td>
+          <td style="text-align:right;">
+            <input type="number" step="0.01" name="mieter_{{ z.id }}_erh" value="{{ z.erh or '' }}" style="width:90px;text-align:right;">
+          </td>
+          <td style="text-align:right;" class="muted"><small>Live-Berechnung erst nach Submit</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </fieldset>
+
+  <div class="actions" style="margin-top:18px;">
+    <button class="btn btn-primary" type="submit" name="aktion" value="vorschau">Vorschau ansehen →</button>
+  </div>
+</form>
+
+{% endif %}
+
+{% if zuletzt_erzeugt %}
+  <div class="card" style="margin-top:24px;">
+    <strong>Letztes Dokument:</strong>
+    <a href="{{ url_for('mieterhoehung_download', filename=zuletzt_erzeugt) }}">{{ zuletzt_erzeugt }}</a>
+    <small class="muted">— liegt im Ordner <code>briefe/</code></small>
+  </div>
+{% endif %}
+
+{% endblock %}

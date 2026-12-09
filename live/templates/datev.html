@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}DATEV-Export {{ jahr }}{% endblock %}
+
+{% block content %}
+<div class="toolbar">
+  <h2>DATEV-Export {{ jahr }}</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center;">
+    <select name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}
+        <option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <span style="margin-left:auto">
+    <a class="btn btn-small" href="{{ url_for('datev_verfahrensdoku') }}">Verfahrensdokumentation</a>
+  </span>
+</div>
+
+<p class="hint">
+  Erzeugt zwei Dateien für die Kanzlei: den <strong>Buchungsstapel</strong> im
+  DATEV-Format und das <strong>Belegarchiv</strong> mit den gescannten Rechnungen.
+  Beide gehören zusammen — in jeder Buchungszeile steht der Beleglink, über den DATEV
+  Bild und Buchung selbst zusammenführt. Beide Dateien werden hier nur erzeugt und
+  heruntergeladen; verschickt wird nichts. Du gibst sie deinem Steuerberater weiter
+  (Mail, USB-Stick oder das Portal deiner Kanzlei) — das ZIP dabei nicht entpacken.
+</p>
+
+{% if not mandant %}
+  <div class="karte" style="border-left:4px solid #b3261e">
+    <strong>Kein Mandant ausgewählt.</strong> Jeder Eigentümer hat in der Kanzlei eine
+    eigene Mandantennummer und braucht einen eigenen Stapel. Wähle oben links einen
+    Mandanten aus, sonst geht der Export ohne Berater-/Mandantennummer raus.
+  </div>
+{% endif %}
+
+<div class="karte">
+  <h3>Export</h3>
+  {% if vorschau.probleme %}
+    <ul style="color:#b3261e; font-size:13px;">
+      {% for p in vorschau.probleme %}<li>{{ p }}</li>{% endfor %}
+    </ul>
+  {% endif %}
+  <p>
+    <strong>{{ vorschau.zeilen|length }}</strong> Buchungszeile(n),
+    <strong>{{ vorschau.belege|length }}</strong> verknüpfte(r) Beleg(e)
+    {% if mandant %}für {{ mandant.name }}{% endif %} im Jahr {{ jahr }}.
+    {% if ohne_beleg %}
+      <br><span style="color:#b3261e">{{ ohne_beleg }} Werbungskosten-Buchung(en) ohne Beleg</span>
+      — <a href="{{ url_for('beleg_eingang') }}">Belege nachscannen</a>.
+    {% endif %}
+  </p>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a class="btn" href="{{ url_for('datev_export', art='buchungen', jahr=jahr) }}">
+      Buchungsstapel herunterladen (EXTF-CSV)</a>
+    <a class="btn" href="{{ url_for('datev_export', art='belege', jahr=jahr) }}">
+      Belegarchiv herunterladen (ZIP)</a>
+  </div>
+</div>
+
+{% if mandant %}
+<form method="post" class="karte">
+  <input type="hidden" name="action" value="mandant">
+  <input type="hidden" name="mandant_id" value="{{ mandant.id }}">
+  <h3>DATEV-Nummern für {{ mandant.name }}</h3>
+  <p class="hint">Bekommst du von deinem Steuerberater. Ohne sie kann die Kanzlei den
+     Stapel zwar einlesen, muss ihn aber von Hand zuordnen.</p>
+  <div class="feldzeile">
+    <label>Beraternummer
+      <input name="datev_beraternr" value="{{ mandant.datev_beraternr or '' }}" style="width:130px"></label>
+    <label>Mandantennummer
+      <input name="datev_mandantennr" value="{{ mandant.datev_mandantennr or '' }}" style="width:130px"></label>
+    <button class="btn btn-small">Speichern</button>
+  </div>
+</form>
+{% endif %}
+
+<form method="post" class="karte">
+  <h3>Kontenzuordnung</h3>
+  <p class="hint">
+    Welche Konten gelten, entscheidet die Kanzlei — für Vermietung gibt es eigene
+    Kontenrahmen. Die Voreinstellung ist ein <strong>Vorschlag auf Basis SKR 03</strong>
+    und ersetzt keine Abstimmung. Am einfachsten: diese Liste ausdrucken, vom
+    Steuerberater ausfüllen lassen, hier eintragen. Leere Felder werden nicht exportiert.
+  </p>
+  <table class="tabelle">
+    <thead><tr><th>V+V-Kategorie</th><th>Konto</th><th>Vorschlag SKR 03</th></tr></thead>
+    <tbody>
+      {% for k in kategorien %}
+        <tr>
+          <td>{{ k.label }}</td>
+          <td><input name="konto_{{ k.key }}" value="{{ konten.get(k.key, '') }}"
+                     style="width:110px; padding:5px 8px; border:1px solid var(--border);
+                            border-radius:6px"></td>
+          <td style="color:var(--muted)">{{ standard.get(k.key) or '– bitte erfragen –' }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div style="display:flex; gap:10px; margin-top:12px;">
+    <button class="btn" name="action" value="konten">Kontenzuordnung speichern</button>
+    <button class="btn btn-small" name="action" value="konten_skr03">SKR-03-Vorschlag einsetzen</button>
+  </div>
+</form>
+
+<form method="post" class="karte">
+  <h3>Einstellungen</h3>
+  <div class="feldzeile">
+    <label style="flex:1 1 320px">Eingangsordner des Scanners
+      <input name="scan_ordner" value="{{ cfg.scan_ordner }}" style="width:100%"></label>
+    <label>Bankkonto (Gegenkonto)
+      <input name="konto_bank" value="{{ cfg.konto_bank }}" style="width:100px"></label>
+    <label>Gebäudekonto (für AfA)
+      <input name="konto_gebaeude" value="{{ cfg.konto_gebaeude }}" style="width:100px"></label>
+    <label>Sachkontenlänge
+      <input name="sachkontenlaenge" value="{{ cfg.sachkontenlaenge }}" style="width:60px"></label>
+    <label>Diktatkürzel
+      <input name="diktatkuerzel" value="{{ cfg.diktatkuerzel }}" maxlength="2" style="width:60px"></label>
+  </div>
+  <div style="display:flex; flex-direction:column; gap:8px; font-size:13px; margin-top:8px;">
+    <label><input type="checkbox" name="scan_verschieben" value="1"
+      {% if cfg.scan_verschieben == '1' %}checked{% endif %}>
+      Eingelesene Scans aus dem Eingangsordner entfernen (das Original liegt dann im Archiv)</label>
+    <label><input type="checkbox" name="einnahmen_einzeln" value="1"
+      {% if cfg.einnahmen_einzeln == '1' %}checked{% endif %}>
+      Mieteinnahmen einzeln buchen statt monatlich zusammenfassen</label>
+    <label><input type="checkbox" name="kostenstellen" value="1"
+      {% if cfg.kostenstellen == '1' %}checked{% endif %}>
+      Liegenschaft als Kostenstelle (KOST1) mitgeben</label>
+    <label><input type="checkbox" name="festschreibung" value="1"
+      {% if cfg.festschreibung == '1' %}checked{% endif %}>
+      Buchungen festschreiben — danach in DATEV nicht mehr änderbar</label>
+    <label><input type="checkbox" name="neutrale_exportieren" value="1"
+      {% if cfg.neutrale_exportieren == '1' %}checked{% endif %}>
+      Auch neutrale Vorgänge exportieren (Tilgung, Kaution, Privat)</label>
+  </div>
+  <button class="btn" style="margin-top:12px">Einstellungen speichern</button>
+</form>
+
+{% if exporte %}
+<div class="karte">
+  <h3>Bisherige Exporte</h3>
+  <p class="hint">Damit kein Stapel versehentlich zweimal an die Kanzlei geht.</p>
+  <table class="tabelle">
+    <thead><tr><th>Erstellt</th><th>Art</th><th>Jahr</th><th>Zeilen</th><th>Datei</th></tr></thead>
+    <tbody>
+      {% for e in exporte %}
+        <tr>
+          <td>{{ e.erstellt_am }}</td>
+          <td>{{ 'Buchungsstapel' if e.art == 'buchungen' else 'Belegarchiv' }}</td>
+          <td>{{ e.jahr }}</td><td>{{ e.n_zeilen }}</td>
+          <td style="font-size:12px">{{ e.dateiname }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<style>
+.feldzeile { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
+.feldzeile label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+.feldzeile input { padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:14px; }
+</style>
+{% endblock %}

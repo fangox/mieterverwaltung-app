@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo-Login – Mieterverwaltung</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="/static/basis.css?v=2">
+<link rel="stylesheet" href="/static/seite.css?v=2">
+</head>
+<body>
+<div class="login-box">
+  <div class="demo-badge">DEMO</div>
+  <h1>Mieterverwaltung</h1>
+  <p class="sub">Bitte melde dich mit deinen Demo-Zugangsdaten an.</p>
+
+  {% for cat, m in get_flashed_messages(with_categories=true) %}
+    <div class="{{ 'ok-box' if cat == 'ok' else 'error' }}">{{ m }}</div>
+  {% endfor %}
+  {% if error %}
+    <div class="error">{{ error }}</div>
+  {% endif %}
+
+  <form method="post">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <label for="username">Benutzername oder E-Mail</label>
+    <input type="text" id="username" name="username" autocomplete="username"
+           autofocus required placeholder="name@beispiel.de">
+    <label for="password">Passwort</label>
+    <input type="password" id="password" name="password" autocomplete="current-password"
+           required placeholder="••••••••">
+    <button type="submit">Anmelden</button>
+  </form>
+  <p class="pw-vergessen"><a href="{{ url_for('passwort_vergessen') }}">Passwort vergessen?</a></p>
+
+  <div class="footer-hint">
+    Kein Zugang? <a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a>
+  </div>
+</div>
+</body>
+</html>

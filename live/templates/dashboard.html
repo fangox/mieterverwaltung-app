@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Dashboard – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Monatsübersicht</h2>
+  <form method="get" class="inline">
+    <label>Zeitraum:
+      <select name="range" onchange="this.form.submit()">
+        {% for n in [3, 6, 12, 18, 24, 36] %}
+          <option value="{{ n }}" {% if n == anzahl %}selected{% endif %}>letzte {{ n }} Monate</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Mieter:
+      <select name="status" onchange="this.form.submit()">
+        <option value="laufend" {% if status_filter == 'laufend' %}selected{% endif %}>nur aktuell laufende</option>
+        <option value="alle"    {% if status_filter == 'alle'    %}selected{% endif %}>alle aktiven</option>
+      </select>
+    </label>
+    {% if status_filter == 'laufend' and n_versteckt %}
+      <small class="muted">({{ n_versteckt }} ausgeblendet)</small>
+    {% endif %}
+  </form>
+  {% if n_unzugeordnet %}
+    <a class="badge badge-warn" href="{{ url_for('zahlungen', filter='offen') }}">
+      {{ n_unzugeordnet }} Zahlung(en) nicht zugeordnet
+    </a>
+  {% endif %}
+</div>
+
+{% if offene.forderungen or offene.rueckzahlungen %}
+<style>
+  .op-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 20px; }
+  @media (max-width: 720px) { .op-grid { grid-template-columns: 1fr; } }
+  .op-card { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .op-card h3 { margin: 0 0 10px; font-size: 15px; }
+  .op-card h3 .muted { font-weight: 400; font-size: 12px; }
+  .op-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .op-row:last-of-type { border-bottom: 0; }
+  .op-row .nm { flex: 1; min-width: 0; }
+  .op-row .nm small { color: #888; }
+  .op-row .op-faellig { font-size: 11px; color: #777; white-space: nowrap; text-align: right; min-width: 84px; }
+  .op-row .op-faellig.spaet { color: #b23b2e; font-weight: 600; }
+  .op-row a.op-ziel { color: #aaa; text-decoration: none; }
+  .op-row a.op-ziel:hover { color: #1a4d8f; text-decoration: underline; }
+  .op-row .bt { font-weight: 700; white-space: nowrap; min-width: 76px; text-align: right; }
+  .op-sum { margin-top: 8px; padding-top: 8px; border-top: 2px solid #ccc; font-weight: 700; display: flex; justify-content: space-between; }
+  .op-done { border: 1px solid var(--border); background: #fff; border-radius: 5px; font-size: 11px; padding: 2px 7px; cursor: pointer; color: #1a7d4d; }
+  .op-done:hover { background: #eefaf2; }
+</style>
+<div class="op-grid no-print">
+  <div class="op-card">
+    <h3>Du bekommst noch <span class="muted">· NK-Nachzahlungen</span></h3>
+    {% if offene.forderungen %}
+      {% for i in offene.forderungen %}
+      <div class="op-row">
+        <span class="nm"><a href="{{ url_for('nk_edit', nk_id=i.nk_id) }}">{{ i.name|nnvn }}</a>
+          <small>· {{ i.jahr }}{% if i.wohnung %} · {{ i.wohnung }}{% endif %}</small></span>
+        {% if i.faellig %}<span class="op-faellig {% if i.ueberfaellig %}spaet{% endif %}"
+              title="Zahlungsziel{% if i.ueberfaellig %} – überfällig{% endif %}">fällig {{ i.faellig|dedeu }}</span>
+        {% else %}<a class="op-faellig op-ziel" href="{{ url_for('nk_edit', nk_id=i.nk_id) }}"
+              title="Zahlungsziel auf der NK-Seite setzen">Ziel setzen</a>{% endif %}
+        <span class="bt" style="color:#1a7d4d">{{ i.betrag|eur }} €</span>
+        <form method="post" action="{{ url_for('nk_abrechnung_erledigt', abr_id=i.abr_id) }}" class="inline"
+              title="Nachzahlung erhalten – abhaken"><button class="op-done">✓ erhalten</button></form>
+      </div>
+      {% endfor %}
+      <div class="op-sum"><span>Summe</span><span style="color:#1a7d4d">{{ offene.summe_forderungen|eur }} €</span></div>
+    {% else %}<p class="muted" style="margin:0">nichts offen</p>{% endif %}
+  </div>
+  <div class="op-card">
+    <h3>Du zahlst noch aus <span class="muted">· NK-Guthaben</span></h3>
+    {% if offene.rueckzahlungen %}
+      {% for i in offene.rueckzahlungen %}
+      <div class="op-row">
+        <span class="nm"><a href="{{ url_for('nk_edit', nk_id=i.nk_id) }}">{{ i.name|nnvn }}</a>
+          <small>· {{ i.jahr }}{% if i.wohnung %} · {{ i.wohnung }}{% endif %}</small></span>
+        {% if i.faellig %}<span class="op-faellig {% if i.ueberfaellig %}spaet{% endif %}"
+              title="Zahlungsziel{% if i.ueberfaellig %} – überfällig{% endif %}">fällig {{ i.faellig|dedeu }}</span>
+        {% else %}<a class="op-faellig op-ziel" href="{{ url_for('nk_edit', nk_id=i.nk_id) }}"
+              title="Zahlungsziel auf der NK-Seite setzen">Ziel setzen</a>{% endif %}
+        <span class="bt" style="color:#b23b2e">{{ i.betrag|eur }} €</span>
+        <form method="post" action="{{ url_for('nk_abrechnung_erledigt', abr_id=i.abr_id) }}" class="inline"
+              title="Guthaben ausgezahlt – abhaken"><button class="op-done">✓ ausgezahlt</button></form>
+      </div>
+      {% endfor %}
+      <div class="op-sum"><span>Summe</span><span style="color:#b23b2e">{{ offene.summe_rueckzahlungen|eur }} €</span></div>
+    {% else %}<p class="muted" style="margin:0">nichts offen</p>{% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if not matrix %}
+  <div class="empty-state">
+    {{ ic.i('mieter', 30) }}
+    <h3>Noch keine Mieter angelegt</h3>
+    <p>Die Monatsmatrix zeigt Soll und Ist je Mieter. Dafür braucht sie mindestens
+       ein Mietverhältnis mit einer Kondition.</p>
+    <a class="btn btn-primary" href="{{ url_for('mieter_neu') }}">Ersten Mieter anlegen</a>
+    <a class="btn" href="{{ url_for('upload') }}">CSV importieren</a>
+    {% if local_only %}
+    <form method="post" action="{{ url_for('beispieldaten_laden') }}" style="margin-top:14px">
+      <button class="btn btn-small" title="Nur in einer leeren Mieterverwaltung möglich">Erst mal mit Beispieldaten ausprobieren</button>
+    </form>
+    {% endif %}
+  </div>
+{% else %}
+
+<div class="matrix-wrap">
+<table class="matrix">
+  <thead>
+    <tr>
+      <th class="sticky-col">Mieter</th>
+      {% for ym in monate %}
+        <th class="month-h">{{ ym|ymlabel }}</th>
+      {% endfor %}
+      <th class="sum">Soll Σ</th>
+      <th class="sum">Ist Σ</th>
+      <th class="sum">Kaution</th>
+      <th class="sum">Saldo</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for zeile in matrix %}
+    <tr>
+      <td class="sticky-col">
+        <a href="{{ url_for('mieter_edit', mieter_id=zeile.mieter.id) }}">{{ zeile.mieter.name }}{% if zeile.seq %} ({{ zeile.seq }}){% endif %}</a>
+        {% if zeile.mieter.we_bezeichnung %}<br><small>{{ zeile.mieter.we_bezeichnung }}{% if zeile.mieter.we_qm %} · {{ zeile.mieter.we_qm|eur }} qm{% endif %}</small>{% endif %}
+        {% if zeile.mieter.mietende %}<br><small class="badge-ausgezogen">ausgezogen</small>{% endif %}
+      </td>
+      {% for z in zeile.zellen %}
+        <td class="cell cell-{{ z.status }}{% if z.ist_aktuell %} cell-now{% endif %}"
+            title="Soll {{ z.soll|eur }} € · Ist {{ z.ist|eur }} €{% if z.datum %} · zuletzt {{ z.datum|dedeu }}{% endif %}">
+          {% if z.status == 'ok' %}<span class="ico">✓</span>
+          {% elif z.status == 'teil' %}<span class="ico">~</span>
+          {% elif z.status == 'ueber' %}<span class="ico">+</span>
+          {% elif z.status == 'extra' %}<span class="ico">€</span>
+          {% elif z.status == 'offen' %}<span class="ico">✗</span>
+          {% else %}<span class="ico muted">·</span>{% endif %}
+          {% if z.status not in ('n/a',) %}
+            <div class="amt">{{ z.ist|eur }}</div>
+            {% if z.datum %}<div class="dt">{{ z.datum[8:10] }}.{{ z.datum[5:7] }}.</div>{% endif %}
+          {% endif %}
+        </td>
+      {% endfor %}
+      <td class="sum">{{ zeile.summe_soll|eur }}</td>
+      <td class="sum">{{ zeile.summe_ist|eur }}</td>
+      <td class="sum kaution kaution-{{ zeile.kaution_status }}"
+          title="{% if zeile.kaution_soll %}Kaution {{ zeile.kaution_bezahlt|eur }} € von {{ zeile.kaution_soll|eur }} € bezahlt{% else %}keine Kaution erfasst{% endif %}">
+        {% if zeile.kaution_soll %}
+          {% if zeile.kaution_status == 'ok' %}<span class="ico">✓</span>{% endif %}
+          <div>{{ zeile.kaution_bezahlt|eur }} / {{ zeile.kaution_soll|eur }}</div>
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </td>
+      <td class="sum saldo {% if zeile.saldo < -0.5 %}neg{% elif zeile.saldo > 0.5 %}pos{% endif %}">
+        {{ zeile.saldo|eur }}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<div class="legend">
+  <strong style="color:var(--text);margin-right:4px">Legende:</strong>
+  <span><span class="cell-ok ico">✓</span> bezahlt (kumulativ ausgeglichen)</span>
+  <span><span class="cell-teil ico">~</span> Teilzahlung (kumulativer Rückstand)</span>
+  <span><span class="cell-offen ico">✗</span> kein Eingang</span>
+  <span><span class="cell-ueber ico">+</span> Überzahlung</span>
+  <span><span class="cell-extra ico">€</span> Zahlung ohne Soll (kein Mietvertrag)</span>
+  <span><span class="ico muted">·</span> kein Mietverhältnis</span>
+  <span style="border-left:1px solid var(--border);padding-left:16px">
+    <span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:4px;outline:2px solid var(--accent);outline-offset:-2px;margin-right:4px;font-size:12px;vertical-align:middle"> </span> aktueller Monat
+  </span>
+  <span style="font-size:11px;color:var(--muted);margin-top:2px;width:100%">
+    Status basiert auf dem <em>kumulativen Saldo</em>: Rückstände aus Vormonaten werden durch Überzahlungen automatisch ausgeglichen.
+  </span>
+</div>
+
+{% endif %}
+{% endblock %}

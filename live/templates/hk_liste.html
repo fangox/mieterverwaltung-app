@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Heizkostenabrechnung – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Heizkostenabrechnung</h2>
+</div>
+
+<p class="hint" style="max-width:760px">
+  Eigenständige Heizkostenabrechnung mit eigenem Zeitraum (getrennt von der
+  Betriebskostenabrechnung). Du erfasst je Mieter das Ergebnis aus der externen
+  Techem-Abrechnung — Kosten und Vorauszahlung — das Tool bildet den Saldo und
+  druckt ein separates Dokument.
+</p>
+
+{% if zeilen %}
+<table class="list" style="max-width:900px">
+  <thead>
+    <tr><th>Bezeichnung</th><th>Liegenschaft</th><th>Zeitraum</th>
+      <th class="r">Mieter</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for h in zeilen %}
+    <tr>
+      <td><strong>{{ h.bezeichnung or 'Heizkosten' }}</strong></td>
+      <td>{{ h.liegenschaft or '—' }}</td>
+      <td>{{ h.zeitraum_von|dedeu }} – {{ h.zeitraum_bis|dedeu }}</td>
+      <td class="r">{{ h.n_mieter or 0 }}
+        {% if h.n_offen %}<span class="badge badge-warn">{{ h.n_offen }} offen</span>{% endif %}
+      </td>
+      <td><a class="btn btn-small" href="{{ url_for('hk_edit', hk_id=h.id) }}">bearbeiten</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  {{ ic.i('heizkosten', 30) }}
+  <h3>Noch keine Heizkostenabrechnung</h3>
+  <p>Die Heizkostenabrechnung ist von der Betriebskostenabrechnung getrennt: eigener
+     Zeitraum, eigenes Dokument. Erfasst werden je Mieter Kosten und Vorauszahlung.</p>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:24px; max-width:560px">
+  <h3>Neue Heizkostenabrechnung</h3>
+  <form method="post" action="{{ url_for('hk_neu') }}" class="hk-neu">
+    <label>Liegenschaft
+      <select name="liegenschaft" required>
+        <option value="">– bitte wählen –</option>
+        {% for l in liegenschaften %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Bezeichnung <input name="bezeichnung" placeholder="z. B. Heizkosten 2025"></label>
+    <label>Zeitraum von <input type="date" name="zeitraum_von"></label>
+    <label>Zeitraum bis <input type="date" name="zeitraum_bis"></label>
+    <div class="actions"><button class="btn btn-primary">+ Anlegen</button></div>
+  </form>
+  <p class="hint" style="margin-top:8px">Zeitraum leer = Vorjahr als Kalenderjahr.</p>
+</div>
+
+<style>
+.hk-neu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.hk-neu label { display: block; font-size: 12px; color: var(--muted); }
+.hk-neu input, .hk-neu select {
+  display: block; width: 100%; padding: 7px 9px; margin-top: 3px;
+  border: 1px solid var(--border); border-radius: 5px; font-size: 13px;
+}
+.hk-neu .actions { grid-column: 1 / -1; }
+.list .r { text-align: right; }
+</style>
+{% endblock %}

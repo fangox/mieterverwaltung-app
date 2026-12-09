@@ -1,0 +1,646 @@
+{% extends "base.html" %}
+{% block title %}NK {{ jahr.jahr }} – Mietverwaltung{% endblock %}
+{% block content %}
+<style>
+  a.mieter-link { color: inherit; text-decoration: none; }
+  a.mieter-link:hover { color: #1a4d8f; text-decoration: underline; }
+</style>
+
+<div class="toolbar">
+  <h2>NK-Abrechnung {{ jahr.jahr }}{% if jahr.liegenschaft %} · {{ jahr.liegenschaft }}{% endif %}</h2>
+  <a href="{{ url_for('nk_liste') }}">← Übersicht</a>
+  <form method="post" style="margin-left:auto">
+    <input type="hidden" name="action" value="undo">
+    <button class="btn btn-small"
+            {% if not undo_count %}disabled style="opacity:.5"
+            title="Keine Änderung zum Rückgängigmachen"
+            {% else %}title="Letzte Änderung rückgängig machen (bis zu 5 Schritte zurück)"{% endif %}>
+      ↶ Rückgängig{% if undo_count %} ({{ undo_count }}){% endif %}
+    </button>
+  </form>
+</div>
+
+{# ── Notiz zum Jahr ───────────────────────────────────────────────── #}
+<div class="card">
+  <form method="post">
+    <input type="hidden" name="action" value="jahr_save">
+    <div class="grid2" style="margin-bottom:12px">
+      <label>Abrechnungszeitraum von
+        <input type="date" name="zeitraum_von" value="{{ jahr.zeitraum_von or '' }}">
+      </label>
+      <label>bis
+        <input type="date" name="zeitraum_bis" value="{{ jahr.zeitraum_bis or '' }}">
+      </label>
+    </div>
+    <p class="hint" style="margin:-4px 0 10px">Leer = Kalenderjahr {{ jahr.jahr }}. Nach Änderung neu berechnen.</p>
+    <label>Zahlungsziel (fällig am)
+      <input type="date" name="faellig_am" value="{{ jahr.faellig_am or '' }}" style="max-width:180px">
+      <small class="hint">Bis wann Nachzahlungen eingehen bzw. Guthaben ausgezahlt sein sollen (z. B. das Datum aus dem Mieterbrief). Erscheint im Dashboard unter „Offene Posten". Leer = kein Fälligkeitsdatum.</small>
+    </label>
+    <label>Aufschlag auf neue Vorauszahlung (%)
+      <input name="vz_aufschlag" value="{{ jahr.vz_aufschlag|eur if jahr.vz_aufschlag else '' }}"
+             placeholder="z. B. 5" style="max-width:120px">
+      <small class="hint">Empfohlene neue monatliche VZ wird auf dem Ausdruck ausgewiesen.</small>
+    </label>
+    <label>Notiz / Hinweis zum Jahr
+      <textarea name="notiz" rows="2">{{ jahr.notiz or '' }}</textarea>
+    </label>
+    <div class="actions">
+      <button class="btn btn-primary">Speichern</button>
+    </div>
+  </form>
+</div>
+
+{# ── Kostenpositionen ─────────────────────────────────────────────── #}
+<section class="card">
+  <h3>Kostenpositionen</h3>
+  <p class="hint">
+    Trage alle umlagefähigen Kosten ein. „Gesamt" = Gesamtbetrag für das Objekt.
+    „Haus A" / „Haus B" sind optionale Aufteilungsfelder (nur zur Dokumentation).
+    „Kassenzeichen/KNr." dient der automatischen Zahlungssuche: Stichwort eintragen,
+    🔍 klicken, passende Abbuchungen aus dem CSV-Import auswählen und übernehmen.
+  </p>
+
+  {# Hidden Forms für Save/Delete pro Zeile #}
+  {% for k in kostenpos %}
+  <form method="post" id="kpform-save-{{ k.id }}" style="display:none">
+    <input type="hidden" name="action" value="kp_save">
+    <input type="hidden" name="kp_id" value="{{ k.id }}">
+  </form>
+  <form method="post" id="kpform-del-{{ k.id }}" style="display:none"
+        onsubmit="return confirm('Position löschen?')">
+    <input type="hidden" name="action" value="kp_del">
+    <input type="hidden" name="kp_id" value="{{ k.id }}">
+  </form>
+  {% endfor %}
+
+  <table class="list nktab">
+    <thead>
+      <tr>
+        <th style="width:26%">Bezeichnung</th>
+        <th title="Wonach wird diese Position auf die Mieter verteilt? Personenzahl und eigene Werte trägst du unten unter „Verteilerwerte“ ein.">Umlage ⓘ</th>
+        <th style="width:15%">Kassenzeichen/KNr.</th>
+        <th class="r">Gesamt (€)</th>
+        <th class="r">Haus A (€)</th>
+        <th class="r">Haus B (€)</th>
+        <th class="r" title="In der Position enthaltener Lohn-/Arbeitskostenanteil (§ 35a EStG) — wird dem Mieter auf der Abrechnung ausgewiesen">davon Lohn §35a (€)</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for k in kostenpos %}
+      <tr>
+        <td>
+          <input name="bezeichnung" form="kpform-save-{{ k.id }}"
+                 value="{{ k.bezeichnung }}" style="width:100%"
+                 onchange="nkAutoSave({{ k.id }})">
+        </td>
+        <td>
+          <select name="schluessel" form="kpform-save-{{ k.id }}" style="width:auto"
+                  onchange="nkAutoSave({{ k.id }})">
+            {% for s, info in nk_schluessel.items() %}
+            <option value="{{ s }}" {% if (k.schluessel or 'qm') == s %}selected{% endif %}>{{ info.label }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td class="nowrap">
+          <input type="text" name="referenz" id="ref-{{ k.id }}"
+                 form="kpform-save-{{ k.id }}" value="{{ k.referenz or '' }}"
+                 style="width:110px" placeholder="z.B. 19147637"
+                 onchange="nkAutoSave({{ k.id }})">
+          <button type="button" class="btn btn-small" title="Zahlungen zu diesem Kassenzeichen suchen"
+                  onclick="nkOeffneSuche({{ k.id }})">🔍</button>
+        </td>
+        <td>
+          <input type="text" inputmode="decimal" name="betrag_gesamt" id="gesamt-{{ k.id }}"
+                 form="kpform-save-{{ k.id }}" value="{{ k.betrag_gesamt|eur if k.betrag_gesamt else '' }}"
+                 style="width:110px; text-align:right" placeholder="—"
+                 onchange="nkFieldChanged({{ k.id }}, 'gesamt')">
+        </td>
+        <td>
+          <input type="text" inputmode="decimal" name="betrag_56" id="h56-{{ k.id }}"
+                 form="kpform-save-{{ k.id }}" value="{{ k.betrag_56|eur if k.betrag_56 else '' }}"
+                 style="width:110px; text-align:right" placeholder="—"
+                 oninput="nkSummeAuto({{ k.id }})" onchange="nkFieldChanged({{ k.id }}, 'h56')">
+        </td>
+        <td>
+          <input type="text" inputmode="decimal" name="betrag_56a" id="h56a-{{ k.id }}"
+                 form="kpform-save-{{ k.id }}" value="{{ k.betrag_56a|eur if k.betrag_56a else '' }}"
+                 style="width:110px; text-align:right" placeholder="—"
+                 oninput="nkSummeAuto({{ k.id }})" onchange="nkFieldChanged({{ k.id }}, 'h56a')">
+        </td>
+        <td>
+          <input type="text" inputmode="decimal" name="lohnanteil" id="lohn-{{ k.id }}"
+                 form="kpform-save-{{ k.id }}" value="{{ k.lohnanteil|eur if k.lohnanteil else '' }}"
+                 style="width:110px; text-align:right" placeholder="—"
+                 onchange="nkFieldChanged({{ k.id }}, 'lohn')">
+        </td>
+        <td class="nowrap">
+          <span id="status-{{ k.id }}" class="hint" style="margin-right:8px"></span>
+          <button class="btn btn-small btn-link" form="kpform-del-{{ k.id }}">löschen</button>
+        </td>
+      </tr>
+      {% endfor %}
+      <tr style="font-weight:600; background:#f9fafc">
+        <td>Gesamtkosten</td>
+        <td></td><td></td>
+        <td class="r" id="gesamtkosten-summe" style="padding-right:16px">{{ gesamt_kosten|eur }} €</td>
+        <td></td><td></td>
+        <td class="r" style="padding-right:16px">{{ (kostenpos|sum(attribute='lohnanteil'))|eur }} €</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="hint">Änderungen werden automatisch beim Verlassen eines Feldes gespeichert.</p>
+
+  <form method="post" style="display:flex; gap:8px; align-items:flex-end; margin-top:16px; padding-top:16px; border-top:1px dashed var(--border)">
+    <input type="hidden" name="action" value="kp_add">
+    <label style="flex:1; margin:0; font-size:13px">Neue Position
+      <input name="bezeichnung" placeholder="Bezeichnung" required style="margin-top:4px">
+    </label>
+    <button class="btn">+ Position hinzufügen</button>
+  </form>
+</section>
+
+{# ── Verteilerwerte (Personen, eigener Wert) ──────────────────────── #}
+<section class="card" id="verteiler">
+  <h3>Verteilerwerte je Mieter</h3>
+  <p class="hint">
+    Jede Kostenposition wird nach ihrer Spalte „Umlage“ verteilt.
+    <strong>Wohnfläche</strong>, <strong>Personenzahl</strong> und <strong>je Wohneinheit</strong>
+    werden tagegenau mit der Mietzeit gewichtet (Vor- und Nachmieter teilen sich den Zeitraum).
+    <strong>Eigener Wert</strong> (z. B. Zählerstand, Verbrauch in m³ oder Miteigentumsanteil)
+    wird ohne Zeitgewichtung verteilt: Trage bei Mieterwechsel für jeden Mieter seinen eigenen Wert ein.
+    Die Werte gelten nur für diese Abrechnung und wirken erst nach <strong>NK-Anteile neu berechnen</strong>.
+  </p>
+  {% for w in verteiler_warnung %}
+  <p class="flash flash-err" style="margin:8px 0">⚠ {{ w }}</p>
+  {% endfor %}
+  {% if not ('personen' in schluessel_genutzt or 'wert' in schluessel_genutzt) %}
+  <p class="hint"><em>Alle Positionen laufen nach Fläche oder je Wohneinheit, hier ist nichts einzutragen.
+    Wähle bei einer Position „Personenzahl“ oder „Eigener Wert“, dann kannst du die Werte hier pflegen.</em></p>
+  {% endif %}
+  {% if vorjahr_uebernehmbar %}
+  <form method="post" style="margin:8px 0">
+    <input type="hidden" name="action" value="vert_vorjahr">
+    <button class="btn btn-small" title="Übernimmt nur in leere Felder, vorhandene Einträge bleiben">
+      Personenzahl aus Vorabrechnung übernehmen ({{ vorjahr_uebernehmbar }})</button>
+  </form>
+  {% endif %}
+  <div style="overflow-x:auto">
+  <table class="list nktab">
+    <thead>
+      <tr>
+        <th>Mieter</th>
+        <th class="r">Wohnfläche</th>
+        <th class="r" title="Tage der Mietzeit im Abrechnungszeitraum">Tage</th>
+        <th class="r" title="Anzahl der im Abrechnungszeitraum in der Wohnung lebenden Personen">Personen</th>
+        <th class="r" title="Eigener Verteilerwert: Zählerstand, Verbrauch, Miteigentumsanteil …">Eigener Wert</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for v in verteiler %}
+      <tr>
+        <td>{{ v.name|nnvn }}{% if v.objekt %}<br><small>{{ v.objekt }}</small>{% endif %}
+          {% if not v.nk_pflichtig %}<br><small class="hint" title="Inklusivmiete: zählt im Nenner mit, der Anteil bleibt beim Eigentümer">Inklusivmiete</small>{% endif %}</td>
+        <td class="r">{{ v.qm|eur }} m²</td>
+        <td class="r">{{ v.tage }}</td>
+        <td class="r">
+          <input type="text" inputmode="decimal" name="personen" data-mid="{{ v.mieter_id }}"
+                 value="{{ v.personen_txt }}"
+                 placeholder="{{ ('Vorjahr ' ~ v.vorjahr_txt) if v.vorjahr_txt else '—' }}"
+                 style="width:90px; text-align:right" onchange="vertSave(this)">
+        </td>
+        <td class="r">
+          <input type="text" inputmode="decimal" name="wert" data-mid="{{ v.mieter_id }}"
+                 value="{{ v.wert_txt }}" placeholder="—"
+                 style="width:110px; text-align:right" onchange="vertSave(this)">
+        </td>
+        <td><span class="hint" id="vt-ok-{{ v.mieter_id }}"></span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="hint">Keine Mieter mit Wohnfläche im Abrechnungszeitraum.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+{# ── Trefferliste-Dialog fuer Kassenzeichen-Suche ─────────────────────── #}
+<dialog id="nk-treffer-dialog" style="width:min(700px, 92vw); border:1px solid var(--border); border-radius:8px; padding:0">
+  <div style="padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center">
+    <strong id="nk-treffer-titel">Zahlungen zu Kassenzeichen</strong>
+    <button type="button" class="btn btn-small btn-link" onclick="document.getElementById('nk-treffer-dialog').close()">✕</button>
+  </div>
+  <div style="padding:8px 20px 0">
+    <label class="hint" style="display:flex; align-items:center; gap:6px; font-weight:normal">
+      <input type="checkbox" id="nk-treffer-alle-jahre" onchange="nkSucheTreffer(nkTrefferKpId)">
+      Alle Jahre anzeigen (statt nur {{ jahr.jahr }})
+    </label>
+  </div>
+  <div id="nk-treffer-liste" style="padding:12px 20px; max-height:50vh; overflow-y:auto"></div>
+  <div style="padding:12px 20px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center">
+    <span id="nk-treffer-summe" class="hint"></span>
+    <div style="display:flex; gap:8px">
+      <button type="button" class="btn btn-small btn-link" onclick="document.getElementById('nk-treffer-dialog').close()">Abbrechen</button>
+      <button type="button" class="btn btn-primary btn-small" onclick="nkTrefferUebernehmen()">Ausgewählte übernehmen</button>
+    </div>
+  </div>
+</dialog>
+
+{# ── Berechnen ────────────────────────────────────────────────────── #}
+<div style="margin-bottom:20px; display:flex; gap:12px; align-items:center; flex-wrap:wrap">
+  <form method="post">
+    <input type="hidden" name="action" value="berechnen">
+    <button class="btn btn-primary">🔄 NK-Anteile neu berechnen</button>
+  </form>
+  <a class="btn" href="{{ url_for('nk_mieterausdruck', nk_id=jahr.id) }}" target="_blank">
+    🖨 Mieterausdruck {{ jahr.jahr }}
+  </a>
+  <a class="btn" href="{{ url_for('nk_rueckzahlungen_csv', nk_id=jahr.id) }}"
+     title="Guthaben-Rückzahlungen als CSV (Empfänger, IBAN, Betrag) – zum Import/Abarbeiten in der Banking-App">
+    ⬇ Rückzahlungen als CSV
+  </a>
+  <span class="hint">
+    Berechnet den NK-Anteil aller aktiven Mieter je Position nach dem gewählten Umlageschlüssel.
+    Vorauszahlungen werden aus den Konditionen des Jahres {{ jahr.jahr }} ermittelt.
+    Individuelle Anpassungen (Techem, Korrekturen) bleiben erhalten.
+  </span>
+</div>
+<p class="hint" style="margin-bottom:20px">
+  Der Mieterausdruck listet alle Mieter je Objekt mit Kaltmiete/Betriebskosten/Heizung
+  (Soll aus den Konditionen) sowie tatsächlich gezahlten Beträgen für {{ jahr.jahr }} —
+  zur schnellen Kontrolle vor der Betriebskostenabrechnung.
+</p>
+
+{# ── Einzelabrechnungen ───────────────────────────────────────────── #}
+{% if abrechnungen %}
+<section class="card">
+  <h3>Einzelabrechnungen</h3>
+  <p class="hint">
+    NK-VZ und HK-VZ sind aus den Konditionen vorbelegt, können aber manuell angepasst werden.
+    Techem = individuelle Heizkostenabrechnung (positiv = Guthaben, negativ = Nachzahlung).
+    <strong>Saldo = (NK-VZ − NK-Anteil) + Techem</strong> — positiv = Guthaben, negativ = Nachzahlung.
+    <br><strong>VZ neu</strong>: nur wenn du hier einen Betrag einträgst, erscheint auf dem
+    Mieterbrief der Absatz zur Anpassung der Vorauszahlung. Der Vorschlag daneben zeigt die
+    <em>monatliche Erhöhung</em> (= Gesamt-Nachzahlung ÷ Monate{% if vz_aufschlag %}, inkl. {{ vz_aufschlag|eur }} % Aufschlag{% endif %})
+    und dahinter die daraus folgende neue NK-VZ. Klick übernimmt den neuen Wert ins Feld.
+    Der Vorschlag erscheint <strong>nur bei einer Gesamt-Nachzahlung</strong> (NK und HK bilden eine Einheit);
+    bei einem Gesamt-Guthaben steht „keine Erhöhung nötig". Die HK-Vorauszahlung bleibt unberührt.
+  </p>
+
+  {# Hidden Forms für abr_save #}
+  {% for a in abrechnungen %}
+  <form method="post" id="aform-{{ a.id }}" style="display:none">
+    <input type="hidden" name="action" value="abr_save">
+    <input type="hidden" name="a_id" value="{{ a.id }}">
+  </form>
+  {% endfor %}
+
+  <div style="overflow-x:auto">
+  <table class="list nktab">
+    <thead>
+      <tr>
+        <th>Mieter</th>
+        <th class="r">qm</th>
+        <th class="r">NK-Anteil</th>
+        <th class="r">NK-VZ</th>
+        <th class="r">HK-VZ</th>
+        <th class="r">Techem</th>
+        <th class="r">Saldo</th>
+        <th class="r">VZ neu</th>
+        <th style="text-align:center">bezahlt</th>
+        <th>bezahlt am</th>
+        <th>Notiz</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in abrechnungen %}
+      {% set saldo_cls = 'saldo-gut' if a.saldo > 0.01 else ('saldo-nach' if a.saldo < -0.01 else '') %}
+      <tr class="{% if a.saldo < -0.01 and not a.bezahlt %}row-warn{% endif %}">
+        <td>
+          <strong><a href="{{ url_for('mieter_edit', mieter_id=a.mieter_id) }}"
+             class="mieter-link" title="Zum Mieter springen">{{ a.name|nnvn }}</a></strong>
+          {% if a.objekt %}<br><small>{{ a.objekt }}</small>{% endif %}
+        </td>
+        <td class="r">{{ a.qm|eur }}</td>
+        <td class="r">{{ a.nk_anteil|eur }} €</td>
+        <td class="r">
+          <input type="number" step="0.01" name="nk_vz" form="aform-{{ a.id }}"
+                 value="{{ a.nk_vz }}" style="width:90px; text-align:right">
+        </td>
+        <td class="r">
+          <input type="number" step="0.01" name="hk_vz" form="aform-{{ a.id }}"
+                 value="{{ a.hk_vz }}" style="width:90px; text-align:right">
+        </td>
+        <td class="r">
+          <input type="number" step="0.01" name="techem" form="aform-{{ a.id }}"
+                 value="{{ a.techem }}" style="width:90px; text-align:right"
+                 title="positiv = Guthaben, negativ = Nachzahlung">
+        </td>
+        <td class="r {{ saldo_cls }}" style="font-weight:600; white-space:nowrap">
+          {% if a.saldo > 0.01 %}
+            <span title="Guthaben">↩ {{ a.saldo|eur }} €</span>
+          {% elif a.saldo < -0.01 %}
+            <span title="Nachzahlung">⚠ {{ (a.saldo * -1)|eur }} €</span>
+          {% else %}
+            <span class="muted">±0</span>
+          {% endif %}
+        </td>
+        <td class="r vzneu">
+          <input type="number" step="0.01" name="vz_neu" form="aform-{{ a.id }}"
+                 value="{{ a.vz_neu if a.vz_neu is not none else '' }}"
+                 placeholder="—" style="width:80px; text-align:right"
+                 title="Leer = kein Anpassungstext auf dem Mieterbrief">
+          {% set v = vz_vorschlag.get(a.id) %}
+          {% set e = vz_erhoehung.get(a.id) %}
+          {% if a.saldo < -0.01 and v %}<br><button type="button" class="vz-hint" title="Erhöhung übernehmen — setzt die neue monatliche NK-Vorauszahlung ins Feld (nur bei Gesamt-Nachzahlung aus NK und HK)"
+             onclick="this.closest('td').querySelector('input').value='{{ '%.2f'|format(v) }}'"
+             >Erhöhung +{{ e|eur }} €/Monat<br><span style="opacity:.75">neue NK-VZ {{ v|eur }} €</span></button>
+          {% else %}<br><span class="muted" style="font-size:11px"
+             title="Der Gesamt-Saldo aus NK und HK ist keine Nachzahlung — eine Erhöhung ist nicht nötig">keine Erhöhung nötig</span>{% endif %}
+        </td>
+        <td style="text-align:center">
+          <input type="checkbox" name="bezahlt" form="aform-{{ a.id }}"
+                 {% if a.bezahlt %}checked{% endif %}>
+        </td>
+        <td>
+          <input type="date" name="bezahlt_am" form="aform-{{ a.id }}"
+                 value="{{ a.bezahlt_am or '' }}" style="width:130px">
+        </td>
+        <td>
+          <input name="notiz" form="aform-{{ a.id }}"
+                 value="{{ a.notiz or '' }}" placeholder="Notiz" style="width:140px">
+        </td>
+        <td class="nowrap">
+          <button class="btn btn-small" form="aform-{{ a.id }}">speichern</button>
+          <a class="btn btn-small" href="{{ url_for('nk_drucken', nk_id=jahr.id, mid=a.mieter_id) }}"
+             target="_blank">drucken</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% set s_anteil = abrechnungen | sum(attribute='nk_anteil') %}
+    {% set s_nkvz   = abrechnungen | sum(attribute='nk_vz') %}
+    {% set s_hkvz   = abrechnungen | sum(attribute='hk_vz') %}
+    {% set s_techem = abrechnungen | sum(attribute='techem') %}
+    {% set s_saldo  = abrechnungen | sum(attribute='saldo') %}
+    <tfoot>
+      <tr class="summenzeile">
+        <th>Summe ({{ abrechnungen|length }} Mieter)</th>
+        <th class="r">{{ (abrechnungen | sum(attribute='qm'))|eur }}</th>
+        <th class="r">{{ s_anteil|eur }} €</th>
+        <th class="r">{{ s_nkvz|eur }} €</th>
+        <th class="r">{{ s_hkvz|eur }} €</th>
+        <th class="r">{{ s_techem|eur }} €</th>
+        <th class="r {{ 'saldo-gut' if s_saldo > 0.01 else ('saldo-nach' if s_saldo < -0.01 else '') }}"
+            style="white-space:nowrap">
+          {% if s_saldo > 0.01 %}
+            ↩ {{ s_saldo|eur }} €
+          {% elif s_saldo < -0.01 %}
+            ⚠ {{ (s_saldo * -1)|eur }} €
+          {% else %}±0{% endif %}
+        </th>
+        <th colspan="5"></th>
+      </tr>
+      {% set vermieter_anteil = gesamt_kosten - s_anteil %}
+      <tr class="fazit">
+        <td colspan="12">
+          {% if s_saldo < -0.01 %}
+            <strong>Von den Mietern bekommst du {{ (s_saldo * -1)|eur }} €.</strong>
+          {% elif s_saldo > 0.01 %}
+            <strong>An die Mieter auszuzahlen: {{ s_saldo|eur }} €.</strong>
+          {% else %}
+            <strong>Saldo der Mieter: ausgeglichen (±0,00 €).</strong>
+          {% endif %}
+          {% if vermieter_anteil > 0.01 %}
+            <br><strong class="saldo-nach">Nicht umlagefähig — trägst du selbst: {{ vermieter_anteil|eur }} €</strong>
+            <span class="muted">(Anteil der Mieter mit Inklusivmiete / ohne Betriebskosten)</span>
+          {% endif %}
+          <br><span class="muted">
+            Umlagefähige Kosten {{ gesamt_kosten|eur }} € · davon auf Mieter verteilt {{ s_anteil|eur }} €
+            · NK-Vorauszahlungen {{ s_nkvz|eur }} €{% if s_techem %} · Techem {{ s_techem|eur }} €{% endif %}
+          </span>
+        </td>
+      </tr>
+    </tfoot>
+  </table>
+  </div>
+</section>
+{% else %}
+<div class="card">
+  <p class="hint">
+    Noch keine Einzelabrechnungen berechnet.
+    Trage zuerst die Kostenpositionen ein und klicke dann auf <strong>NK-Anteile neu berechnen</strong>.<br>
+    <em>Hinweis: Nur Mieter mit eingetragener Wohnfläche (qm) werden berücksichtigt.</em>
+    <a href="{{ url_for('mieter_list') }}">→ Mieter-qm prüfen</a>
+  </p>
+</div>
+{% endif %}
+
+{# ── Löschen ──────────────────────────────────────────────────────── #}
+<form method="post" class="danger"
+      onsubmit="return nkConfirmDelete('{{ jahr.jahr }}')">
+  <input type="hidden" name="action" value="jahr_del">
+  <button class="btn btn-danger">NK-Abrechnung {{ jahr.jahr }} löschen</button>
+  <small class="hint" style="display:block;margin-top:4px">Löschen ist endgültig (kein Rückgängig) und muss durch Eintippen der Jahreszahl bestätigt werden.</small>
+</form>
+
+<script>
+var NK_ID = {{ jahr.id }};
+var nkTrefferKpId = null;
+var nkTrefferDaten = [];
+
+function deParse(s) {
+  s = (s || '').trim();
+  if (!s) return 0;
+  if (s.indexOf(',') !== -1) {
+    s = s.replace(/\./g, '').replace(',', '.');
+  }
+  return parseFloat(s) || 0;
+}
+
+function deFormat(n) {
+  return n.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+function nkSummeAuto(id) {
+  var h56 = deParse(document.getElementById('h56-' + id).value);
+  var h56a = deParse(document.getElementById('h56a-' + id).value);
+  document.getElementById('gesamt-' + id).value = deFormat(h56 + h56a);
+}
+
+function nkFieldChanged(id, field) {
+  var el = document.getElementById(field + '-' + id);
+  el.value = el.value.trim() ? deFormat(deParse(el.value)) : '';
+  if (field === 'h56' || field === 'h56a') {
+    nkSummeAuto(id);
+  }
+  nkAutoSave(id);
+}
+
+function nkAutoSave(id) {
+  var form = document.getElementById('kpform-save-' + id);
+  var status = document.getElementById('status-' + id);
+  status.textContent = 'speichert…';
+  fetch(window.location.href, {method: 'POST', body: new FormData(form)})
+    .then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      status.textContent = '✓ gespeichert';
+      nkUpdateGesamtkosten();
+      setTimeout(function () { status.textContent = ''; }, 2000);
+    })
+    .catch(function () {
+      status.textContent = '⚠ Fehler beim Speichern';
+    });
+}
+
+// Verteilerwerte (Personen, eigener Wert) eines Mieters speichern, ohne Neuladen
+function vertSave(feld) {
+  var mid = feld.getAttribute('data-mid');
+  var zeile = feld.closest('tr');
+  var daten = new URLSearchParams();
+  daten.set('action', 'vert_save');
+  daten.set('mieter_id', mid);
+  ['personen', 'wert'].forEach(function (n) {
+    var el = zeile.querySelector('[name="' + n + '"]');
+    daten.set(n, el ? el.value.trim() : '');
+  });
+  var ok = document.getElementById('vt-ok-' + mid);
+  fetch(window.location.pathname, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/x-www-form-urlencoded', 'X-Feldspeicher': '1'},
+    body: daten.toString()
+  }).then(function (r) {
+    if (!ok) return;
+    ok.textContent = r.ok ? '✓ gespeichert' : '⚠ Fehler';
+    setTimeout(function () { ok.textContent = ''; }, 2000);
+  });
+}
+
+function nkUpdateGesamtkosten() {
+  var inputs = document.querySelectorAll('input[id^="gesamt-"]');
+  var summe = 0;
+  inputs.forEach(function (inp) { summe += deParse(inp.value); });
+  document.getElementById('gesamtkosten-summe').textContent = deFormat(summe) + ' €';
+}
+
+function deDatum(iso) {
+  if (!iso) return '';
+  var p = String(iso).split('-');
+  return p.length === 3 ? p[2] + '.' + p[1] + '.' + p[0] : iso;
+}
+
+function escapeHtml(s) {
+  var div = document.createElement('div');
+  div.textContent = s || '';
+  return div.innerHTML;
+}
+
+function nkOeffneSuche(kpId) {
+  document.getElementById('nk-treffer-alle-jahre').checked = false;
+  nkSucheTreffer(kpId);
+}
+
+function nkSucheTreffer(kpId) {
+  var ref = document.getElementById('ref-' + kpId).value.trim();
+  if (!ref) {
+    alert('Bitte zuerst ein Kassenzeichen/eine Referenz eintragen.');
+    return;
+  }
+  nkTrefferKpId = kpId;
+  var alleJahre = document.getElementById('nk-treffer-alle-jahre').checked;
+  var liste = document.getElementById('nk-treffer-liste');
+  var summeEl = document.getElementById('nk-treffer-summe');
+  document.getElementById('nk-treffer-titel').textContent = 'Zahlungen zu „' + ref + '"';
+  liste.innerHTML = '<p class="hint">Suche läuft…</p>';
+  summeEl.textContent = '';
+  document.getElementById('nk-treffer-dialog').showModal();
+
+  fetch('/nk/' + NK_ID + '/kostenpos/' + kpId + '/treffer?ref=' + encodeURIComponent(ref) +
+        (alleJahre ? '&alle=1' : ''))
+    .then(function (r) { return r.json(); })
+    .then(function (daten) {
+      nkTrefferDaten = daten;
+      if (!daten.length) {
+        liste.innerHTML = '<p class="hint">Keine Abbuchungen zu diesem Kassenzeichen gefunden. ' +
+          'Hinweis: Nur bereits importierte CSV-Abbuchungen werden durchsucht.</p>';
+        return;
+      }
+      var html = '<table class="list" style="width:100%">' +
+        '<thead><tr><th></th><th>Datum</th><th>Empfänger</th><th>Zweck</th><th class="r">Betrag</th></tr></thead><tbody>';
+      daten.forEach(function (d, i) {
+        html += '<tr>' +
+          '<td><input type="checkbox" id="treffer-chk-' + i + '" onchange="nkTrefferSummeAktualisieren()"></td>' +
+          '<td class="nowrap">' + escapeHtml(deDatum(d.buchungsdatum)) + '</td>' +
+          '<td>' + escapeHtml(d.name) + '</td>' +
+          '<td>' + escapeHtml(d.zweck) + '</td>' +
+          '<td class="r nowrap">' + deFormat(d.betrag) + ' €</td>' +
+          '</tr>';
+      });
+      html += '</tbody></table>';
+      liste.innerHTML = html;
+      nkTrefferSummeAktualisieren();
+    })
+    .catch(function () {
+      liste.innerHTML = '<p class="hint">⚠ Fehler bei der Suche.</p>';
+    });
+}
+
+function nkTrefferSummeAktualisieren() {
+  var summe = 0, n = 0;
+  nkTrefferDaten.forEach(function (d, i) {
+    var chk = document.getElementById('treffer-chk-' + i);
+    if (chk && chk.checked) { summe += d.betrag; n++; }
+  });
+  document.getElementById('nk-treffer-summe').textContent =
+    n + ' ausgewählt · Summe: ' + deFormat(summe) + ' €';
+}
+
+function nkTrefferUebernehmen() {
+  var summe = 0, n = 0;
+  nkTrefferDaten.forEach(function (d, i) {
+    var chk = document.getElementById('treffer-chk-' + i);
+    if (chk && chk.checked) { summe += d.betrag; n++; }
+  });
+  if (!n) {
+    alert('Bitte mindestens eine Zahlung auswählen.');
+    return;
+  }
+  document.getElementById('gesamt-' + nkTrefferKpId).value = deFormat(summe);
+  document.getElementById('nk-treffer-dialog').close();
+  nkAutoSave(nkTrefferKpId);
+}
+</script>
+
+<script>
+// Loeschen der ganzen NK-Abrechnung nur nach Eintippen der Jahreszahl.
+function nkConfirmDelete(jahr) {
+  var e = prompt('Achtung: Die gesamte NK-Abrechnung ' + jahr +
+    ' inkl. aller Kostenpositionen und Einzelabrechnungen wird unwiderruflich geloescht (kein Rueckgaengig).\n\n' +
+    'Zum Bestaetigen bitte die Jahreszahl ' + jahr + ' eingeben:');
+  if (e === null) return false;
+  if (e.trim() !== String(jahr)) {
+    alert('Eingabe stimmt nicht mit ' + jahr + ' ueberein — es wurde nichts geloescht.');
+    return false;
+  }
+  return true;
+}
+
+// Scrollposition ueber das Neuladen nach dem Speichern halten, damit die Seite
+// beim Zeilen-fuer-Zeile-Bearbeiten nicht nach oben wegspringt.
+(function () {
+  var KEY = 'nk-scroll-' + location.pathname;
+  try {
+    var y = sessionStorage.getItem(KEY);
+    if (y !== null) { window.scrollTo(0, parseInt(y, 10) || 0); sessionStorage.removeItem(KEY); }
+  } catch (e) {}
+  document.addEventListener('submit', function () {
+    try { sessionStorage.setItem(KEY, String(window.scrollY)); } catch (e) {}
+  }, true);
+})();
+</script>
+
+{% endblock %}

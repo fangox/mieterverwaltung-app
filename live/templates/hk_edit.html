@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}{{ hk.bezeichnung or 'Heizkosten' }} – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>{{ hk.bezeichnung or 'Heizkostenabrechnung' }}</h2>
+  <a class="btn btn-small" href="{{ url_for('hk_liste') }}" style="margin-left:auto">← Übersicht</a>
+</div>
+
+<div class="card" style="max-width:640px; margin-bottom:20px">
+  <form method="post" class="hk-kopf">
+    <input type="hidden" name="action" value="kopf_save">
+    <label>Bezeichnung <input name="bezeichnung" value="{{ hk.bezeichnung or '' }}"></label>
+    <label>Liegenschaft <input value="{{ hk.liegenschaft }}" disabled></label>
+    <label>Zeitraum von <input type="date" name="zeitraum_von" value="{{ hk.zeitraum_von or '' }}"></label>
+    <label>Zeitraum bis <input type="date" name="zeitraum_bis" value="{{ hk.zeitraum_bis or '' }}"></label>
+    <label class="weit">Notiz <input name="notiz" value="{{ hk.notiz or '' }}"></label>
+    <div class="actions">
+      <button class="btn btn-small btn-primary">Kopf speichern</button>
+      <button class="btn btn-small btn-danger" name="action" value="delete"
+              onclick="return confirm('Heizkostenabrechnung löschen?')">Löschen</button>
+    </div>
+  </form>
+</div>
+
+<p class="hint" style="max-width:760px">
+  Trage je Mieter das Ergebnis aus der Techem-Abrechnung ein: <strong>Kosten</strong>
+  (der auf den Mieter entfallende Heizkostenanteil) und seine geleistete
+  <strong>Vorauszahlung</strong>. Saldo = Vorauszahlung − Kosten (positiv = Guthaben).
+  Die Vorauszahlung ist mit dem laut Mietvertrag im Zeitraum vereinbarten Betrag
+  vorbelegt (grau) — Wert übernehmen oder überschreiben.
+</p>
+<p class="hint" style="max-width:760px">
+  <strong>Optional:</strong> Diese Tabelle brauchst du nur, wenn du eine
+  <em>eigene Heizkostenabrechnung</em> als getrenntes Dokument drucken willst.
+  Wenn dir das Techem-Ergebnis als Saldo genügt, kannst du es stattdessen direkt
+  in der Betriebskostenabrechnung in die Spalte <strong>Techem</strong> eintragen —
+  dann fließt es dort in den Gesamtsaldo ein.
+</p>
+
+{% if zeilen %}
+<form method="post">
+  <input type="hidden" name="action" value="posten_save">
+  <table class="list" style="max-width:820px">
+    <thead>
+      <tr><th>Mieter</th><th class="r">Kosten (€)</th><th class="r">Vorauszahlung (€)</th>
+        <th class="r">Saldo (€)</th></tr>
+    </thead>
+    <tbody>
+      {% for z in zeilen %}
+      <tr {% if not z.mieter.aktiv %}style="opacity:.6"{% endif %}>
+        <td>{{ z.mieter.name|nnvn }}{% if not z.mieter.aktiv %} <small class="muted">(inaktiv)</small>{% endif %}</td>
+        <td class="r"><input type="text" inputmode="decimal" name="kosten_{{ z.mieter.id }}"
+              value="{{ z.kosten|eur if z.kosten else '' }}" placeholder="—"
+              style="width:110px; text-align:right"></td>
+        <td class="r"><input type="text" inputmode="decimal" name="vz_{{ z.mieter.id }}"
+              value="{{ z.vorauszahlung|eur if z.vorauszahlung else (z.vz_vorschlag|eur if (z.vz_vorschlag and not z.erfasst) else '') }}"
+              placeholder="—" style="width:110px; text-align:right"
+              {% if z.vz_vorschlag and not z.erfasst %}class="vorbelegt"
+                 title="Vorschlag laut Mietvertrag – prüfen und ggf. überschreiben"{% endif %}></td>
+        <td class="r {% if z.saldo < -0.01 %}saldo-nach{% elif z.saldo > 0.01 %}saldo-gut{% endif %}">
+          {{ z.saldo|eur }}
+          {% if z.saldo < -0.01 %}<small>Nachz.</small>{% elif z.saldo > 0.01 %}<small>Guth.</small>{% endif %}
+          {% if z.kosten or z.vorauszahlung %}
+            <a class="btn btn-small btn-link" href="{{ url_for('hk_drucken', hk_id=hk.id, mid=z.mieter.id) }}"
+               target="_blank" style="margin-left:6px">🖨</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr style="font-weight:600; background:#f9fafc">
+        <td>Summe</td>
+        <td class="r">{{ summe_kosten|eur }} €</td>
+        <td class="r">{{ summe_vz|eur }} €</td>
+        <td class="r">{{ (summe_vz - summe_kosten)|eur }} €</td>
+      </tr>
+    </tfoot>
+  </table>
+  <div style="margin-top:12px"><button class="btn btn-primary">Heizkosten speichern</button></div>
+</form>
+{% else %}
+<div class="empty-state kompakt">
+  {{ ic.i('heizkosten', 22) }}
+  <h3>Keine Mieter im gewählten Zeitraum</h3>
+  <p>In dieser Liegenschaft war im Abrechnungszeitraum niemand gemeldet.
+     Prüfe die Datumsfelder oben.</p>
+</div>
+{% endif %}
+
+<style>
+.hk-kopf { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hk-kopf label { display: block; font-size: 12px; color: var(--muted); }
+.hk-kopf label.weit { grid-column: 1 / -1; }
+.hk-kopf input {
+  display: block; width: 100%; padding: 7px 9px; margin-top: 3px;
+  border: 1px solid var(--border); border-radius: 5px; font-size: 13px;
+}
+.hk-kopf .actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.list .r { text-align: right; font-variant-numeric: tabular-nums; }
+.saldo-gut { color: var(--ok); }
+.saldo-nach { color: var(--warn); }
+</style>
+{% endblock %}

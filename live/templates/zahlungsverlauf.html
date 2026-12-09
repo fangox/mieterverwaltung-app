@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Zahlungsverlauf {{ jahr }} – {{ mieter.name }}{% endblock %}
+
+{% block content %}
+{% set monatsnamen = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"] %}
+<div class="toolbar no-print">
+  <h2>Zahlungsverlauf {{ jahr }}</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center;">
+    <label for="jahr">Jahr:</label>
+    <select id="jahr" name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}<option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>{% endfor %}
+    </select>
+  </form>
+  <span style="display:inline-flex; gap:8px; margin-left:auto;">
+    <a class="btn btn-small" href="{{ url_for('mieter_edit', mieter_id=mieter.id) }}">← zum Mieter</a>
+    <button type="button" class="btn btn-small" onclick="window.print()">🖨 Drucken</button>
+  </span>
+</div>
+
+<h3 style="margin:4px 0 2px">{{ mieter.name|nnvn }}</h3>
+<p class="hint no-print">
+  <strong>Soll</strong> = Kaltmiete + NK-Vorauszahlung + HK-Vorauszahlung aus der im Monat gültigen Kondition.
+  <strong>Ist</strong> = die dem Monat zugeordneten Zahlungen (ohne Kaution und ohne NK-Abrechnungs-Ausgleich).
+  Monate ohne laufendes Mietverhältnis sind ausgegraut.
+</p>
+
+<table class="list">
+  <thead>
+    <tr>
+      <th>Monat</th>
+      <th class="r">Kaltmiete</th>
+      <th class="r">NK-VZ</th>
+      <th class="r">HK-VZ</th>
+      <th class="r">Soll</th>
+      <th class="r">Ist</th>
+      <th class="r">Differenz</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for z in zeilen %}
+    <tr {% if not z.aktiv %}class="muted"{% elif z.diff < -0.01 %}class="row-warn"{% endif %}>
+      <td>{{ monatsnamen[z.monat - 1] }}</td>
+      {% if z.aktiv %}
+        <td class="r">{{ z.kalt|eur }}</td>
+        <td class="r">{{ z.nk|eur }}</td>
+        <td class="r">{{ z.hk|eur }}</td>
+        <td class="r"><strong>{{ z.soll|eur }}</strong></td>
+      {% else %}
+        <td class="r" colspan="4" style="text-align:center">— kein Mietverhältnis —</td>
+      {% endif %}
+      <td class="r">{{ z.ist|eur }}</td>
+      <td class="r" style="font-weight:600; color:{% if z.diff < -0.01 %}#b23b2e{% elif z.diff > 0.01 %}#1a7d4d{% else %}inherit{% endif %}">
+        {{ z.diff|eur }}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr style="border-top:2px solid #ccc; font-weight:700">
+      <td>Summe {{ jahr }}</td>
+      <td class="r">{{ summe.kalt|eur }}</td>
+      <td class="r">{{ summe.nk|eur }}</td>
+      <td class="r">{{ summe.hk|eur }}</td>
+      <td class="r">{{ summe.soll|eur }}</td>
+      <td class="r">{{ summe.ist|eur }}</td>
+      <td class="r" style="color:{% if summe.diff < -0.01 %}#b23b2e{% elif summe.diff > 0.01 %}#1a7d4d{% else %}inherit{% endif %}">{{ summe.diff|eur }}</td>
+    </tr>
+  </tfoot>
+</table>
+
+<p class="hint no-print" style="margin-top:10px">
+  Eine negative Differenz bedeutet, dass in dem Monat weniger eingegangen ist als das Soll (Rückstand);
+  eine positive, dass mehr gezahlt wurde (Guthaben/Vorauszahlung).
+</p>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Darlehen – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Darlehen</h2>
+  <a href="{{ url_for('finanzen') }}" class="btn">{{ ic.i('finanzen') }} Finanzübersicht</a>
+</div>
+
+{% if not darlehen %}
+<div class="empty-state">
+  {{ ic.i('darlehen', 30) }}
+  <h3>Noch keine Darlehen erkannt</h3>
+  <p>Darlehen werden automatisch aus den importierten Abbuchungen erkannt
+     (Verwendungszweck „Darl.-Leistung …"). Sobald solche Buchungen importiert
+     sind, erscheinen sie hier.</p>
+</div>
+{% else %}
+
+<p class="kpi-sub" style="margin:-4px 0 16px">
+  Restschuld, Zins, Rate und Tilgung kommen <strong>automatisch aus den Abbuchungen</strong>.
+  Trage hier nur ein, was dort nicht drinsteht: <strong>Liegenschaft</strong> (für den
+  Hauswert-Abgleich) und <strong>Zinsbindung bis</strong> (für die Ablauf-Warnung).
+</p>
+
+<div class="card" style="padding:0; overflow:hidden">
+  <table class="list" style="width:100%; margin:0">
+    <thead>
+      <tr>
+        <th>Darlehen</th><th>Liegenschaft</th>
+        <th class="r">Restschuld</th><th class="r">Zins</th>
+        <th class="r">Rate</th><th class="r">Ablauf</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in darlehen %}
+      <tr{% if not d.aktiv %} style="opacity:.55"{% endif %}>
+        <td>
+          <strong>{{ d.darlehen_nr }}</strong>
+          {% if not d.aktiv %}<span class="badge">inaktiv</span>{% endif %}
+          {% if not d.in_daten %}<span class="badge badge-warn">keine Buchung</span>{% endif %}
+          <div class="kpi-sub">{{ d.nehmer or '—' }}{% if d.konto_kurz %} · Konto {{ d.konto_kurz }}{% endif %}</div>
+        </td>
+        <td>
+          {% if d.liegenschaft %}{{ d.liegenschaft }}
+          {% else %}<span class="badge badge-warn">nicht zugeordnet</span>{% endif %}
+        </td>
+        <td class="r">{{ d.restschuld|eur if d.restschuld is not none else '—' }} €</td>
+        <td class="r">{{ d.zins_ist|eur if d.zins_ist is not none else '—' }} %</td>
+        <td class="r">{{ d.rate_ist|eur if d.rate_ist else '—' }} €</td>
+        <td class="r" style="white-space:nowrap">
+          {% if d.zinsbindung_bis %}{{ d.zinsbindung_bis|dedeu }}
+          {% else %}<span class="kpi-sub">—</span>{% endif %}
+        </td>
+        <td class="r">
+          <details>
+            <summary class="btn btn-small" style="cursor:pointer; list-style:none">bearbeiten</summary>
+            <form method="post" action="{{ url_for('darlehen_speichern', did=d.id) }}"
+                  style="text-align:left; margin-top:10px; min-width:min(520px, 80vw)">
+              {% if d.nehmer or d.konto_kurz %}
+              <p class="kpi-sub" style="margin:0 0 10px">
+                Laut Buchung: Nehmer <strong>{{ d.nehmer or '—' }}</strong>{% if d.konto_kurz %}, belastet über Konto <strong>{{ d.konto_kurz }}</strong>{% endif %}.
+              </p>
+              {% endif %}
+              <div class="grid2">
+                <label>Liegenschaft
+                  <select name="liegenschaft_id">
+                    <option value="">— nicht zugeordnet —</option>
+                    {% for l in liegenschaften %}
+                    <option value="{{ l.id }}" {{ 'selected' if l.id == d.liegenschaft_id }}>{{ l.name }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <label>Zinsbindung bis
+                  <input type="date" name="zinsbindung_bis" value="{{ d.zinsbindung_bis or '' }}">
+                </label>
+                <label>Bank
+                  <input type="text" name="bank" value="{{ d.bank or '' }}" placeholder="z. B. Sparkasse">
+                </label>
+                <label>Ursprungsbetrag (€)
+                  <input type="text" name="ursprungsbetrag" value="{{ d.ursprungsbetrag|eur if d.ursprungsbetrag else '' }}" placeholder="z. B. 150.000">
+                </label>
+                <label>Sollzins (%) <span class="kpi-sub">optional, sonst aus Buchung</span>
+                  <input type="text" name="sollzins" value="{{ d.sollzins|eur if d.sollzins else '' }}" placeholder="z. B. 2,29">
+                </label>
+                <label>Rate/Monat (€) <span class="kpi-sub">optional, sonst aus Buchung</span>
+                  <input type="text" name="rate_soll" value="{{ d.rate_soll|eur if d.rate_soll else '' }}" placeholder="z. B. 882">
+                </label>
+              </div>
+              <label>Notiz
+                <input type="text" name="notiz" value="{{ d.notiz or '' }}">
+              </label>
+              <label class="check" style="margin-top:8px">
+                <input type="checkbox" name="aktiv" {{ 'checked' if d.aktiv }}> laufendes Darlehen
+              </label>
+              <div style="margin-top:12px">
+                <button class="btn btn-primary">Speichern</button>
+              </div>
+            </form>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% endblock %}

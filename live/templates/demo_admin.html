@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo-Admin – Mieterverwaltung</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+  .admin-box { max-width:900px; margin:40px auto; padding:0 16px; }
+  .admin-box h1 { font-size:22px; }
+  table.utab { width:100%; border-collapse:collapse; margin-top:16px; font-size:13px; }
+  table.utab th, table.utab td { padding:8px 10px; border-bottom:1px solid #e5e7eb; text-align:left; vertical-align:middle; }
+  table.utab th { background:#f9fafb; font-weight:600; }
+  .msg { background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:10px 14px; border-radius:6px; margin-bottom:16px; font-size:14px; }
+  .err { background:#fef2f2; color:#dc2626; border:1px solid #fecaca; }
+  .pw-box { max-width:320px; margin:40px auto; background:#fff; padding:32px; border-radius:10px; box-shadow:0 2px 12px rgba(0,0,0,.1); }
+  .pw-box input { width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid #d1d5db; border-radius:6px; font-size:14px; margin:8px 0 16px; }
+  .pw-box button { width:100%; padding:10px; background:#4f46e5; color:#fff; border:none; border-radius:6px; font-weight:600; cursor:pointer; }
+  .badge-locked { background:#fee2e2; color:#dc2626; border-radius:4px; padding:2px 7px; font-size:11px; font-weight:600; }
+  .badge-ok { background:#d1fae5; color:#065f46; border-radius:4px; padding:2px 7px; font-size:11px; font-weight:600; }
+  .exp-form { display:flex; gap:4px; align-items:center; }
+  .exp-form input[type=date] { padding:4px 6px; border:1px solid #d1d5db; border-radius:4px; font-size:12px; }
+  .exp-form button { padding:4px 8px; font-size:12px; }
+  .inline { display:inline; }
+</style>
+</head>
+<body>
+<div class="admin-box">
+  <h1>Demo-Nutzerverwaltung</h1>
+
+{% if not admin_ok %}
+  <div class="pw-box">
+    <p style="margin:0 0 8px;font-size:14px;color:#374151;">Admin-Passwort eingeben:</p>
+    {% if error %}<div class="msg err">{{ error }}</div>{% endif %}
+    <form method="post">
+      <input type="hidden" name="action" value="admin_login">
+      <input type="password" name="admin_pw" autofocus placeholder="Admin-Passwort">
+      <button>Anmelden</button>
+    </form>
+  </div>
+{% else %}
+
+  {% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+
+  <div class="card" style="margin-bottom:20px">
+    <h3 style="margin-top:0">Neuen Demo-Nutzer manuell anlegen</h3>
+    <form method="post" style="display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:8px;align-items:end">
+      <input type="hidden" name="action" value="add_user">
+      <label>Benutzername
+        <input type="text" name="username" placeholder="max.mustermann" required
+               pattern="[a-z0-9_\-]+" title="Nur Kleinbuchstaben, Ziffern, - _">
+      </label>
+      <label>Passwort
+        <input type="text" name="password" placeholder="Zufallswort123" required>
+      </label>
+      <label>Notiz (intern)
+        <input type="text" name="note" placeholder="z.B. Interessent aus München">
+      </label>
+      <button class="btn btn-primary" style="align-self:end">+ Anlegen</button>
+    </form>
+  </div>
+
+  <section class="card">
+    <h3 style="margin-top:0">Aktive Demo-Nutzer ({{ users|length }})
+      <a href="/demo/registrieren" style="font-size:13px;font-weight:400;margin-left:16px;color:#2952cc;">Registrierungsseite →</a>
+    </h3>
+    {% if users %}
+    <table class="utab">
+      <thead>
+        <tr>
+          <th>Nutzer</th>
+          <th>Name / E-Mail</th>
+          <th>Angelegt</th>
+          <th>Läuft ab</th>
+          <th>Status</th>
+          <th>DB</th>
+          <th>Aktionen</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+      <tr>
+        <td><strong>{{ u.username }}</strong></td>
+        <td>
+          {% if u.name %}<div>{{ u.name }}</div>{% endif %}
+          {% if u.email %}<div style="color:#6b7280;font-size:12px;">{{ u.email }}</div>{% endif %}
+          {% if u.note and not u.name %}<div style="color:#6b7280;">{{ u.note }}</div>{% endif %}
+        </td>
+        <td>{{ u.created or '—' }}</td>
+        <td>
+          <form method="post" class="exp-form">
+            <input type="hidden" name="action" value="set_expires">
+            <input type="hidden" name="username" value="{{ u.username }}">
+            <input type="date" name="new_expires" value="{{ u.expires }}"
+                   style="{% if u.days_left is not none and u.days_left <= 2 %}color:#dc2626;{% endif %}">
+            <button class="btn btn-small">✓</button>
+          </form>
+          {% if u.days_left is not none %}
+            <span style="font-size:11px;color:{% if u.days_left <= 2 %}#dc2626{% elif u.days_left <= 5 %}#d97706{% else %}#6b7280{% endif %}">
+              noch {{ u.days_left }}d
+            </span>
+          {% endif %}
+        </td>
+        <td>
+          {% if u.locked %}
+            <span class="badge-locked">Gesperrt</span>
+          {% else %}
+            <span class="badge-ok">Aktiv</span>
+          {% endif %}
+        </td>
+        <td>{{ u.db_size }}</td>
+        <td style="white-space:nowrap">
+          <form method="post" class="inline">
+            <input type="hidden" name="action" value="toggle_lock">
+            <input type="hidden" name="username" value="{{ u.username }}">
+            <button class="btn btn-small" title="{{ 'Entsperren' if u.locked else 'Sperren' }}">
+              {{ '🔓' if u.locked else '🔒' }}
+            </button>
+          </form>
+          <form method="post" class="inline">
+            <input type="hidden" name="action" value="reset_user_db">
+            <input type="hidden" name="username" value="{{ u.username }}">
+            <button class="btn btn-small" onclick="return confirm('DB zurücksetzen?')">Reset</button>
+          </form>
+          <form method="post" class="inline">
+            <input type="hidden" name="action" value="del_user">
+            <input type="hidden" name="username" value="{{ u.username }}">
+            <button class="btn btn-small btn-link" onclick="return confirm('Nutzer löschen?')">✕</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="empty-state kompakt">
+        {{ ic.i('mandant', 22) }}
+        <h3>Noch keine Nutzer angelegt</h3>
+        <p>Hier erscheinen die Konten, die sich für die Demo registriert haben.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <p style="margin-top:16px;font-size:13px;color:#6b7280">
+    <a href="{{ url_for('dashboard') }}">← Zurück zur App</a>
+  </p>
+{% endif %}
+</div>
+</body>
+</html>

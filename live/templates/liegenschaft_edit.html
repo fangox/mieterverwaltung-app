@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}{{ lg.name }} – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>{{ lg.name }}</h2>
+  <a href="{{ url_for('liegenschaften') }}">← Liegenschaften</a>
+</div>
+
+{# ── Stammdaten ───────────────────────────────────────────────────── #}
+<form method="post" class="card">
+  <input type="hidden" name="action" value="save">
+  <div class="grid2">
+    <label>Name *
+      <input name="name" required value="{{ lg.name }}">
+    </label>
+    <label>Adresse
+      <input name="adresse" value="{{ lg.adresse or '' }}" placeholder="Straße, PLZ Ort">
+    </label>
+  </div>
+  <div class="grid2">
+    <label>Geplante Mieterhöhung in %
+      <input name="erhoehung_prozent" type="number" step="0.01" min="0" max="100"
+             value="{{ '%.2f'|format(lg.erhoehung_prozent or 0) }}"
+             placeholder="z.B. 5">
+      <small style="font-weight:normal;color:var(--muted);">
+        0 = aus. Die neue Kaltmiete wird unten je Mieter angezeigt.
+      </small>
+    </label>
+    <label>Notiz
+      <textarea name="notiz" rows="2">{{ lg.notiz or '' }}</textarea>
+    </label>
+  </div>
+  <div class="grid2">
+    <label>Wert-Faktor (Vervielfältiger)
+      <input name="wert_faktor" id="wert_faktor" type="number" step="0.1" min="0" max="40"
+             value="{{ '%.1f'|format(lg.wert_faktor or 0) }}" placeholder="z. B. 12–25"
+             data-jahresmiete="{{ '%.2f'|format(jahres_nettomiete or 0) }}">
+      <small style="font-weight:normal;color:var(--muted);">
+        Jahresnettomiete {{ jahres_nettomiete|eur }} € × Faktor = Immobilienwert.
+      </small>
+    </label>
+    <label>Immobilienwert (€)
+      <input name="immobilienwert" id="immobilienwert" type="text"
+             value="{{ (lg.immobilienwert or 0)|eur }}"
+             placeholder="wird aus dem Faktor berechnet">
+      <small style="font-weight:normal;color:var(--muted);">
+        Faktor &gt; 0 rechnet automatisch; ohne Faktor (z. B. Privatimmobilie) den Wert direkt eintragen.
+      </small>
+    </label>
+  </div>
+  <div class="actions">
+    <button class="btn btn-primary">Speichern</button>
+  </div>
+</form>
+<script>
+(function(){
+  var f=document.getElementById('wert_faktor'), w=document.getElementById('immobilienwert');
+  if(!f||!w) return;
+  var jm=parseFloat(f.dataset.jahresmiete||'0');
+  f.addEventListener('input', function(){
+    var k=parseFloat((f.value||'0').replace(',','.'));
+    if(k>0){ w.value=(jm*k).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  });
+})();
+</script>
+
+{# ── Kennzahlen ───────────────────────────────────────────────────── #}
+<div style="display:flex; gap:16px; margin-bottom:20px; flex-wrap:wrap">
+  <div class="card" style="flex:1; min-width:140px; margin:0; text-align:center">
+    <div style="font-size:28px; font-weight:700">{{ mieter|selectattr('aktiv')|list|length }}</div>
+    <div class="hint">aktive Mieter</div>
+  </div>
+  <div class="card" style="flex:1; min-width:140px; margin:0; text-align:center">
+    <div style="font-size:28px; font-weight:700">{{ gesamt_qm|eur }} m²</div>
+    <div class="hint">Gesamt-Wohnfläche</div>
+  </div>
+  <div class="card" style="flex:1; min-width:140px; margin:0; text-align:center">
+    <div style="font-size:28px; font-weight:700">{{ nk_jahre|length }}</div>
+    <div class="hint">NK-Abrechnungen</div>
+  </div>
+  <div class="card" style="flex:1; min-width:140px; margin:0; text-align:center">
+    <div style="font-size:28px; font-weight:700">{{ lg.immobilienwert|eur }} €</div>
+    <div class="hint">Immobilienwert</div>
+  </div>
+</div>
+
+{# ── Mieter ───────────────────────────────────────────────────────── #}
+<section class="card">
+  <h3>Mieter</h3>
+  {% set erh = lg.erhoehung_prozent or 0 %}
+  {% if mieter %}
+  <table class="list">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Objekt / Wohnung</th>
+        <th class="r">qm</th>
+        <th class="r">Kaltmiete</th>
+        {% if erh > 0 %}
+        <th class="r" title="Kaltmiete + {{ '%.2f'|format(erh) }} %">
+          Kalt&nbsp;+{{ '%.2f'|format(erh) }}&nbsp;%
+        </th>
+        {% endif %}
+        <th class="r">NK-VZ</th>
+        <th class="r">HK-VZ</th>
+        <th class="r">Gesamt</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in mieter %}
+      <tr {% if not m.aktiv %}class="muted"{% endif %}>
+        <td>
+          {{ m.name }}
+          {% if not m.aktiv %}<span class="badge" style="font-size:10px">inaktiv</span>{% endif %}
+        </td>
+        <td>{{ m.objekt or '—' }}</td>
+        <td class="r">{{ m.qm|eur if m.qm else '—' }}</td>
+        <td class="r">{{ m.kaltmiete|eur if m.kaltmiete else '—' }} €</td>
+        {% if erh > 0 %}
+        <td class="r" style="color:var(--accent);font-weight:600;">
+          {% if m.kaltmiete %}
+            {% set neu = (m.kaltmiete or 0) * (1 + erh / 100.0) %}
+            {{ neu|eur }} €
+            <div style="font-size:11px;color:var(--muted);font-weight:normal;">
+              +{{ (neu - (m.kaltmiete or 0))|eur }} €
+            </div>
+          {% else %}—{% endif %}
+        </td>
+        {% endif %}
+        <td class="r">{{ m.nk_vorauszahlung|eur if m.nk_vorauszahlung else '—' }} €</td>
+        <td class="r">{{ m.hk_vorauszahlung|eur if m.hk_vorauszahlung else '—' }} €</td>
+        <td class="r"><strong>
+          {% if m.kaltmiete %}
+            {{ ((m.kaltmiete or 0)+(m.nk_vorauszahlung or 0)+(m.hk_vorauszahlung or 0))|eur }} €
+          {% else %}—{% endif %}
+        </strong></td>
+        <td>
+          <a class="btn btn-small" href="{{ url_for('mieter_edit', mieter_id=m.id, back=lg.id) }}">bearbeiten</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Noch keine Mieter dieser Liegenschaft zugeordnet.</p>
+  {% endif %}
+  <div style="margin-top:12px">
+    <a class="btn" href="{{ url_for('mieter_neu') }}">+ Neuer Mieter</a>
+  </div>
+</section>
+
+{# ── NK-Abrechnungen ──────────────────────────────────────────────── #}
+<section class="card">
+  <h3>NK-Abrechnungen</h3>
+  {% if nk_jahre %}
+  <table class="list">
+    <thead>
+      <tr>
+        <th>Jahr</th>
+        <th class="r">Gesamtkosten</th>
+        <th class="r">Gesamt-qm</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for j in nk_jahre %}
+      <tr>
+        <td><strong>{{ j.jahr }}</strong></td>
+        <td class="r">{{ j.gesamt_kosten|eur }} €</td>
+        <td class="r">{{ j.gesamt_qm|eur }} m²</td>
+        <td><a class="btn btn-small" href="{{ url_for('nk_edit', nk_id=j.id) }}">öffnen</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">Noch keine NK-Abrechnung für diese Liegenschaft.</p>
+  {% endif %}
+  <div style="margin-top:12px">
+    <a class="btn" href="{{ url_for('nk_liste') }}">→ NK-Abrechnung anlegen</a>
+  </div>
+</section>
+
+{# ── Löschen ──────────────────────────────────────────────────────── #}
+<form method="post" class="danger"
+      onsubmit="return confirm('Liegenschaft löschen? Mieter werden nicht gelöscht, nur die Zuordnung entfernt.')">
+  <input type="hidden" name="action" value="delete">
+  <button class="btn btn-danger">Liegenschaft löschen</button>
+</form>
+
+{% endblock %}

@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Finanzübersicht – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Finanzübersicht</h2>
+  <a href="{{ url_for('darlehen_liste') }}" class="btn">{{ ic.i('darlehen') }} Darlehen pflegen</a>
+</div>
+
+{# ---------- Vermögenslage: Wert ↔ Darlehen ---------- #}
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-label">Immobilienwert</div>
+    <div class="kpi-wert">{{ k.wert|eur }} €</div>
+    <div class="kpi-sub">{{ objekte|length }} Liegenschaft{{ 'en' if objekte|length != 1 }} im Blick</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Restschuld Darlehen</div>
+    <div class="kpi-wert">{{ k.restschuld|eur }} €</div>
+    <div class="kpi-sub">
+      {{ k.n_darlehen }} aktive{{ ' Darlehen' }}
+      {% if k.rest_unzugeordnet > 0.5 %} · davon {{ k.rest_unzugeordnet|eur }} € ohne Objekt{% endif %}
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Eigenkapital (rechnerisch)</div>
+    <div class="kpi-wert">{{ k.eigenkapital|eur }} €</div>
+    <div class="kpi-sub">Wert minus Restschuld</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Beleihung gesamt</div>
+    <div class="kpi-wert">{{ k.beleihung|eur }} %</div>
+    <div class="kpi-bar {{ 'bad' if k.beleihung > 80 else ('warn' if k.beleihung > 60 else '') }}">
+      <span style="width: {{ [k.beleihung, 100]|min }}%"></span>
+    </div>
+  </div>
+</div>
+
+{% if k.rest_unzugeordnet > 0.5 %}
+<div class="card" style="border-left:4px solid var(--teil); display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap">
+  <div>
+    <strong>{{ k.rest_unzugeordnet|eur }} € Restschuld sind noch keiner Liegenschaft zugeordnet.</strong>
+    <div class="kpi-sub">Ordne jedes Darlehen seinem Objekt zu, dann zeigt der Abgleich oben je Haus die richtige Beleihung statt 0 %.</div>
+  </div>
+  <a href="{{ url_for('darlehen_liste') }}" class="btn btn-primary">Darlehen zuordnen</a>
+</div>
+{% endif %}
+
+{# ---------- Wert vs. Restschuld je Liegenschaft ---------- #}
+{% if objekte %}
+<div class="card">
+  <h3 style="margin:0 0 4px">Hauswert und Restschuld je Liegenschaft</h3>
+  <p class="kpi-sub" style="margin:0 0 16px">
+    Grau = Immobilienwert, farbig = Restschuld. Die Prozentzahl ist die Beleihung.
+  </p>
+  {% for o in objekte %}
+  <div style="margin-bottom:16px">
+    <div style="display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:5px">
+      <strong>{{ o.name }}</strong>
+      <span class="kpi-sub" style="white-space:nowrap">
+        {{ o.restschuld|eur }} € / {{ o.wert|eur }} €
+        {% if o.wert %}<b style="color:{{ '#c0392b' if o.beleihung > 80 else ('#b7791f' if o.beleihung > 60 else '#1f9d55') }}; margin-left:6px">{{ o.beleihung|eur }} %</b>{% endif %}
+      </span>
+    </div>
+    <div style="position:relative; height:22px; background:#edeff4; border-radius:5px; overflow:hidden">
+      {% set pct = [o.beleihung, 100]|min if o.wert else 0 %}
+      <div style="height:100%; width:{{ pct }}%; border-radius:5px;
+                  background:{{ '#c0392b' if o.beleihung > 80 else ('#b7791f' if o.beleihung > 60 else '#1f9d55') }}"></div>
+      {% if not o.wert %}
+      <span style="position:absolute; inset:0; display:flex; align-items:center; padding-left:9px; font-size:12px; color:var(--muted)">kein Immobilienwert hinterlegt</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ---------- Betrieb: Mieten, Rückstände, Leerstand ---------- #}
+<div class="kpi-grid">
+  <a class="kpi" href="{{ url_for('dashboard') }}">
+    <div class="kpi-label">Sollmiete / Monat (warm)</div>
+    <div class="kpi-wert">{{ k.monat_warm|eur }} €</div>
+    <div class="kpi-sub">{{ k.monat_kalt|eur }} € kalt + {{ k.monat_nk|eur }} € NK/HK · {{ k.jahr_kalt|eur }} € Jahreskaltmiete</div>
+    <div class="kpi-link">Zur Mietmatrix ›</div>
+  </a>
+  <a class="kpi" href="{{ url_for('zahlungen') }}">
+    <div class="kpi-label">Offene Posten – Mieter</div>
+    <div class="kpi-wert">{{ posten.summe|eur }} €</div>
+    <div class="kpi-sub">
+      {% if posten.anzahl %}{{ posten.anzahl }} Mieter im Rückstand{% else %}keine Rückstände{% endif %}
+    </div>
+    {% if posten.anzahl %}<div class="kpi-link">Zahlungen prüfen ›</div>{% endif %}
+  </a>
+  <div class="kpi">
+    <div class="kpi-label">Leerstand</div>
+    <div class="kpi-wert" style="display:flex; align-items:center; gap:14px">
+      {% set umfang = 2 * 3.14159 * 15 %}
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none">
+        <circle cx="23" cy="23" r="15" fill="none" stroke="#edeff4" stroke-width="7"/>
+        <circle cx="23" cy="23" r="15" fill="none"
+                stroke="{{ '#c0392b' if leer.quote_leer > 10 else '#b7791f' if leer.quote_leer > 0 else '#1f9d55' }}"
+                stroke-width="7" stroke-linecap="round"
+                stroke-dasharray="{{ (umfang * leer.quote_leer / 100)|round(2) }} {{ umfang }}"
+                transform="rotate(-90 23 23)"/>
+      </svg>
+      <span>{{ leer.quote_leer|eur }} %</span>
+    </div>
+    <div class="kpi-sub">{{ leer.vermietet }} von {{ leer.gesamt }} Einheiten vermietet{% if leer.leer %} · {{ leer.leer }} leer{% endif %}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Kapitaldienst (aktive Darlehen)</div>
+    <div class="kpi-wert">{{ k.rate_monat|eur }} €<small> / Monat</small></div>
+    <div class="kpi-sub">pro Jahr {{ k.zins_jahr|eur }} € Zinsen + {{ k.tilg_jahr|eur }} € Tilgung</div>
+  </div>
+</div>
+
+{# ---------- Darlehen bald auslaufend ---------- #}
+{% if ablauf_bald %}
+<div class="card" style="border-left:4px solid var(--teil)">
+  <h3 style="margin:0 0 10px">⏳ Zinsbindung läuft bald aus</h3>
+  <table class="list" style="width:100%">
+    <thead><tr><th>Darlehen</th><th>Liegenschaft</th><th class="r">Restschuld</th><th class="r">Zins</th><th class="r">läuft ab</th></tr></thead>
+    <tbody>
+      {% for d in ablauf_bald %}
+      <tr>
+        <td>{{ d.darlehen_nr }}<div class="kpi-sub">{{ d.nehmer or '' }}{% if d.konto_kurz %} · Konto {{ d.konto_kurz }}{% endif %}</div></td>
+        <td>{{ d.liegenschaft or '—' }}</td>
+        <td class="r">{{ d.restschuld|eur if d.restschuld else '—' }} €</td>
+        <td class="r">{{ d.zins_ist|eur if d.zins_ist else '—' }} %</td>
+        <td class="r" style="white-space:nowrap">
+          {{ d.zinsbindung_bis|dedeu }}
+          <div class="kpi-sub" style="color:{{ '#c0392b' if d.ablauf_tage < 90 else '#b7791f' }}">
+            {% if d.ablauf_tage < 0 %}überfällig{% else %}in {{ (d.ablauf_tage/30)|round|int }} Mon.{% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# ---------- Alle Darlehen ---------- #}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+    <h3 style="margin:0">Darlehen im Überblick</h3>
+    <a href="{{ url_for('darlehen_liste') }}" class="kpi-link" style="margin:0">Stammdaten pflegen ›</a>
+  </div>
+  {% set ohne_ablauf = darlehen|selectattr('aktiv')|selectattr('in_daten')|rejectattr('zinsbindung_bis')|list %}
+  {% if ohne_ablauf %}
+  <p class="kpi-sub" style="margin:0 0 12px">
+    Bei {{ ohne_ablauf|length }} aktiven Darlehen fehlt noch das Ablaufdatum (Zinsbindung).
+    <a href="{{ url_for('darlehen_liste') }}">Jetzt nachtragen →</a>
+  </p>
+  {% endif %}
+  <table class="list" style="width:100%">
+    <thead>
+      <tr>
+        <th>Darlehen</th><th>Liegenschaft</th>
+        <th class="r">Restschuld</th><th class="r">Zins</th>
+        <th class="r">Rate</th><th class="r">Tilgung/Jahr</th><th class="r">Ablauf</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in darlehen if d.aktiv %}
+      <tr>
+        <td>{{ d.darlehen_nr }}<div class="kpi-sub">{{ d.nehmer or '' }}{% if d.konto_kurz %} · Konto {{ d.konto_kurz }}{% endif %}</div></td>
+        <td>{{ d.liegenschaft or '—' }}</td>
+        <td class="r">{{ d.restschuld|eur if d.restschuld is not none else '—' }} €</td>
+        <td class="r">{{ d.zins_ist|eur if d.zins_ist is not none else '—' }} %</td>
+        <td class="r">{{ d.rate_ist|eur if d.rate_ist else '—' }} €</td>
+        <td class="r">{{ d.tilgung_jahr|eur if d.tilgung_jahr else '—' }} €</td>
+        <td class="r" style="white-space:nowrap">{{ d.zinsbindung_bis|dedeu if d.zinsbindung_bis else '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr style="font-weight:700; border-top:2px solid var(--border)">
+        <td colspan="2">Summe aktiv</td>
+        <td class="r">{{ k.restschuld|eur }} €</td>
+        <td class="r"></td>
+        <td class="r">{{ k.rate_monat|eur }} €</td>
+        <td class="r">{{ k.tilg_jahr|eur }} €</td>
+        <td class="r"></td>
+      </tr>
+    </tfoot>
+  </table>
+</div>
+
+{% endblock %}

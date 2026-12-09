@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mieterübersicht {{ jahr.jahr }}{% if jahr.liegenschaft %} – {{ jahr.liegenschaft }}{% endif %}</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Arial, sans-serif; font-size: 12px;
+    color: #000; background: #fff; padding: 30px 40px;
+  }
+  .no-print { margin-bottom: 20px; }
+  @media print { .no-print { display: none; } }
+
+  .logo-row { display: flex; justify-content: space-between; margin-bottom: 24px; }
+  .logo-row h1 { font-size: 20px; font-weight: 700; }
+  .logo-row .datum { text-align: right; color: #444; }
+
+  .betreff { margin-bottom: 20px; }
+  .betreff h2 { font-size: 16px; margin-bottom: 4px; }
+  .betreff p { color: #444; }
+
+  table.pos { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+  table.pos th {
+    text-align: left; border-bottom: 2px solid #000; padding: 5px 6px;
+    font-size: 11px; white-space: nowrap;
+  }
+  table.pos th.r, table.pos td.r { text-align: right; }
+  table.pos td {
+    padding: 5px 6px; border-bottom: 1px solid #ddd;
+  }
+  table.pos td.objekt { color: #555; }
+  table.pos tr.objekt-wechsel td { border-top: 1px solid #999; }
+  table.pos tr.total td {
+    font-weight: 700; border-top: 2px solid #000; border-bottom: none; padding-top: 8px;
+  }
+  .gut { color: #1f9d55; }
+  .nach { color: #c0392b; }
+
+  .fusstext { font-size: 11px; color: #555; margin-top: 20px; border-top: 1px solid #ddd; padding-top: 10px; }
+</style>
+</head>
+<body>
+
+<div class="no-print">
+  <button onclick="nkDruck()" style="
+    padding: 8px 16px; background: #2952cc; color: #fff; border: none;
+    border-radius: 6px; cursor: pointer; font-size: 14px; margin-right: 10px;
+  ">🖨 Drucken / Als PDF speichern</button>
+  <a href="{{ url_for('nk_edit', nk_id=jahr.id) }}"
+     style="color:#2952cc; font-size:13px;">← zurück zur Abrechnung</a>
+</div>
+
+<div class="logo-row">
+  <div>
+    <h1>Mietverwaltung</h1>
+    <div style="color:#555; font-size:12px; margin-top:4px;">Eigentümer</div>
+  </div>
+  <div class="datum">
+    {{ heute|dedeu }}
+  </div>
+</div>
+
+<div class="betreff">
+  <h2>Mieterübersicht {{ jahr.jahr }}</h2>
+  <p>Zeitraum: 01.01.{{ jahr.jahr }} – 31.12.{{ jahr.jahr }}{% if jahr.liegenschaft %} &nbsp;·&nbsp; {{ jahr.liegenschaft }}{% endif %}</p>
+  <p style="font-size:11px; margin-top:4px;">
+    Kaltmiete/Betriebskosten/Heizung = Soll laut Konditionen (Jahressumme). „Bezahlt" = tatsächlich
+    zugeordnete Zahlungen des Jahres (ohne Kaution). „Differenz" = Bezahlt − Summe Soll.
+  </p>
+</div>
+
+<table class="pos">
+  <thead>
+    <tr>
+      <th>Objekt</th>
+      <th>Mieter</th>
+      <th class="r">Kaltmiete</th>
+      <th class="r">Betriebskosten</th>
+      <th class="r">Heizung</th>
+      <th class="r">Summe Soll</th>
+      <th class="r">Bezahlt</th>
+      <th class="r">Differenz</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% set ns = namespace(letztes_objekt=None) %}
+    {% for z in zeilen %}
+    <tr{% if ns.letztes_objekt is not none and z.mieter.objekt != ns.letztes_objekt %} class="objekt-wechsel"{% endif %}>
+      <td class="objekt">{{ z.mieter.objekt or '–' }}</td>
+      <td>{{ z.mieter.name }}</td>
+      <td class="r">{{ z.kaltmiete_soll|eur }} €</td>
+      <td class="r">{{ z.nk_soll|eur }} €</td>
+      <td class="r">{{ z.hk_soll|eur }} €</td>
+      <td class="r">{{ z.summe_soll|eur }} €</td>
+      <td class="r">{{ z.ist|eur }} €</td>
+      <td class="r {% if z.differenz > 0.01 %}gut{% elif z.differenz < -0.01 %}nach{% endif %}">
+        {% if z.differenz > 0.01 %}+{% endif %}{{ z.differenz|eur }} €
+      </td>
+    </tr>
+    {% set ns.letztes_objekt = z.mieter.objekt %}
+    {% endfor %}
+    <tr class="total">
+      <td colspan="2">Summe</td>
+      <td class="r">{{ summen.kaltmiete_soll|eur }} €</td>
+      <td class="r">{{ summen.nk_soll|eur }} €</td>
+      <td class="r">{{ summen.hk_soll|eur }} €</td>
+      <td class="r">{{ summen.summe_soll|eur }} €</td>
+      <td class="r">{{ summen.ist|eur }} €</td>
+      <td class="r {% if summen.differenz > 0.01 %}gut{% elif summen.differenz < -0.01 %}nach{% endif %}">
+        {% if summen.differenz > 0.01 %}+{% endif %}{{ summen.differenz|eur }} €
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="fusstext">
+  Erstellt am {{ heute|dedeu }} · Mietverwaltung (lokal)
+</div>
+
+<script>
+// Druck robust ausloesen: erst wenn die Seite geladen, die Schriften bereit und
+// ein Frame gezeichnet ist. Verhindert den leeren ersten Ausdruck (Paint-Timing
+// bei einem frisch geoeffneten Tab). Startet beim Oeffnen automatisch.
+function nkDruck() {
+  try { window.focus(); } catch (e) {}
+  window.print();
+}
+window.addEventListener('load', function () {
+  var los = function () {
+    requestAnimationFrame(function () { requestAnimationFrame(nkDruck); });
+  };
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(los); }
+  else { setTimeout(los, 200); }
+});
+</script>
+</body>
+</html>

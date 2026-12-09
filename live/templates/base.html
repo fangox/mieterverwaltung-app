@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2952cc">
+<title>{% block title %}Mieterverwaltung Demo{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon.png') }}">
+<style>
+.demo-banner {
+  background: #E97132;
+  color: #fff;
+  font-size: 13px;
+  padding: 7px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.demo-banner.live { background: #2952cc; }
+.demo-banner strong { font-weight: 700; letter-spacing: .02em; }
+.demo-banner a { color: #fff; text-decoration: underline; }
+.demo-banner form { margin: 0; }
+.demo-banner button {
+  background: rgba(0,0,0,.18);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,.4);
+  border-radius: 5px;
+  padding: 3px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.demo-banner button:hover { background: rgba(0,0,0,.30); }
+.demo-banner .spacer { margin-left: auto; }
+</style>
+</head>
+{% import "_icons.html" as ic %}
+{% set ep = request.endpoint or '' %}
+{% macro navlink(href, label, active, icon='', primary=False) -%}
+  <a href="{{ href }}"{% if active or primary %} class="{{ 'active' if active }}{{ ' primary' if primary }}"{% endif %}>{{ ic.i(icon) if icon }}<span>{{ label }}</span></a>
+{%- endmacro %}
+<body>
+<input type="checkbox" id="nav-toggle" class="nav-toggle-cb" hidden>
+
+{% if g.get('readonly_demo') %}
+<style>
+.demo-banner.live { flex-wrap: wrap; }
+.demo-banner.live .sb-erklaer { opacity: .92; font-weight: 400; flex: 1 1 340px; min-width: 260px; }
+.demo-banner .sb-tag { background: rgba(0,0,0,.22); padding: 2px 10px; border-radius: 5px;
+  white-space: nowrap; font-size: .86rem; color: #fff; text-decoration: none; }
+.demo-banner .sb-frei { background: rgba(16,185,129,.40); }
+.demo-banner .sb-meins { background: rgba(16,185,129,.55); }
+.demo-banner .sb-fremd { background: rgba(0,0,0,.38); }
+.sb-welcome { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center;
+  justify-content: center; background: rgba(8,16,40,.55); backdrop-filter: blur(2px);
+  opacity: 0; transition: opacity .35s ease; padding: 20px; }
+.sb-welcome.show { opacity: 1; }
+.sb-welcome-box { background: #fff; color: #16233b; max-width: 540px; width: 100%;
+  border-radius: 16px; padding: 30px 32px; box-shadow: 0 30px 80px -20px rgba(4,12,40,.55);
+  transform: translateY(12px) scale(.98); transition: transform .35s ease; }
+.sb-welcome.show .sb-welcome-box { transform: none; }
+.sb-welcome-box h2 { margin: 0 0 14px; font-size: 1.5rem; }
+.sb-welcome-box p { margin: 0 0 12px; line-height: 1.55; }
+.sb-welcome-box .sb-ok { margin-top: 8px; border: 0; cursor: pointer; background: #2952cc;
+  color: #fff; font-weight: 600; font-size: 1rem; padding: 11px 24px; border-radius: 10px; }
+</style>
+<div class="demo-banner live" id="sandbox-banner" data-reset-in="{{ g.get('sandbox_reset_in', 0) }}">
+  <strong>Live-Demo zum Ausprobieren</strong>
+  <span class="sb-erklaer">Testbereich mit Beispieldaten, du darfst frei anlegen, ändern, löschen und
+    Kontoauszüge importieren, nichts kann kaputtgehen. <strong>Solange du mindestens alle 5 Minuten etwas
+    eingibst, bleibt die Demo komplett für dich reserviert</strong>, sonst wird sie wieder frei. Alle
+    4 Stunden setzt sich alles automatisch auf den Anfang zurück.</span>
+  <span class="spacer"></span>
+  {% set z = g.get('sandbox_zustand') %}
+  {% if z == 'fremd' %}
+    <span class="sb-tag sb-fremd">🔒 Gerade in Benutzung, frei in ~{{ (g.sandbox_rest // 60) + 1 }} Min</span>
+  {% elif z == 'meins' %}
+    <span class="sb-tag sb-meins">✏ Für dich reserviert, frei in ~{{ (g.sandbox_rest // 60) + 1 }} Min ohne Eingabe</span>
+  {% else %}
+    <span class="sb-tag sb-frei">✎ Frei, deine erste Eingabe reserviert sie</span>
+  {% endif %}
+  <span class="sb-tag">⟳ Reset in <span id="sb-reset-t">–</span></span>
+  <a class="sb-tag" href="{{ url_for('beispiel_kontoauszug') }}" download>⬇ Beispiel-Kontoauszug</a>
+</div>
+<div class="sb-welcome" id="sb-welcome" role="dialog" aria-modal="true">
+  <div class="sb-welcome-box">
+    <h2>Willkommen in der Live-Demo 👋</h2>
+    <p>Das hier ist ein <strong>Testbereich mit Beispieldaten</strong>. Du darfst frei anlegen,
+      ändern, löschen und Kontoauszüge importieren, es kann nichts kaputtgehen.</p>
+    <p><strong>Solange du mindestens alle 5 Minuten etwas eingibst, ist die Demo komplett für dich
+      reserviert.</strong> Machst du 5 Minuten lang keine Eingabe, wird sie wieder frei für den Nächsten.</p>
+    <p>Alle 4 Stunden wird automatisch alles auf den Anfangszustand zurückgesetzt.</p>
+    <button type="button" class="sb-ok" id="sb-welcome-ok">Los geht's</button>
+  </div>
+</div>
+<script>
+(function(){
+  var b=document.getElementById('sandbox-banner'), el=document.getElementById('sb-reset-t');
+  if(b&&el){
+    var left=parseInt(b.getAttribute('data-reset-in'),10)||0;
+    function fmt(s){var h=Math.floor(s/3600),m=Math.floor((s%3600)/60),x=s%60;
+      return (h>0?h+':':'')+(h>0&&m<10?'0':'')+m+':'+(x<10?'0':'')+x;}
+    function tick(){ if(left<=0){el.textContent='läuft…';return;} el.textContent=fmt(left); left--; }
+    tick(); setInterval(tick,1000);
+  }
+  var w=document.getElementById('sb-welcome');
+  if(w){
+    var seen=false; try{ seen=!!sessionStorage.getItem('sb_welcome_seen'); }catch(e){}
+    if(seen){ if(w.parentNode) w.parentNode.removeChild(w); return; }
+    requestAnimationFrame(function(){ w.classList.add('show'); });
+    var closed=false;
+    function close(){ if(closed) return; closed=true; w.classList.remove('show');
+      try{ sessionStorage.setItem('sb_welcome_seen','1'); }catch(e){}
+      setTimeout(function(){ if(w.parentNode) w.parentNode.removeChild(w); }, 400); }
+    var ok=document.getElementById('sb-welcome-ok'); if(ok) ok.addEventListener('click', close);
+    w.addEventListener('click', function(ev){ if(ev.target===w) close(); });
+    setTimeout(close, 12000);
+  }
+})();
+</script>
+{% elif not local_only %}
+<div class="demo-banner">
+  <strong>Demo-Version</strong>
+  <span>Alle Daten sind fiktiv. CSV-Beispieldatei:
+    <a href="{{ url_for('static', filename='demo_kontoauszug.csv') }}" download>demo_kontoauszug.csv</a>
+  </span>
+  <span class="spacer"></span>
+  {% if g.get('demo_days_left') is not none %}
+    {% if g.demo_days_left <= 7 %}
+      <span style="background:rgba(0,0,0,.25);padding:2px 10px;border-radius:4px">
+        ⚠ Konto läuft ab in <strong>{{ g.demo_days_left }} Tag{{ 'en' if g.demo_days_left != 1 else '' }}</strong>
+        ({{ g.demo_expires }})
+      </span>
+    {% else %}
+      <span style="opacity:.85">Konto bis {{ g.demo_expires }}</span>
+    {% endif %}
+  {% endif %}
+  <span>Fragen? <a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a></span>
+  <form method="post" action="{{ url_for('demo_reset') }}"
+        onsubmit="return confirm('Deine Demo-Daten zurücksetzen? Alle Änderungen gehen verloren.')">
+    <button>⟳ Meine Daten zurücksetzen</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <a href="{{ url_for('dashboard') }}" class="brand">Mieterverwaltung</a>
+      <label for="nav-toggle" class="nav-close" aria-label="Menü schließen">×</label>
+    </div>
+
+    {% if alle_mandanten and alle_mandanten|length > 1 %}
+    <form method="post" action="{{ url_for('mandant_wechseln') }}" class="lg-switch-side">
+      <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
+      <label for="mandant-switch">Mandant / Eigentümer</label>
+      <select id="mandant-switch" name="id" onchange="this.form.submit()">
+        <option value="" {% if not aktiver_mandant %}selected{% endif %}>Alle Mandanten</option>
+        {% for m in alle_mandanten %}
+          <option value="{{ m.id }}" {% if aktiver_mandant and aktiver_mandant.id == m.id %}selected{% endif %}>{{ m.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+
+    {% if alle_liegenschaften %}
+    <form method="post" action="{{ url_for('liegenschaft_wechseln') }}" class="lg-switch-side">
+      <input type="hidden" name="next" value="{{ request.full_path if request.query_string else request.path }}">
+      <label for="lg-switch">Liegenschaft</label>
+      <select id="lg-switch" name="name" onchange="this.form.submit()">
+        <option value="" {% if not aktive_liegenschaft %}selected{% endif %}>Alle Liegenschaften</option>
+        {% for l in alle_liegenschaften %}
+          <option value="{{ l }}" {% if l == aktive_liegenschaft %}selected{% endif %}>{{ l }}</option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+
+    <nav class="side-nav">
+      <a href="/" class="side-home" title="Zurück zur Startseite"
+         style="display:flex;align-items:center;gap:8px;padding:9px 14px;margin:0 8px 10px;
+                border-radius:8px;color:inherit;text-decoration:none;font-weight:600;
+                background:rgba(41,82,204,.10)">🏠 Startseite</a>
+      <div class="nav-group">
+        <span class="nav-group-title">Betrieb</span>
+        {{ navlink(url_for('dashboard'), 'Dashboard', ep == 'dashboard', 'dashboard') }}
+        {{ navlink(url_for('zahlungen'), 'Zahlungen', ep in ('zahlungen', 'absender'), 'zahlungen') }}
+        {{ navlink(url_for('upload'), 'CSV importieren', ep == 'upload', 'upload', primary=True) }}
+        {{ navlink(url_for('beleg_eingang'), 'Belege scannen', ep == 'beleg_eingang', 'scan') }}
+        {{ navlink(url_for('mietbericht_seite'), 'Miet-Report', ep == 'mietbericht_seite', 'mail') }}
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-title">Stammdaten</span>
+        {{ navlink(url_for('mandanten'), 'Mandanten', ep == 'mandanten', 'mandant') }}
+        {{ navlink(url_for('liegenschaften'), 'Liegenschaften', ep.startswith('liegenschaft'), 'haus') }}
+        {{ navlink(url_for('wohneinheiten'), 'Wohneinheiten', ep == 'wohneinheiten', 'einheiten') }}
+        {{ navlink(url_for('mieter_list'), 'Mieter', ep in ('mieter_list', 'mieter_edit', 'mieter_neu'), 'mieter') }}
+        {{ navlink(url_for('stellplatz_list'), 'Stellplätze', ep.startswith('stellplatz'), 'stellplatz') }}
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-title">Auswertung</span>
+        {{ navlink(url_for('finanzen'), 'Finanzübersicht', ep == 'finanzen', 'finanzen') }}
+        {{ navlink(url_for('darlehen_liste'), 'Darlehen', ep.startswith('darlehen'), 'darlehen') }}
+        {{ navlink(url_for('statistik'), 'Statistik', ep == 'statistik', 'statistik') }}
+        {{ navlink(url_for('vorauszahlungen'), 'Vorauszahlungen', ep.startswith('vorauszahlungen'), 'vorauszahlung') }}
+        {{ navlink(url_for('nk_liste'), 'NK-Abrechnung', ep.startswith('nk_'), 'nk') }}
+        {{ navlink(url_for('hk_liste'), 'Heizkosten', ep.startswith('hk_'), 'heizkosten') }}
+        {{ navlink(url_for('vv_uebersicht'), 'V+V / Anlage V', ep.startswith('vv_'), 'vv') }}
+        {{ navlink(url_for('beleg_liste'), 'Belegarchiv', ep in ('beleg_liste', 'beleg_detail'), 'belege') }}
+        {{ navlink(url_for('datev_seite'), 'DATEV-Export', ep.startswith('datev'), 'datev') }}
+        {{ navlink(url_for('mieterhoehung'), 'Mieterhöhung', ep.startswith('mieterhoehung'), 'mieterhoehung') }}
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-title">App</span>
+        {{ navlink(url_for('ueber_seite'), 'Über die App', ep == 'ueber_seite', 'info') }}
+      </div>
+    </nav>
+
+    {% if session.demo_user %}
+    <form method="post" action="{{ url_for('logout') }}" class="side-logout">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px">{{ session.demo_user }}</div>
+      <button type="submit" title="Abmelden">{{ ic.i('logout', 16) }}<span>Logout</span></button>
+    </form>
+    {% endif %}
+  </aside>
+
+  <label for="nav-toggle" class="nav-backdrop"></label>
+
+  <div class="content">
+    <header class="topbar">
+      <label for="nav-toggle" class="nav-open" aria-label="Menü öffnen">☰</label>
+      <span class="topbar-title">Mieterverwaltung</span>
+    </header>
+
+    {% if neuere_version %}
+    <aside class="werbeplatz werbeplatz-hinweis" aria-label="Update">
+      <span class="werbeplatz-text">Neue Version {{ neuere_version }} verfügbar. Deine Daten bleiben beim Update erhalten.</span>
+      <a class="werbeplatz-weg" href="{{ releases_url }}" target="_blank" rel="noopener">Herunterladen</a>
+    </aside>
+    {% endif %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flashes">
+          {% for cat, msg in messages %}
+            <div class="flash flash-{{ cat }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+</body>
+</html>

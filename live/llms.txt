@@ -1,0 +1,26 @@
+# Mieterverwaltung.org
+> Vermieter-Software für private Vermieter und kleine Hausverwaltungen: Mietzahlungen, Nebenkostenabrechnung, Belege, Mieterhöhungen, Kautionen und Anlage V. Läuft als App lokal auf dem eigenen Rechner.
+
+## Hauptseiten
+- [Startseite](https://mieterverwaltung.org/): Funktionen, Preise und häufige Fragen
+- [Live-Preview](https://mieterverwaltung.org/dashboard/): Dashboard-Ansicht ohne Login (schreibgeschützt)
+- [Ratgeber](https://mieterverwaltung.org/ratgeber): Artikel für private Vermieter
+- [FAQ](https://mieterverwaltung.org/faq)
+
+## Wichtige Fakten
+- Preis: eine Liegenschaft mit bis zu 3 Einheiten kostenlos; Pro bis 5 Einheiten 54 EUR im Jahr, Pro unbegrenzt 108 EUR im Jahr. Pro 30 Tage kostenlos testen. Keine Umsatzsteuer (Kleinunternehmer nach § 19 UStG).
+- Daten: Die App läuft lokal auf dem eigenen Rechner, Daten in einer SQLite-Datei, kein Server, keine Cloud, keine Drittanbieter, keine Tracking-Cookies.
+- Plattform: Mac, Windows auf Anfrage. Download-Link per E-Mail über das Formular auf der Startseite; Pro-Freischaltung im Kundenkonto auf konto.mieterverwaltung.org.
+- Sprache: Deutsch
+- Geeignet für: private Vermieter und kleine Hausverwaltungen mit 3 bis ca. 300 Einheiten, mehrere Eigentümer getrennt
+- Anbieter: fangox, software & web services (https://fangox.com)
+- Letzte Aktualisierung: 14.11.2026
+
+## Häufige Fragen (Auswahl)
+- Was kostet die Software? → bis 3 Einheiten kostenlos, Pro 54 bzw. 108 EUR im Jahr.
+- Kann ich sie vorab ausprobieren? → ja, Live-Demo im Browser ohne Anmeldung; Pro 30 Tage kostenlos.
+- Wo liegen die Daten? → lokal auf dem eigenen Rechner, kein Server, keine Cloud.
+- Für wie viele Einheiten geeignet? → 3 bis ca. 300 Einheiten, mehrere Liegenschaften und Eigentümer.
+
+## Rechtliches
+(c) 2025-2026 fangox, software & web services. Alle Rechte vorbehalten.

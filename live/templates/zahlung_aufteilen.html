@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Zahlung aufteilen – Mietverwaltung{% endblock %}
+
+{% block content %}
+<div class="toolbar no-print">
+  <h2>Zahlung aufteilen</h2>
+  <a class="btn btn-small" href="{{ url_for('zahlungen') }}" style="margin-left:auto">← zu den Zahlungen</a>
+</div>
+
+<div class="card" style="max-width:760px; padding:16px; margin-bottom:16px">
+  <div style="display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap">
+    <div>
+      <strong>{{ zahlung.name or '—' }}</strong><br>
+      <span class="muted">{{ zahlung.buchungsdatum }} · {{ (zahlung.zweck or '')[:120] }}</span>
+    </div>
+    <div style="text-align:right; white-space:nowrap">
+      <span class="muted">Originalbetrag</span><br>
+      <strong style="font-size:20px" id="orig" data-betrag="{{ '%.2f'|format(zahlung.betrag or 0) }}">{{ zahlung.betrag|eur }} €</strong>
+    </div>
+  </div>
+</div>
+
+<p class="hint">
+  Zerlege die Überweisung in mehrere Teile (z. B. <strong>Miete für einen Monat</strong> und
+  <strong>Kaution</strong>). Die Summe der Teile muss dem Originalbetrag entsprechen. Trage bei einem
+  Miet-Teil den Monat ein; markiere den Kautions-Teil mit dem Häkchen (der zählt dann nicht als Miete).
+</p>
+
+<form method="post" id="splitform">
+  <table class="list" id="teile" style="max-width:760px">
+    <thead><tr><th>Betrag (€)</th><th>Monat (bei Miete)</th><th style="text-align:center">Kaution</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><input type="text" name="betrag" inputmode="decimal" class="betrag" placeholder="z.B. 610" style="width:120px"></td>
+        <td><input type="month" name="monat" value="{{ zahlung.buchungsdatum[:7] if zahlung.buchungsdatum else '' }}"></td>
+        <td style="text-align:center"><input type="checkbox" name="kaution" value="0"></td>
+      </tr>
+      <tr>
+        <td><input type="text" name="betrag" inputmode="decimal" class="betrag" placeholder="z.B. 900" style="width:120px"></td>
+        <td><input type="month" name="monat" value=""></td>
+        <td style="text-align:center"><input type="checkbox" name="kaution" value="1" checked></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="margin:10px 0; display:flex; gap:16px; align-items:center; flex-wrap:wrap">
+    <button type="button" class="btn btn-small" id="addrow">+ Zeile</button>
+    <span>verteilt: <strong id="verteilt">0,00 €</strong></span>
+    <span>Rest: <strong id="rest">–</strong></span>
+  </div>
+
+  <button class="btn btn-primary" id="submit" type="submit">Aufteilen</button>
+</form>
+
+<script>
+(function () {
+  const orig = parseFloat(document.getElementById("orig").dataset.betrag);
+  const tbody = document.querySelector("#teile tbody");
+  const verteiltEl = document.getElementById("verteilt");
+  const restEl = document.getElementById("rest");
+  const submitBtn = document.getElementById("submit");
+
+  function fmt(n) { return n.toLocaleString("de-DE", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €"; }
+  function recalc() {
+    let sum = 0;
+    tbody.querySelectorAll("input.betrag").forEach(function (i) {
+      const v = parseFloat((i.value || "").replace(",", "."));
+      if (!isNaN(v)) sum += v;
+    });
+    sum = Math.round(sum * 100) / 100;
+    verteiltEl.textContent = fmt(sum);
+    const rest = Math.round((orig - sum) * 100) / 100;
+    restEl.textContent = fmt(rest);
+    const ok = Math.abs(rest) < 0.01 && sum > 0;
+    restEl.style.color = ok ? "#1a7d4d" : "#b23b2e";
+    submitBtn.disabled = !ok;
+  }
+  function reindex() {
+    tbody.querySelectorAll("tr").forEach(function (tr, idx) {
+      const cb = tr.querySelector('input[name="kaution"]');
+      if (cb) cb.value = idx;
+    });
+  }
+  document.getElementById("addrow").addEventListener("click", function () {
+    const idx = tbody.querySelectorAll("tr").length;
+    const tr = document.createElement("tr");
+    tr.innerHTML = '<td><input type="text" name="betrag" inputmode="decimal" class="betrag" style="width:120px"></td>' +
+      '<td><input type="month" name="monat" value=""></td>' +
+      '<td style="text-align:center"><input type="checkbox" name="kaution" value="' + idx + '"></td>';
+    tbody.appendChild(tr);
+    reindex(); recalc();
+  });
+  tbody.addEventListener("input", recalc);
+  reindex(); recalc();
+})();
+</script>
+{% endblock %}

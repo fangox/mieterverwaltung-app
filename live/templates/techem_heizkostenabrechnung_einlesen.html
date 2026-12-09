@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Techem-Heizkostenabrechnung automatisch einlesen</title>
+<meta name="description" content="Techem-Gesamtabrechnung als PDF hochladen: Nachzahlung oder Guthaben je Mieter wird erkannt, zugeordnet und die Nachweisseite ausgeschnitten.">
+<link rel="canonical" href="https://mieterverwaltung.org/techem-heizkostenabrechnung-einlesen">
+<link rel="icon" href="/static/favicon.png" type="image/png">
+<meta name="theme-color" content="#14202D">
+<meta property="og:title" content="Techem-Heizkostenabrechnung automatisch einlesen">
+<meta property="og:description" content="Techem-Gesamtabrechnung als PDF hochladen: Nachzahlung oder Guthaben je Mieter wird erkannt, zugeordnet und die Nachweisseite ausgeschnitten.">
+<meta property="og:url" content="https://mieterverwaltung.org/techem-heizkostenabrechnung-einlesen">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="de_DE">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Techem-Heizkostenabrechnung automatisch einlesen","description":"Techem-Gesamtabrechnung als PDF hochladen: Nachzahlung oder Guthaben je Mieter wird erkannt, zugeordnet und die Nachweisseite ausgeschnitten.","author":{"@type":"Organization","name":"fangox – software & web services","url":"https://fangox.com"},"publisher":{"@type":"Organization","name":"Mieterverwaltung.org","url":"https://mieterverwaltung.org"},"mainEntityOfPage":"https://mieterverwaltung.org/techem-heizkostenabrechnung-einlesen"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Startseite","item":"https://mieterverwaltung.org/"},{"@type":"ListItem","position":2,"name":"Ratgeber","item":"https://mieterverwaltung.org/ratgeber"},{"@type":"ListItem","position":3,"name":"Techem-Abrechnung einlesen","item":"https://mieterverwaltung.org/techem-heizkostenabrechnung-einlesen"}]}</script>
+<link rel="stylesheet" href="/static/basis.css?v=2">
+<link rel="stylesheet" href="/static/seite.css?v=1">
+{% include "_matomo.html" %}
+</head>
+<body>
+<a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptnavigation">
+    <div class="wrap">
+        <a class="logo" href="/" aria-label="Mieterverwaltung.org Startseite">
+            <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
+            <span>Mieterverwaltung<b>.org</b></span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="/#features">Funktionen</a></li>
+            <li><a href="/#vv">Anlage V</a></li>
+            <li><a href="/#preise">Open Source</a></li>
+            <li class="opt"><a href="/ratgeber">Ratgeber</a></li>
+            <li class="opt"><a href="/hilfe/">Hilfe</a></li>
+            <li><a href="/live">Live-Demo</a></li>
+            <li><a class="btn btn-ink btn-small" href="/download">Herunterladen</a></li>
+        </ul>
+    </div>
+</nav>
+
+<section id="inhalt" class="page-hero">
+  <div class="wrap">
+    <div class="breadcrumb"><a href="/">Startseite</a> <span>›</span> <a href="/ratgeber">Ratgeber</a> <span>›</span> <span>Techem-Abrechnung einlesen</span></div>
+    <h1>Die Techem-Heizkostenabrechnung liest sich von selbst ein</h1>
+    <p class="lead">Die jährliche Techem-Gesamtabrechnung kommt als PDF für das ganze Haus. <b>Statt jeden Mieterbetrag abzutippen, lädst du das PDF einmal hoch</b> – die Software erkennt je Nutzer-Nummer das Ergebnis und ordnet es dem richtigen Mieter zu.</p>
+    <a href="/#kontakt" class="btn btn-primary">Kostenlos starten</a>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="content-grid">
+    <article class="article">
+
+      <div class="kurzantwort">
+        <p><strong>Kurzantwort:</strong> Du lädst die Techem-Gesamtabrechnung als PDF hoch. Die Software erkennt je Techem-Nutzer-Nummer das Ergebnis – Nachzahlung oder Guthaben –, ordnet es automatisch dem richtigen Mieter zu und schneidet die passende Seite als Nachweis für den Mieterbrief aus. Du prüfst die erkannten Beträge und übernimmst sie mit einem Klick in die Nebenkostenabrechnung.</p>
+      </div>
+
+      <h2 id="problem">Das Problem: dieselben Zahlen zweimal von Hand</h2>
+      <p>Viele Vermieter lassen die Heizkosten extern durch einen Messdienstleister wie Techem abrechnen. Einmal im Jahr kommt die <strong>Gesamtabrechnung für das ganze Gebäude</strong> – ein PDF mit einem Block je Nutzer. Für die eigene Nebenkostenabrechnung muss daraus für jeden Mieter das Ergebnis (Nachzahlung oder Guthaben) übernommen werden.</p>
+      <p>Das ist die klassische Fehlerquelle: Beträge werden abgetippt, Zeilen verwechselt, Vorzeichen vertauscht. Bei mehreren Einheiten summiert sich das zu einer lästigen, fehleranfälligen Fleißarbeit.</p>
+
+      <h2 id="so-gehts">So läuft die automatische Übernahme</h2>
+      <ol class="steps">
+        <li><strong>PDF hochladen.</strong> Du lädst die Techem-Gesamtabrechnung einmal in die Nebenkostenabrechnung des Jahres hoch.</li>
+        <li><strong>Ergebnis je Nutzer erkennen.</strong> Die Software liest per Texterkennung je <strong>Nutzer-Nummer</strong> den Schlussbetrag aus – Nachzahlung oder Guthaben, mit korrektem Vorzeichen.</li>
+        <li><strong>Dem richtigen Mieter zuordnen.</strong> Über die beim Mieter hinterlegte Techem-Nutzer-Nummer landet jeder Betrag automatisch beim passenden Mietverhältnis – auch dann, wenn Mieter und Techem-Nutzer nicht namensgleich sind.</li>
+        <li><strong>Nachweis ausschneiden.</strong> Die zum Mieter gehörende Seite der Gesamtabrechnung wird ausgeschnitten und als Anlage für den Mieterbrief bereitgestellt.</li>
+        <li><strong>Prüfen und übernehmen.</strong> Du kontrollierst die erkannten Beträge, korrigierst bei Bedarf und übernimmst sie mit einem Klick in die Abrechnung.</li>
+      </ol>
+
+      <div class="note">
+        <strong>Ehrlich gesagt:</strong> Die Erkennung arbeitet mit Texterkennung (OCR), weil die Techem-PDFs reine Scans ohne Textebene sind. Sie nimmt dir das Abtippen ab, ersetzt aber nicht deine kurze Kontrolle – die erkannten Beträge bestätigst du, bevor sie übernommen werden.
+      </div>
+
+      <h2 id="api">Warum das PDF und keine Schnittstelle?</h2>
+      <p>Für kleine und private Vermieter gibt es nach unserem Kenntnisstand keine offene, frei nutzbare Schnittstelle, über die sich die Abrechnungsdaten direkt abrufen ließen. Der reale Weg, an die Zahlen zu kommen, ist die Abrechnung, die ohnehin als PDF im Briefkasten oder Portal liegt. Genau dort setzt die automatische Übernahme an – ohne dass du auf eine Schnittstelle angewiesen bist.</p>
+
+      <h2 id="vorteile">Was das bringt</h2>
+      <div class="benefit-grid">
+        <div class="benefit-item"><span class="icon">✓</span><p><strong>Kein Abtippen</strong> – der Heizkostenbetrag je Mieter kommt aus dem PDF</p></div>
+        <div class="benefit-item"><span class="icon">✓</span><p><strong>Weniger Fehler</strong> – Vorzeichen und Zuordnung übernimmt die Software</p></div>
+        <div class="benefit-item"><span class="icon">✓</span><p><strong>Nachweis inklusive</strong> – die passende Seite wandert als Anlage in den Mieterbrief</p></div>
+        <div class="benefit-item"><span class="icon">✓</span><p><strong>Fließt direkt weiter</strong> – in die Nebenkostenabrechnung und den Saldo je Mieter</p></div>
+      </div>
+
+      <h2 id="voraussetzungen">Voraussetzungen</h2>
+      <ul>
+        <li>Die Techem-<strong>Gesamtabrechnung als PDF</strong> (das Dokument mit den Nutzer-Blöcken).</li>
+        <li>Die <strong>Techem-Nutzer-Nummer</strong> je Mieter ist einmalig hinterlegt (für die automatische Zuordnung).</li>
+        <li>Die Texterkennung läuft <strong>lokal auf deinem Rechner</strong> – deine Abrechnungsdaten verlassen den Rechner nicht. Diese Funktion ist Teil der installierten Software.</li>
+      </ul>
+
+      <h2 id="software">Teil der Nebenkostenabrechnung</h2>
+      <p>Die Techem-Übernahme ist kein Extra, sondern greift direkt in die <a href="/nebenkostenabrechnung-software" style="color:var(--blue)">Nebenkostenabrechnung</a> von <a href="/" style="color:var(--blue)">Mieterverwaltung.org</a>: tagegenaue Verteilung, § 35a-Lohnanteil, Vorschlag für die neue Vorauszahlung – und eben die Heizkosten je Mieter, ohne Abtippen.</p>
+      <p>Weiterlesen: <a href="/ratgeber-fuer-private-vermieter" style="color:var(--blue)">Ratgeber für private Vermieter</a> | <a href="/vermieter-software" style="color:var(--blue)">Vermieter-Software im Vergleich</a></p>
+
+      <div class="cta-block cta-block--dunkel">
+        <h3>Nebenkostenabrechnung mit Techem-Übernahme</h3>
+        <p>Nebenkosten und Techem-Übernahme sind schon in der kostenlosen Version dabei. Die Daten bleiben auf deinem eigenen Rechner.</p>
+        <a href="/#kontakt" class="btn btn-primary">Kostenlos starten</a>
+      </div>
+
+      <p class="disclaimer">Techem ist eine Marke der Techem GmbH. Mieterverwaltung.org steht in keiner Verbindung zu Techem und wird von Techem weder unterstützt noch geprüft. Die automatische Übernahme wertet ausschließlich das dir vorliegende Abrechnungs-PDF aus.</p>
+
+    </article>
+    <aside class="sidebar">
+      <div class="sidebar-card">
+        <h3>Kostenlos starten</h3>
+        <p>Nebenkostenabrechnung inklusive Techem-Übernahme, schon in der kostenlosen Version.</p>
+        <a href="/#kontakt" class="btn btn-primary">App anfordern</a>
+      </div>
+      <div class="sidebar-card" style="background:var(--gray-50)">
+        <h3>Auf dieser Seite</h3>
+        <ul class="toc">
+          <li><a href="#problem">Das Problem</a></li>
+          <li><a href="#so-gehts">So läuft die Übernahme</a></li>
+          <li><a href="#api">Warum das PDF?</a></li>
+          <li><a href="#vorteile">Was das bringt</a></li>
+          <li><a href="#voraussetzungen">Voraussetzungen</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-card">
+        <h3>Weitere Artikel</h3>
+        <ul class="toc">
+          <li><a href="/nebenkostenabrechnung-software">Nebenkostenabrechnung</a></li>
+          <li><a href="/ratgeber-fuer-private-vermieter">Ratgeber Vermieter</a></li>
+          <li><a href="/vermieter-software">Software-Vergleich</a></li>
+          <li><a href="/ratgeber">Alle Ratgeber</a></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<footer>
+    <div class="wrap">
+        <div class="fgrid">
+            <div>
+                <a class="logo" href="/" aria-label="Mieterverwaltung.org Startseite">
+                    <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
+                    <span>Mieterverwaltung<b>.org</b></span>
+                </a>
+                <p>Vermieter-Software für private Vermieter und kleine Hausverwaltungen, von der Miete bis zur Anlage&nbsp;V. Kostenlos und Open Source.</p>
+            </div>
+            <div>
+                <h3>Software</h3>
+                <ul>
+                    <li><a href="/vermieter-software">Vermieter-Software</a></li>
+                    <li><a href="/mietzahlungen-verwalten">Mietzahlungen verwalten</a></li>
+                    <li><a href="/nebenkostenabrechnung-software">Nebenkostenabrechnung</a></li>
+                    <li><a href="/techem-heizkostenabrechnung-einlesen">Techem-Abrechnung einlesen</a></li>
+                    <li><a href="/#vv">Anlage V / V+V</a></li>
+                    <li><a href="/excel-alternative-fuer-vermieter">Excel-Alternative</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Ressourcen</h3>
+                <ul>
+                    <li><a href="/ratgeber">Ratgeber</a></li>
+                    <li><a href="/notion-mieterverwaltung">Notion-Dashboard (gratis)</a></li>
+                    <li><a href="/faq">Fragen und Antworten</a></li>
+                    <li><a href="/hilfe/">Hilfe und Dokumentation</a></li>
+                    <li><a href="https://fangox.com" rel="noopener">fangox.com</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3>Kontakt</h3>
+                <ul>
+                    <li><a href="/download">App herunterladen</a></li>
+                    <li><a href="/#kontakt">Anpassung anfragen</a></li>
+                    <li><a href="/live">Live-Demo</a></li>
+                    <li><a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a></li>
+                    <li><a href="tel:+4915751737131">+49 157 5173 7131</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="legal-row">
+            <span>© 2026 fangox · software &amp; web services</span>
+            <ul>
+                <li><a href="/impressum">Impressum</a></li>
+                <li><a href="/datenschutz">Datenschutz</a></li>
+            </ul>
+        </div>
+    </div>
+</footer>
+</body>
+</html>

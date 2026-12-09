@@ -1,0 +1,48 @@
+Sitemap: https://mieterverwaltung.org/sitemap.xml
+
+User-agent: *
+Disallow: /data/
+Disallow: /uploads/
+Disallow: /__pycache__/
+Disallow: /vendor/
+Disallow: *.py$
+Disallow: *.db$
+Disallow: *.sqlite$
+
+# AI Crawler – zugelassen für bessere Sichtbarkeit
+User-agent: GPTBot
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
+# Training-Crawler blockieren
+User-agent: CCBot
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /

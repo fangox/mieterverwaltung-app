@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}CSV-Import – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>CSV-Import (Outbank-Export)</h2>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card">
+  <p>Lade hier deinen Outbank-CSV-Export. Erwartetes Format: semikolon-getrennt mit den Spalten
+    <code>Datum, Valuta, Betrag, Währung, Name, Nummer (IBAN), Bank, Zweck</code> usw.
+    Es werden nur <strong>Eingänge (Betrag &gt; 0)</strong> importiert.</p>
+  <p class="hint">Duplikate werden anhand eines Hash aus Datum, Betrag, IBAN, Name, Zweck und Konto erkannt — du kannst dieselbe Datei gefahrlos mehrfach importieren.</p>
+
+  <label>CSV-Datei
+    <input type="file" name="csv" accept=".csv,text/csv" required>
+  </label>
+
+  <div class="actions">
+    <button class="btn btn-primary">Import starten</button>
+  </div>
+</form>
+
+{% if letzter_import %}
+<div class="card">
+  <h3>Zuletzt importiert</h3>
+  <p>
+    <strong>{{ letzter_import.dateiname }}</strong>
+    am {{ letzter_import.importiert_am }} —
+    {{ letzter_import.n_neu }} neu, {{ letzter_import.n_dup }} Duplikate, {{ letzter_import.n_match }} automatisch zugeordnet.
+  </p>
+  <form method="post" action="{{ url_for('upload_letzten_loeschen') }}"
+        onsubmit="return confirm('Diesen Import wirklich rückgängig machen? Alle {{ letzter_import.n_neu }} daraus importierten Zahlungen werden unwiderruflich gelöscht.');">
+    <button class="btn btn-danger">Diesen Import löschen</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Was passiert beim Import?</h3>
+  <ol>
+    <li>Jede Zeile mit positivem Betrag wird als Zahlung gespeichert.</li>
+    <li>Auto-Zuordnung erfolgt <strong>nur über den Auftraggeber-Namen</strong> und nur bei eindeutigem Treffer: <strong>1.</strong> exakter Name, <strong>2.</strong> exakter Aliasname, <strong>3.</strong> Substring-Match. Bei Mehrdeutigkeit oder fehlendem Treffer → <a href="{{ url_for('zahlungen', filter='offen') }}">Zahlungen → unzugeordnete</a> manuell zuordnen.</li>
+    <li>Mietmonat = Buchungsmonat — <strong>Zahlungen ab dem 25. eines Monats werden für den Folgemonat gebucht</strong> (z.B. Überweisung 28.04. → Mai-Miete). Pro Zahlung manuell überschreibbar.</li>
+  </ol>
+</div>
+
+{% endblock %}

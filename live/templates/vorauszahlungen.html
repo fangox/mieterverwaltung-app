@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Vorauszahlungen {{ jahr }} – Mietverwaltung{% endblock %}
+
+{% macro eu(n) -%}{{ n|eur }}{%- endmacro %}
+
+{% block content %}
+<div class="toolbar no-print">
+  <h2>Vorauszahlungen {{ jahr }}</h2>
+  <form method="get" style="display:inline-flex; gap:8px; align-items:center;">
+    <label for="jahr">Jahr:</label>
+    <select id="jahr" name="jahr" onchange="this.form.submit()">
+      {% for j in jahre_range %}<option value="{{ j }}" {% if j == jahr %}selected{% endif %}>{{ j }}</option>{% endfor %}
+    </select>
+  </form>
+  <span style="display:inline-flex; gap:8px; margin-left:auto;">
+    <button type="button" class="btn btn-small" onclick="window.print()">🖨 Drucken</button>
+    <a class="btn btn-small" href="{{ url_for('vorauszahlungen_export', jahr=jahr) }}">⬇ CSV-Export</a>
+  </span>
+</div>
+
+<h2 class="print-only" style="display:none">Vorauszahlungen {{ jahr }}</h2>
+
+<p class="hint no-print">
+  Aufschlüsselung der gezahlten Beträge je Mieter: <strong>Kaltmiete · Betriebskosten · Heizung</strong>
+  – getrennt ausgewiesen. „Monatlich" = aktuelle Kondition (letzter aktiver Monat),
+  „Jahr" = Summe über die aktiven Monate. Praktisch für die Techem-Vorauszahlungen
+  (Spalte Heizung).
+</p>
+
+{% if not gruppen %}
+<div class="empty-state">
+  {{ ic.i('vorauszahlung', 30) }}
+  <h3>Keine aktiven Mieter in {{ jahr }}</h3>
+  <p>Wähle oben ein anderes Jahr oder prüfe die eingestellte Liegenschaft.</p>
+</div>
+{% endif %}
+
+{% for g in gruppen %}
+<section class="vz-section">
+  <h3>{{ g.name }}</h3>
+  <div class="vz-scroll">
+    <table class="list vz-table">
+      <thead>
+        <tr>
+          <th rowspan="2" class="col-m">Mieter</th>
+          <th colspan="4" class="grp">Monatlich (€)</th>
+          <th colspan="4" class="grp grp-j">Jahr {{ jahr }} (€)</th>
+        </tr>
+        <tr>
+          <th class="num">Kalt</th><th class="num">NK</th><th class="num hk">Heizung</th><th class="num">Gesamt</th>
+          <th class="num grp-j">Kalt</th><th class="num grp-j">NK</th><th class="num hk grp-j">Heizung</th><th class="num grp-j">Gesamt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for z in g.mieter %}
+        <tr>
+          <td class="col-m">
+            <strong><a href="{{ url_for('mieter_edit', mieter_id=z.id) }}" class="mieter-link"
+               title="Zum Mieter springen">{{ z.name|nnvn }}</a></strong>
+            <span class="muted zr">({{ z.zeit_von|dedeu }} – {{ z.zeit_bis|dedeu }}{% if z.n_monate < 12 %}, {{ z.n_monate }} Mon.{% endif %})</span>
+            {% if z.objekt %}<br><small class="muted">{{ z.objekt }}</small>{% endif %}
+          </td>
+          <td class="num">{{ z.mon_kalt|eur }}</td>
+          <td class="num">{{ z.mon_nk|eur }}</td>
+          <td class="num hk">{{ z.mon_hk|eur }}</td>
+          <td class="num"><strong>{{ z.mon_ges|eur }}</strong></td>
+          <td class="num grp-j">{{ z.j_kalt|eur }}</td>
+          <td class="num grp-j">{{ z.j_nk|eur }}</td>
+          <td class="num hk grp-j">{{ z.j_hk|eur }}</td>
+          <td class="num grp-j"><strong>{{ z.j_ges|eur }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr class="summe">
+          <th class="col-m">Summe {{ g.name }}</th>
+          <th class="num">{{ g.m_kalt|eur }}</th>
+          <th class="num">{{ g.m_nk|eur }}</th>
+          <th class="num hk">{{ g.m_hk|eur }}</th>
+          <th class="num">{{ (g.m_kalt + g.m_nk + g.m_hk)|eur }}</th>
+          <th class="num grp-j">{{ g.s_kalt|eur }}</th>
+          <th class="num grp-j">{{ g.s_nk|eur }}</th>
+          <th class="num hk grp-j">{{ g.s_hk|eur }}</th>
+          <th class="num grp-j">{{ (g.s_kalt + g.s_nk + g.s_hk)|eur }}</th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+{% endfor %}
+
+<style>
+.vz-section { margin: 22px 0; page-break-inside: avoid; }
+.vz-section h3 { margin: 0 0 8px; }
+.vz-scroll { overflow-x: auto; background: var(--card); border-radius: 8px; border: 1px solid var(--border); }
+.vz-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.vz-table th, .vz-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.vz-table thead th { background: #f7f7f9; font-weight: 600; text-align: right; }
+.vz-table th.col-m, .vz-table td.col-m { text-align: left; min-width: 210px; }
+.vz-table td.col-m a.mieter-link { color: inherit; text-decoration: none; }
+.vz-table td.col-m a.mieter-link:hover { color: #1a4d8f; text-decoration: underline; }
+.vz-table .zr { font-size: 12px; font-weight: 400; white-space: nowrap; }
+.vz-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.vz-table th.grp { text-align: center; border-left: 2px solid var(--border); }
+.vz-table .grp-j { border-left: 2px solid var(--border); background: #fbfbfd; }
+.vz-table .hk { color: #b45309; }
+.vz-table thead th.hk { color: #b45309; }
+.vz-table tfoot th { border-top: 2px solid #333; background: #f0f0f3; font-weight: 700; }
+.vz-table tbody tr:hover { background: #fafbfd; }
+@media print {
+  header, nav, .toolbar, .no-print, .sidebar, .topbar, .demo-banner { display: none !important; }
+  .print-only { display: block !important; }
+  body { padding: 0; }
+  .vz-scroll { overflow: visible; border: none; }
+  .vz-table { font-size: 13px; }
+  .vz-table th, .vz-table td { padding: 7px 10px; }
+  .vz-table td.col-m strong { font-size: 16px; }
+  .vz-table .zr { font-size: 13px; }
+  @page { size: landscape; margin: 10mm; }
+}
+</style>
+{% endblock %}

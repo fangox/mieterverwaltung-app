@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Über die App – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Über die App</h2>
+</div>
+
+<div class="card" style="max-width:860px">
+  <p style="margin:0 0 6px;font-size:13px;color:var(--muted)">Version</p>
+  <p style="margin:0;font-size:20px;font-weight:700">{{ version }}</p>
+  {% if local_only %}
+    {% if neuere_version %}
+      <p class="hint" style="margin:10px 0 0">Neue Version <strong>{{ neuere_version }}</strong> verfügbar:
+        <a href="{{ releases_url }}" target="_blank" rel="noopener">herunterladen</a>.
+        Beim Update bleiben deine Daten erhalten, sie liegen getrennt von der App.</p>
+    {% else %}
+      <p class="hint" style="margin:10px 0 0">Die App schaut einmal am Tag nach, ob es eine neue Version gibt,
+        und zeigt dann oben einen Hinweis. Dabei werden keine Daten von dir übertragen.</p>
+    {% endif %}
+  {% endif %}
+</div>
+
+{% if local_only %}
+<div class="card" style="max-width:860px">
+  <h3 style="margin-top:0">Deine Daten</h3>
+  <p style="margin:0 0 8px">Alles liegt nur auf diesem Rechner, in diesem Ordner:</p>
+  <p><code style="word-break:break-all">{{ datenordner }}</code></p>
+  <p class="hint" style="margin:0">Zur Datensicherung kopierst du diesen Ordner, zum Beispiel per Time Machine
+    oder auf einen USB-Stick. Im Finder erreichst du ihn über „Gehe zu“ › „Gehe zum Ordner …“.</p>
+  {% if leer %}
+  <form method="post" action="{{ url_for('beispieldaten_laden') }}" style="margin-top:14px">
+    <button class="btn">Beispieldaten laden</button>
+    <span class="hint">Nur möglich, solange noch nichts angelegt ist.</span>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card" style="max-width:860px">
+  <h3 style="margin-top:0">Open Source und kostenlos</h3>
+  <p style="margin:0 0 8px">Die Mieterverwaltung ist freie Software unter der
+    <a href="https://www.gnu.org/licenses/agpl-3.0.de.html" target="_blank" rel="noopener">GNU AGPL&nbsp;3.0</a>.
+    Du darfst sie kostenlos nutzen, weitergeben und verändern. Wer sie verändert anbietet,
+    auch als Onlinedienst, muss den Quellcode ebenfalls offenlegen.</p>
+  <p style="margin:0 0 8px">Quellcode: <a href="{{ quellcode_url }}" target="_blank" rel="noopener">{{ quellcode_url }}</a></p>
+  {% if unterstuetzen_url %}
+  <p style="margin:12px 0 0">Wenn dir die App Arbeit abnimmt, freue ich mich über eine Unterstützung:</p>
+  <p style="margin:8px 0 0"><a class="btn btn-primary" href="{{ unterstuetzen_url }}" target="_blank" rel="noopener">Projekt unterstützen</a></p>
+  {% endif %}
+  <p class="hint" style="margin:12px 0 0">Die Software wird ohne Gewähr bereitgestellt. Steuerliche Auswertungen
+    wie die Anlage V sind eine Hilfe und ersetzen keine Steuerberatung.</p>
+</div>
+
+<div class="card" style="max-width:860px">
+  <h3 style="margin-top:0">Anpassungen gewünscht?</h3>
+  <p style="margin:0 0 8px">Dir fehlt eine Funktion, oder du möchtest die App an deine Abläufe anpassen lassen?
+    Der Entwickler übernimmt gern Erweiterungen und Anpassungen.</p>
+  <p style="margin:0">Ralf Fangmeier, fangox · software &amp; web services<br>
+    E-Mail: <a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a><br>
+    Telefon: <a href="tel:+4915751737131">+49 157 5173 7131</a></p>
+  <p class="hint" style="margin:10px 0 0">Fehler kannst du auch als Issue auf GitHub melden.</p>
+</div>
+
+{% endblock %}

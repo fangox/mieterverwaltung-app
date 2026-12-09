@@ -1,0 +1,37 @@
+{#  Inline-SVG-Icons, einfarbig (currentColor), 18x18.
+    Selbst gezeichnet, keine externe Icon-Lib (kein CDN, DSGVO).
+    Aufruf: {% import "_icons.html" as ic %}{{ ic.i('haus') }}  #}
+{% macro i(name, size=18) -%}
+{%- set p = {
+  'dashboard': '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  'zahlungen': '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+  'upload': '<path d="M12 16V4"/><path d="M8 8l4-4 4 4"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/>',
+  'scan': '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M3 12h18"/>',
+  'mandant': '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.1 2.7-5.2 6-5.2s6 2.1 6 5.2"/><path d="M16.5 5.2a3.2 3.2 0 0 1 0 6.1"/><path d="M18 14.2c2.1.6 3.5 2.2 3.5 4.3"/>',
+  'haus': '<path d="M3.5 10.5 12 4l8.5 6.5"/><path d="M5.5 9.6V19a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.6"/><path d="M10 20v-5.5h4V20"/>',
+  'einheiten': '<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2"/><path d="M10 21v-3h4v3"/>',
+  'mieter': '<circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/>',
+  'stellplatz': '<path d="M5 16.5h14"/><path d="M6.5 16.5v2M17.5 16.5v2"/><path d="M4.8 16.5v-3l1.7-4.2A1.6 1.6 0 0 1 8 8.2h8a1.6 1.6 0 0 1 1.5 1.1l1.7 4.2v3z"/><path d="M7 13h2M15 13h2"/>',
+  'leerstand': '<path d="M3.5 10.5 12 4l8.5 6.5"/><path d="M5.5 9.6V19a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.6"/><path d="M9.5 13.5h5M12 11v5" stroke-dasharray="2.2 2"/>',
+  'statistik': '<path d="M4 20h16"/><rect x="5.5" y="12" width="3.4" height="6" rx=".8"/><rect x="10.8" y="8" width="3.4" height="10" rx=".8"/><rect x="16.1" y="4.5" width="3.4" height="13.5" rx=".8"/>',
+  'vorauszahlung': '<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/><path d="M14.5 14h-4a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3h-4"/>',
+  'nk': '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h2M13.5 12h2M8.5 16h2M13.5 16h2"/>',
+  'heizkosten': '<path d="M12 3.5c2.6 3 3.9 5.2 3.9 6.8a3.9 3.9 0 0 1-7.8 0c0-1.6 1.3-3.8 3.9-6.8Z"/><path d="M6.5 14.5v6M10.5 15.5v5M13.5 15.5v5M17.5 14.5v6"/>',
+  'vv': '<path d="M6 3h8l4 4v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4"/><path d="M8.5 12.5h7M8.5 16h4"/>',
+  'belege': '<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2.2h8a1.5 1.5 0 0 1 1.5 1.5v8.8A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5Z"/>',
+  'datev': '<path d="M6 3h8l4 4v6"/><path d="M14 3v4h4"/><path d="M5 20V4a1 1 0 0 1 1-1"/><path d="M5 20h6"/><path d="M14 18h7"/><path d="M18 15l3 3-3 3"/>',
+  'mieterhoehung': '<path d="M4 17.5 9.5 12l3.5 3.5L20 8.5"/><path d="M15 8.5h5v5"/><path d="M4 20.5h16"/>',
+  'zaehler': '<rect x="4" y="3.5" width="16" height="17" rx="2"/><rect x="7" y="6.5" width="10" height="5" rx="1"/><path d="M9 9h1M11.5 9h1M14 9h1"/><circle cx="9" cy="16" r="1.3"/><circle cx="15" cy="16" r="1.3"/>',
+  'vorgang': '<path d="M9 4.5h6a1 1 0 0 1 1 1V7H8V5.5a1 1 0 0 1 1-1Z"/><path d="M16 6h2a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 18 20H6a1.5 1.5 0 0 1-1.5-1.5v-11A1.5 1.5 0 0 1 6 6h2"/><path d="m8.8 12.4 1.7 1.7 3.7-3.7"/><path d="M8.8 17h6.4"/>',
+  'dokument': '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4"/><path d="M9 12.5h6M9 16h4"/>',
+  'suche': '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l4.5 4.5"/>',
+  'mail': '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
+  'info': '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+  'logout': '<path d="M14 5.5V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1.5"/><path d="M9.5 12H21"/><path d="M18 9l3 3-3 3"/>',
+  'finanzen': '<path d="M3.5 10.5 12 4l8.5 6.5"/><path d="M5.5 9.6V20h13V9.6"/><path d="M12 12v5M9.6 13.4a2.4 2.4 0 0 1 4.8 0M9.6 15.6a2.4 2.4 0 0 0 4.8 0"/>',
+  'darlehen': '<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19"/><circle cx="12" cy="14.5" r="2.2"/><path d="M6 14.5h1.5M16.5 14.5H18"/>'
+} -%}
+<svg class="ic" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"
+     aria-hidden="true" focusable="false">{{ p.get(name, '')|safe }}</svg>
+{%- endmacro %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Verfahrensdokumentation{% endblock %}
+
+{% block content %}
+<div class="toolbar no-print">
+  <h2>Verfahrensdokumentation</h2>
+  <span style="margin-left:auto; display:flex; gap:8px;">
+    <button class="btn btn-small" onclick="window.print()">Drucken</button>
+    <a class="btn btn-small" href="{{ url_for('datev_seite') }}">← DATEV</a>
+  </span>
+</div>
+
+<p class="hint no-print">
+  Wer Papierbelege scannt und die Originale wegwirft („ersetzendes Scannen“), muss dem
+  Finanzamt beschreiben können, wie das abläuft. Genau das ist dieses Dokument.
+  Es beschreibt den Stand dieser Installation — bitte prüfen, ergänzen, ausdrucken und
+  zu den Steuerunterlagen legen. Es ist keine Rechtsberatung.
+</p>
+
+<div class="doku">
+  <h1>Verfahrensdokumentation zur digitalen Belegerfassung</h1>
+  <p class="stand">Stand: {{ heute.strftime('%d.%m.%Y') }} · erstellt aus der laufenden
+    Konfiguration der Mietverwaltung</p>
+
+  <h2>1. Geltungsbereich</h2>
+  <p>Diese Dokumentation beschreibt die Erfassung, Verarbeitung und Aufbewahrung von
+    Eingangsbelegen für die Einkünfte aus Vermietung und Verpachtung (§ 21 EStG)
+    folgender Beteiligter:</p>
+  <ul>
+    {% for m in mandanten %}
+      <li>{{ m.name }}{% if m.steuernummer %}, Steuernummer {{ m.steuernummer }}{% endif %}</li>
+    {% else %}
+      <li>— noch kein Mandant angelegt —</li>
+    {% endfor %}
+  </ul>
+
+  <h2>2. Eingang der Belege</h2>
+  <p>Belege erreichen das Unternehmen auf zwei Wegen:</p>
+  <ul>
+    <li><strong>Papier:</strong> Der Beleg wird mit einem Dokumentenscanner erfasst. Die
+      Scandatei wird im Ordner <code>{{ cfg.scan_ordner }}</code> abgelegt und von dort
+      in die Mietverwaltung eingelesen.</li>
+    <li><strong>Digital:</strong> Per E-Mail oder Download erhaltene Rechnungen (PDF)
+      werden unverändert über die Upload-Funktion eingelesen.</li>
+  </ul>
+  <p>Zugelassene Formate: PDF, JPG, PNG, TIFF, HEIC. Farbtiefe und Auflösung ergeben sich
+    aus der Scannereinstellung; farbliche Hervorhebungen auf dem Original (z. B. Skonto-
+    Vermerke) werden farbig erfasst.</p>
+
+  <h2>3. Identifikation und Indizierung</h2>
+  <p>Jeder Beleg erhält beim Einlesen automatisch eine <strong>fortlaufende Belegnummer</strong>
+    im Format <code>JJJJ-NNNNN</code>, getrennt je Kalenderjahr und ohne Lücken.
+    Aus dem Belegtext werden Belegdatum, Bruttobetrag, Lieferant und Rechnungsnummer
+    vorgeschlagen; die Werte werden vor der Übernahme am Bildschirm geprüft und
+    bestätigt. Verwendete Texterkennung:</p>
+  <ul>
+    <li>Auslesen der Textebene durchsuchbarer PDF-Dateien
+      ({{ 'verfügbar' if ocr.pdftotext else 'auf diesem System nicht verfügbar' }})</li>
+    <li>Optische Zeichenerkennung des Betriebssystems für Bilddateien und PDF ohne
+      Textebene ({{ 'verfügbar' if ocr.vision else 'auf diesem System nicht verfügbar' }})</li>
+  </ul>
+  <p>Die Texterkennung läuft vollständig auf dem lokalen Rechner. Belege werden zu keinem
+    Zeitpunkt an Dritte oder an einen Onlinedienst übertragen.</p>
+
+  <h2>4. Unveränderbarkeit</h2>
+  <p>Nach dem Einlesen wird die Datei unverändert in das Belegarchiv übernommen
+    (Verzeichnis <code>belege/&lt;Jahr&gt;/</code>) und schreibgeschützt gesetzt. Über den
+    gesamten Dateiinhalt wird ein <strong>SHA-256-Prüfwert</strong> gebildet und
+    gespeichert. Bei jedem Aufruf des Belegarchivs wird der Prüfwert neu berechnet und
+    verglichen; eine Abweichung wird angezeigt.</p>
+  <p>Änderungen an den erfassten Belegdaten werden mit Zeitpunkt, Feld, altem und neuem
+    Wert protokolliert (Belegjournal). Das Protokoll kann nicht bearbeitet werden.</p>
+
+  <h2>5. Stornierung</h2>
+  <p>Belege können nicht gelöscht werden. Ein fehlerhaft erfasster Beleg wird unter
+    Angabe eines Grundes storniert; Belegnummer und Datei bleiben erhalten, der Beleg
+    fällt aus Auswertung und Export heraus. Damit bleibt die Nummernfolge lückenlos und
+    jeder Vorgang nachvollziehbar.</p>
+
+  <h2>6. Zuordnung zu Buchungen</h2>
+  <p>Jeder Beleg wird mit der zugehörigen Kontobewegung aus dem elektronischen
+    Kontoauszug verknüpft. Die Software schlägt betragsgleiche Buchungen im zeitlichen
+    Umfeld des Belegdatums vor; die Zuordnung bestätigt der Anwender. Mehrfachzuordnungen
+    sind möglich (Sammelrechnung, Ratenzahlung). Der Bearbeitungsstand ist jederzeit
+    einsehbar: die Auswertung weist aus, wie viele Werbungskosten-Buchungen noch keinen
+    Beleg haben.</p>
+
+  <h2>7. Aufbewahrung und Sicherung</h2>
+  <p>Belege werden <strong>zehn Jahre</strong> aufbewahrt. Das Belegarchiv liegt im
+    Datenverzeichnis der Anwendung. Von der Datenbank werden bei jedem Programmstart
+    automatisch Sicherungskopien erzeugt (die letzten 30 Stände). Die Belegdateien selbst
+    sind Teil der regelmäßigen Datensicherung des Rechners.</p>
+  <p class="hinweis">Zu prüfen und hier zu ergänzen: auf welchem Medium die Sicherung
+    liegt, in welchem Abstand sie erfolgt und wer sie kontrolliert.</p>
+
+  <h2>8. Weitergabe an die steuerliche Beratung</h2>
+  <p>Für die Kanzlei werden zwei Dateien erzeugt: ein Buchungsstapel im DATEV-Format
+    (Version 700, Formatkategorie 21) sowie ein Belegarchiv als ZIP mit Inhaltsverzeichnis
+    <code>document.xml</code> für DATEV Unternehmen online. Jede Buchungszeile enthält den
+    Beleglink zum zugehörigen Belegbild. Jeder Export wird mit Zeitpunkt, Umfang und
+    Prüfwert protokolliert.</p>
+  <p>Berater- und Mandantennummer werden je Beteiligtem geführt, da jeder Eigentümer
+    steuerlich eigenständig ist.</p>
+
+  <h2>9. Verantwortlichkeit</h2>
+  <p class="hinweis">Zu ergänzen: wer die Belege erfasst, wer die Zuordnung prüft und wer
+    diese Verfahrensdokumentation bei Änderungen fortschreibt.</p>
+
+  <h2>10. Bestand</h2>
+  <p>Erfasste Belege insgesamt: {{ stand.n }}{% if stand.seit %}, ältester Eintrag vom
+    {{ stand.seit[:10] }}{% endif %}.</p>
+</div>
+
+<style>
+.doku { max-width:820px; line-height:1.6; }
+.doku h1 { font-size:22px; margin-bottom:4px; }
+.doku h2 { font-size:16px; margin-top:24px; }
+.doku .stand { color:var(--muted); font-size:13px; margin-top:0; }
+.doku .hinweis { background:rgba(255,193,7,.15); padding:8px 10px; border-radius:6px;
+  font-size:14px; }
+.doku code { font-size:13px; }
+@media print {
+  .no-print, .side-nav, .nav-open, .brand, header, nav { display:none !important; }
+  .doku { max-width:none; }
+}
+</style>
+{% endblock %}

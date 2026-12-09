@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Liegenschaften – Mietverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Liegenschaften</h2>
+</div>
+
+{% if liegenschaften %}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Adresse</th>
+      <th class="r">Mieter</th>
+      <th class="r">Gesamt-qm</th>
+      <th class="r">NK-Abrechnungen</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for l in liegenschaften %}
+    <tr>
+      <td><strong>{{ l.name }}</strong></td>
+      <td>{{ l.adresse or '<span class="muted">—</span>'|safe }}</td>
+      <td class="r">{{ l.n_mieter }}</td>
+      <td class="r">{{ l.gesamt_qm|eur if l.gesamt_qm else '—' }} {% if l.gesamt_qm %}m²{% endif %}</td>
+      <td class="r">{{ l.n_nk_jahre or '—' }}</td>
+      <td>
+        <a class="btn btn-small" href="{{ url_for('liegenschaft_edit', lg_id=l.id) }}">bearbeiten</a>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  {{ ic.i('haus', 30) }}
+  <h3>Noch keine Liegenschaft angelegt</h3>
+  <p>Die Liegenschaft ist die Klammer um Wohneinheiten, Mieter und Abrechnungen.
+     Leg sie unten an, danach folgen die Einheiten.</p>
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:24px; max-width:480px;">
+  <h3>Neue Liegenschaft anlegen</h3>
+  <form method="post" action="{{ url_for('liegenschaft_neu') }}">
+    <div class="grid2" style="margin-bottom:12px">
+      <label>Name *
+        <input name="name" required placeholder="z.B. Lindenstraße 12/12a">
+      </label>
+      <label>Adresse
+        <input name="adresse" placeholder="Straße, PLZ Ort">
+      </label>
+    </div>
+    <label>Notiz
+      <textarea name="notiz" rows="2"></textarea>
+    </label>
+    <div class="actions">
+      <button class="btn btn-primary">+ Anlegen</button>
+    </div>
+  </form>
+</div>
+
+{% endblock %}
