@@ -38,7 +38,11 @@ notary_pruefen() {
 }
 notarisieren() {
     echo "== Notarisieren (dauert einige Minuten) =="
-    xcrun notarytool submit "$1" --keychain-profile "$NOTARY" --wait | tee /dev/stderr | grep -q 'status: Accepted' \
+    local aus
+    aus=$(xcrun notarytool submit "$1" --keychain-profile "$NOTARY" --wait 2>&1) || true
+    printf '%s\n' "$aus"
+    # nicht per "| grep -q": das schliesst die Pipe frueh, pipefail meldet dann Fehler trotz Accepted
+    [[ "$aus" == *"status: Accepted"* ]] \
         || { echo "Abbruch: Apple hat $1 nicht angenommen (Log: xcrun notarytool log <id> --keychain-profile $NOTARY)." >&2; exit 1; }
     xcrun stapler staple "$1"
     spctl --assess --type open --context context:primary-signature --verbose "$1"
