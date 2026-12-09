@@ -25,9 +25,17 @@ App am Ende. Ohne Installation geht es mit `…-windows-x64.zip`: erst „Alle e
 Windows-Rechnern mit ARM-Prozessor läuft die App über die x64-Emulation; der erste Start
 dauert dort bis zu einer Minute. Die Verwaltung öffnet sich im Browser,
 das Symbol im Infobereich der Taskleiste öffnet sie wieder oder beendet sie. Die
-Windows-Version ist noch nicht signiert: Beim ersten Start zeigt Windows „Der Computer
-wurde durch Windows geschützt“. Über „Weitere Informationen“ → „Trotzdem ausführen“ startest
-du sie.
+Windows-Version ist noch nicht signiert, darum warnt Windows zweimal:
+
+1. Edge beim Download („wird häufig nicht heruntergeladen“): `edge://downloads` öffnen, beim
+   Eintrag „Beibehalten“ wählen, im Warnfenster den Pfeil am Knopf „Löschen“ aufklappen und
+   „Trotzdem beibehalten“ wählen. Nicht „Diese App als sicher melden“, das ist nur ein
+   Meldeformular an Microsoft.
+2. Beim Start („Der Computer wurde durch Windows geschützt“): „Weitere Informationen“ →
+   „Trotzdem ausführen“.
+
+Die App läuft weiter, wenn du das Browserfenster schließt. Wieder öffnen oder beenden über das
+Hausicon im Infobereich unten rechts (eventuell hinter dem Pfeil ^), Rechtsklick.
 
 Beim ersten Start ist alles leer. Zum Ausprobieren kannst du Beispieldaten laden.
 
