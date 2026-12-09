@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Suche{% if q %}: {{ q }}{% endif %} – Mieterverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Suche</h2>
+  <form method="get" action="{{ url_for('suche') }}" class="inline">
+    <input type="search" name="q" value="{{ q }}" autofocus
+           placeholder="Mieter, Liegenschaft, Beleg, Zahlung …" style="min-width:280px">
+    <button class="btn btn-primary" type="submit">Suchen</button>
+  </form>
+</div>
+
+{% if q and not zu_kurz %}
+  <p class="hint" style="margin:-8px 0 18px">
+    {{ n_gesamt }} Treffer für <strong>{{ q }}</strong>
+    <span class="muted">· sucht über alle Liegenschaften, unabhängig vom eingestellten Filter</span>
+  </p>
+{% endif %}
+
+{% if zu_kurz %}
+  <div class="empty-state">
+    {{ ic.i('suche', 30) }}
+    <h3>Bitte mindestens zwei Zeichen</h3>
+    <p>Kürzere Eingaben treffen zu viel, um nützlich zu sein.</p>
+  </div>
+{% elif not q %}
+  <div class="empty-state">
+    {{ ic.i('suche', 30) }}
+    <h3>Wonach suchst du?</h3>
+    <p>Durchsucht Mieter (auch Aliasnamen, E-Mail, Telefon, IBAN), Liegenschaften,
+       Wohneinheiten, Vorgänge, Dokumente, Zähler, Belege (Nummer, Lieferant, Rechnungsnummer)
+       und Zahlungen (Absender, Verwendungszweck).</p>
+  </div>
+{% elif not gruppen %}
+  <div class="empty-state">
+    {{ ic.i('suche', 30) }}
+    <h3>Nichts gefunden zu „{{ q }}“</h3>
+    <p>Versuch es mit einem Teil des Namens, einer Belegnummer oder einem Stück
+       aus dem Verwendungszweck.</p>
+  </div>
+{% else %}
+  {% for g in gruppen %}
+  <section class="tref-gruppe">
+    <h3>{{ ic.i(g.icon) }} {{ g.titel }} <span class="n">({{ g.treffer|length }}{% if g.treffer|length == limit %}+{% endif %})</span></h3>
+    <table class="list">
+      <tbody>
+        {% for t in g.treffer %}
+        <tr>
+          <td><a href="{{ t.url }}">{{ t.titel }}</a>
+            {% if t.sub %}<br><span class="hint">{{ t.sub }}</span>{% endif %}
+          </td>
+          <td class="r nowrap"><a href="{{ t.url }}">öffnen</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endfor %}
+{% endif %}
+
+{% endblock %}

@@ -30,6 +30,30 @@
   {% endif %}
 </div>
 
+{# Mehrere Liegenschaften gleichzeitig auswaehlen (anklickbarer Filter). #}
+{% set lg_aktiv_set = aktive_liegenschaften if aktive_liegenschaften else ([aktive_liegenschaft] if aktive_liegenschaft else []) %}
+{% if alle_liegenschaften|length > 1 %}
+<div class="lg-chips card">
+  <span class="lg-chips-label">Objekte:</span>
+  <form method="post" action="{{ url_for('liegenschaften_filter') }}" style="display:contents">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    {% for l in alle_liegenschaften %}
+    <label class="chip {% if l in lg_aktiv_set %}chip-on{% endif %}">
+      <input type="checkbox" name="lg" value="{{ l }}" {% if l in lg_aktiv_set %}checked{% endif %}
+             onchange="this.form.submit()"> {{ l }}
+    </label>
+    {% endfor %}
+    <noscript><button type="submit" class="btn btn-small">Anwenden</button></noscript>
+  </form>
+  {% if lg_aktiv_set %}
+  <form method="post" action="{{ url_for('liegenschaften_filter') }}" style="display:contents">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button class="chip chip-reset" title="Filter aufheben, alle anzeigen">× Alle</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
+
 {% if offene.forderungen or offene.rueckzahlungen %}
 <style>
   .op-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 20px; }
@@ -90,6 +114,35 @@
     {% else %}<p class="muted" style="margin:0">nichts offen</p>{% endif %}
   </div>
 </div>
+{% endif %}
+
+{% if kommend %}
+<section class="card no-print" style="margin-bottom:20px">
+  <h3>Kommende Mietänderungen <span class="muted" style="font-weight:400;font-size:12px">
+    · Konditionen mit künftigem Gültigkeitsdatum</span></h3>
+  <table class="list">
+    <thead>
+      <tr><th>Mieter</th><th>Ab</th><th>Art</th><th class="r">Kalt bisher</th>
+          <th class="r">Kalt neu</th><th class="r">Änderung</th><th class="r">Warm neu</th></tr>
+    </thead>
+    <tbody>
+      {% for k in kommend %}
+      <tr>
+        <td><a href="{{ url_for('mieter_edit', mieter_id=k.mid) }}">{{ k.name|nnvn }}</a>
+          {% if k.wohnung %}<br><span class="hint">{{ k.wohnung }}</span>{% endif %}
+        </td>
+        <td class="nowrap">{{ k.ab|dedeu }}</td>
+        <td><span class="badge">{{ vertragsarten.get(k.vertragsart or 'unbefristet', '—') }}</span></td>
+        <td class="r nowrap">{{ k.alt|eur }} €</td>
+        <td class="r nowrap"><strong>{{ k.neu|eur }} €</strong></td>
+        <td class="r nowrap" style="color: {{ 'var(--ok)' if k.diff > 0 else ('var(--warn)' if k.diff < 0 else 'inherit') }}">
+          {{ '+' if k.diff > 0 }}{{ k.diff|eur }} €</td>
+        <td class="r nowrap">{{ k.warm|eur }} €</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
 {% endif %}
 
 {% if not matrix %}

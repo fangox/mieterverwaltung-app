@@ -20,6 +20,7 @@ from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
                    url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import anschreiben as anschr
 import belege
 import datev
 import db
@@ -251,6 +252,9 @@ def _account_expires(created_str: str, expires_str: str = None) -> date | None:
 # gehoeren (Live-Sandbox, Desktop-App). Kein Konto darf so heissen, sonst
 # teilte es sich die Ordner mit der oeffentlichen Sandbox.
 RESERVIERTE_KENNUNGEN = {"preview", "lokal"}
+# Unterordner von data/, die je Demo-Konto einen eigenen Ordner haben und beim
+# Ablauf/Aufraeumen mitgeloescht werden.
+KONTO_ORDNER = ("belege", "briefe", "dokumente")
 
 
 def _kennung(username: str) -> str:
@@ -272,7 +276,7 @@ def _delete_user_data(uname: str) -> None:
         except FileNotFoundError:
             pass
     if safe not in RESERVIERTE_KENNUNGEN:
-        for sub in ("belege", "briefe"):
+        for sub in KONTO_ORDNER:
             shutil.rmtree(DATA_DIR / sub / safe, ignore_errors=True)
 
 
@@ -302,7 +306,7 @@ def _purge_orphans(cfg: dict) -> list[str]:
         if name not in known:
             f.unlink()
             removed.append(f.name)
-    for sub in ("belege", "briefe"):
+    for sub in KONTO_ORDNER:
         base = DATA_DIR / sub
         if not base.is_dir():
             continue
@@ -355,6 +359,10 @@ def _beleg_archiv_setzen(kennung: str) -> None:
     if not LOCAL_ONLY:
         global BRIEFE_DIR
         BRIEFE_DIR = DATA_DIR / "briefe" / safe
+    # Dokumentenablage (Mietvertraege usw.): immer unter data/, je Konto getrennt;
+    # in der Desktop-App liegt DATA_DIR im Datenordner des Nutzers.
+    global DOKUMENTE_DIR
+    DOKUMENTE_DIR = DATA_DIR / "dokumente" / safe
 
 
 def _user_db_path(username: str) -> Path:
@@ -702,6 +710,7 @@ def cron_reset_demo():
     _seed.seed(DATA_DIR / "preview.db")
     _seed.seed(DATA_DIR / "demo.db")
     shutil.rmtree(DATA_DIR / "belege" / "preview", ignore_errors=True)
+    shutil.rmtree(DATA_DIR / "dokumente" / "preview", ignore_errors=True)
     (DATA_DIR / "last_reset.txt").write_text(str(time.time()))
     try:
         _sandbox_lock_file().unlink()
@@ -1034,6 +1043,13 @@ def _aktive_liegenschaft() -> str | None:
 def _sichtbare_liegenschaften() -> list[str] | None:
     """Namen der im aktuellen Kontext sichtbaren Liegenschaften.
     None = keine Einschraenkung (alle Mandanten, keine Liegenschaft gewaehlt)."""
+    # Mehrfachauswahl (Dashboard-Filter) hat Vorrang, auf den Kontext beschraenkt.
+    mehr = session.get("aktive_liegenschaften")
+    if mehr:
+        kontext = _liegenschaften_im_kontext()
+        sel = [n for n in mehr if n in kontext]
+        if sel:
+            return sel
     lg = _aktive_liegenschaft()
     if lg:
         return [lg]
@@ -1094,6 +1110,7 @@ def _inject_liegenschaft_kontext():
         mandanten, akt_m = [], None
     return {
         "aktive_liegenschaft": session.get("aktive_liegenschaft"),
+        "aktive_liegenschaften": session.get("aktive_liegenschaften") or [],
         "alle_liegenschaften": namen,
         "alle_mandanten": mandanten,
         "aktiver_mandant": akt_m,
@@ -1332,6 +1349,8 @@ def beispieldaten_laden():
 def liegenschaft_wechseln():
     name = (request.form.get("name") or "").strip()
     naechste = _sicheres_ziel(request.form.get("next"), url_for("dashboard"))
+    # Einzelauswahl und Mehrfachauswahl schliessen sich gegenseitig aus.
+    session.pop("aktive_liegenschaften", None)
     if name and name in _liegenschaften_im_kontext():
         session["aktive_liegenschaft"] = name
     else:
@@ -1339,11 +1358,30 @@ def liegenschaft_wechseln():
     return redirect(naechste)
 
 
+@app.route("/liegenschaften/filter", methods=["POST"])
+def liegenschaften_filter():
+    """Mehrere Liegenschaften gleichzeitig auswaehlen (Dashboard-Filter).
+    Leere oder vollstaendige Auswahl = keine Einschraenkung (alle)."""
+    namen = request.form.getlist("lg")
+    kontext = _liegenschaften_im_kontext()
+    sel = [n for n in namen if n in kontext]
+    naechste = _sicheres_ziel(request.form.get("next"), url_for("dashboard"))
+    # Einzelauswahl verwerfen, damit sich beide nicht widersprechen.
+    session.pop("aktive_liegenschaft", None)
+    if sel and len(sel) < len(kontext):
+        session["aktive_liegenschaften"] = sel
+    else:
+        session.pop("aktive_liegenschaften", None)
+    return redirect(naechste)
+
+
 @app.route("/mandant/wechseln", methods=["POST"])
 def mandant_wechseln():
     raw = (request.form.get("id") or "").strip()
     naechste = _sicheres_ziel(request.form.get("next"), url_for("dashboard"))
+    # Beim Mandantenwechsel die Liegenschaftsauswahl verwerfen.
     session.pop("aktive_liegenschaft", None)
+    session.pop("aktive_liegenschaften", None)
     if raw.isdigit() and _mandant_existiert(int(raw)):
         session["aktiver_mandant"] = int(raw)
     else:
@@ -1446,6 +1484,55 @@ def clean_str(value: str | None) -> str | None:
     if not s or s.lower() == "none":
         return None
     return s
+
+
+def _zahl_oder_none(value: str | None) -> float | None:
+    """Formularzahl (deutsch oder mit Punkt); leer oder unlesbar = None."""
+    s = (value or "").strip()
+    if not s:
+        return None
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _zahl_oder_0(value: str | None) -> float:
+    return _zahl_oder_none(value) or 0.0
+
+
+EINHEIT_TYPEN = ("wohnung", "gewerbe", "sonstige")
+
+VERTRAGSARTEN = {
+    "unbefristet": "Unbefristet",
+    "befristet":   "Befristet (Zeitmietvertrag)",
+    "index":       "Indexmiete",
+    "staffel":     "Staffelmiete",
+}
+ANREDEN = {"": "ohne", "frau": "Frau", "herr": "Herr", "familie": "Familie"}
+SPRACHEN = {"de": "deutsch", "de_en": "deutsch + englisch"}
+
+
+def _mieter_stammdaten_speichern(c, mieter_id: int, f) -> None:
+    """Vertragsart, Anrede, Briefsprache und Zaehlernummern eines Mieters.
+    Eigenes UPDATE, damit die gewachsenen INSERT/UPDATE-Listen nicht wachsen."""
+    anrede = (f.get("anrede") or "").strip().lower()
+    c.execute("""UPDATE mieter SET vertragsart=?, anrede=?, sprache=?,
+                                   stromzaehler_nr=?, wasserzaehler_nr=?
+                 WHERE id=?""",
+              (f.get("vertragsart") if f.get("vertragsart") in VERTRAGSARTEN else "unbefristet",
+               anrede if anrede in ANREDEN and anrede else None,
+               f.get("sprache") if f.get("sprache") in SPRACHEN else "de",
+               (clean_str(f.get("stromzaehler_nr")) or "")[:40] or None,
+               (clean_str(f.get("wasserzaehler_nr")) or "")[:40] or None,
+               mieter_id))
+
+
+def _einheit_typ(value: str | None) -> str:
+    v = (value or "").strip()
+    return v if v in EINHEIT_TYPEN else "wohnung"
 
 
 _MIET_PATTERN = re.compile(
@@ -2101,10 +2188,37 @@ def dashboard():
         "summe_forderungen": round(sum(i["betrag"] for i in forderungen), 2),
         "summe_rueckzahlungen": round(sum(i["betrag"] for i in rueckzahlungen), 2),
     }
+    # Kuenftige Konditionen: Staffelstufen und angekuendigte Erhoehungen, die
+    # sonst nirgends sichtbar sind, bis sie greifen.
+    heute_iso = date.today().isoformat()
+    lg_sql3, lg_p3 = _lg_bedingung_id("m.liegenschaft_id")
+    with db.conn() as c:
+        kommend_rows = c.execute(f"""
+            SELECT k.gueltig_ab, k.kaltmiete, k.nk_vorauszahlung, k.hk_vorauszahlung,
+                   m.id AS mid, m.name, m.vertragsart, we.bezeichnung AS wohnung
+            FROM kondition k
+            JOIN mieter m ON m.id = k.mieter_id
+            LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id
+            WHERE k.gueltig_ab > ? AND m.aktiv = 1{lg_sql3}
+            ORDER BY k.gueltig_ab, m.name
+        """, [heute_iso] + lg_p3).fetchall()
+        kommend = []
+        for r in kommend_rows:
+            jetzt = _aktuelle_kondition(c, r["mid"], heute_iso)
+            alt_kalt = (jetzt["kaltmiete"] if jetzt else 0) or 0
+            neu_kalt = r["kaltmiete"] or 0
+            kommend.append({
+                "mid": r["mid"], "name": r["name"], "wohnung": r["wohnung"],
+                "ab": r["gueltig_ab"], "vertragsart": r["vertragsart"],
+                "alt": round(alt_kalt, 2), "neu": round(neu_kalt, 2),
+                "diff": round(neu_kalt - alt_kalt, 2),
+                "warm": round(neu_kalt + (r["nk_vorauszahlung"] or 0)
+                              + (r["hk_vorauszahlung"] or 0), 2),
+            })
     return render_template("dashboard.html", monate=monate, matrix=matrix,
                            anzahl=anzahl, n_unzugeordnet=n_unzugeordnet,
                            status_filter=status_filter, n_versteckt=n_versteckt,
-                           offene=offene)
+                           offene=offene, kommend=kommend, vertragsarten=VERTRAGSARTEN)
 
 
 @app.route("/nk/abrechnung/<int:abr_id>/erledigt", methods=["POST"])
@@ -2280,26 +2394,33 @@ def wohneinheiten():
             action = request.form.get("action", "")
             if action == "neu":
                 c.execute("""
-                    INSERT INTO wohneinheit (liegenschaft, bezeichnung, etage, qm, notiz)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO wohneinheit (liegenschaft, bezeichnung, etage, qm, notiz,
+                                             zimmer, einheit_typ, ausstattung)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     request.form.get("liegenschaft", "").strip(),
                     request.form.get("bezeichnung", "").strip(),
                     clean_str(request.form.get("etage")),
-                    float(request.form.get("qm") or 0),
+                    _zahl_oder_0(request.form.get("qm")),
                     clean_str(request.form.get("notiz")),
+                    _zahl_oder_none(request.form.get("zimmer")),
+                    _einheit_typ(request.form.get("einheit_typ")),
+                    clean_str(request.form.get("ausstattung")),
                 ))
                 flash("Wohneinheit angelegt.", "ok")
             elif action == "save":
                 we_id = int(request.form["we_id"])
                 c.execute("""
-                    UPDATE wohneinheit SET bezeichnung=?, etage=?, qm=?, notiz=?
+                    UPDATE wohneinheit SET bezeichnung=?, etage=?, qm=?, notiz=?,
+                                           zimmer=?, einheit_typ=?
                     WHERE id=?
                 """, (
                     request.form.get("bezeichnung", "").strip(),
                     clean_str(request.form.get("etage")),
-                    float(request.form.get("qm") or 0),
+                    _zahl_oder_0(request.form.get("qm")),
                     clean_str(request.form.get("notiz")),
+                    _zahl_oder_none(request.form.get("zimmer")),
+                    _einheit_typ(request.form.get("einheit_typ")),
                     we_id,
                 ))
                 flash("Wohneinheit gespeichert.", "ok")
@@ -2342,7 +2463,925 @@ def wohneinheiten():
             gruppen.setdefault(we["liegenschaft"], []).append(we_d)
 
     return render_template("wohneinheiten.html", gruppen=gruppen,
-                           liegenschaften=liegenschaften_namen)
+                           liegenschaften=liegenschaften_namen,
+                           einheit_typen=EINHEIT_TYPEN)
+
+
+# ---------- Leerstand ----------
+
+@app.route("/leerstand")
+def leerstand():
+    """Wohneinheiten mit/ohne laufendes Mietverhaeltnis, gruppiert nach Liegenschaft.
+
+    Leerstand = keine Mieterzeile, deren Zeitraum heute einschliesst. Bei einer
+    leeren Einheit interessiert zusaetzlich, seit wann sie leer steht (juengstes
+    mietende) und was sie zuletzt gebracht hat."""
+    heute = date.today().isoformat()
+    we_sql, we_p = _lg_bedingung_id("liegenschaft_id")
+    with db.conn() as c:
+        gruppen: dict[str, list] = {}
+        n_leer = n_gesamt = 0
+        qm_leer = miete_entgangen = 0.0
+        for d in _einheiten_mit_belegung(c, we_sql, we_p):
+            historie = d["historie"]
+            aktuell = d["aktueller_mieter"]
+            n_gesamt += 1
+            if aktuell is None:
+                n_leer += 1
+                qm_leer += d.get("qm") or 0
+                # Vormieter = zuletzt ausgezogen; dessen letzte Kondition zeigt,
+                # was die Einheit zuletzt eingebracht hat.
+                vor = max((h for h in historie if h["mietende"]),
+                          key=lambda h: h["mietende"], default=None)
+                d["vormieter"] = vor
+                d["leer_seit"] = vor["mietende"] if vor else None
+                if vor:
+                    k = _aktuelle_kondition(c, vor["id"], vor["mietende"])
+                    letzte = (k["kaltmiete"] or 0) if k else 0
+                    d["letzte_kaltmiete"] = letzte
+                    miete_entgangen += letzte
+            else:
+                k = _aktuelle_kondition(c, aktuell["id"], heute)
+                d["kaltmiete"] = (k["kaltmiete"] or 0) if k else 0
+            gruppen.setdefault(d["liegenschaft"], []).append(d)
+
+    summe = {
+        "n_leer": n_leer, "n_gesamt": n_gesamt,
+        "n_vermietet": n_gesamt - n_leer,
+        "qm_leer": round(qm_leer, 2),
+        "entgangen": round(miete_entgangen, 2),
+        "quote": round(100.0 * (n_gesamt - n_leer) / n_gesamt, 1) if n_gesamt else 0.0,
+    }
+    return render_template("leerstand.html", gruppen=gruppen, summe=summe, heute=heute)
+
+
+# ---------- Vorgaenge ----------
+#
+# Vorgaenge halten fest, was an einem Objekt ansteht (Reparatur, Wartung,
+# Mieterwechsel). Bezug: Liegenschaft, Wohneinheit und/oder Mieter.
+
+VORGANG_KATEGORIEN = ["Reparatur", "Wartung", "Verwaltung", "Mieterwechsel",
+                      "Versicherung", "Sonstiges"]
+VORGANG_STATUS = {"offen": "offen", "laeuft": "in Arbeit", "erledigt": "erledigt"}
+_DATUM_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _datum_oder_none(value: str | None) -> str | None:
+    """ISO-Datum aus einem Formularfeld, sonst None (kein Freitext in Datumsspalten)."""
+    v = (value or "").strip()
+    if not _DATUM_RE.fullmatch(v):
+        return None
+    try:
+        date.fromisoformat(v)
+    except ValueError:
+        return None
+    return v
+
+
+def _ziel_felder(c, form) -> dict:
+    """Liest die drei moeglichen Bezugspunkte (Liegenschaft/Einheit/Mieter).
+    Nicht existierende IDs werden verworfen (sonst Fremdschluesselfehler)."""
+    out = {}
+    for feld, tab in (("liegenschaft_id", "liegenschaft"), ("wohneinheit_id", "wohneinheit"),
+                      ("mieter_id", "mieter")):
+        v = (form.get(feld) or "").strip()
+        ok = v.isdigit() and c.execute(f"SELECT 1 FROM {tab} WHERE id=?", (int(v),)).fetchone()
+        out[feld] = int(v) if ok else None
+    return out
+
+
+def _zurueck(rueckfall: str) -> str:
+    """Ruecksprung auf die aufrufende Seite, aber nur innerhalb der App."""
+    ref = request.referrer or ""
+    if ref.startswith(request.host_url):
+        ref = "/" + ref[len(request.host_url):]
+    return _sicheres_ziel(ref, rueckfall)
+
+
+def _vorgaenge_fuer(c, we_id=None, lg_id=None, mieter_id=None, nur_offen=True):
+    """Vorgaenge zu einem Bezugspunkt. Ein Vorgang an der Einheit gehoert auch
+    zur Liegenschaft, darum zieht die Liegenschaftssicht ihre Einheiten mit."""
+    bed, par = [], []
+    if we_id:
+        bed.append("v.wohneinheit_id = ?"); par.append(we_id)
+    if lg_id:
+        bed.append("(v.liegenschaft_id = ? OR v.wohneinheit_id IN "
+                   "(SELECT id FROM wohneinheit WHERE liegenschaft_id = ?))")
+        par += [lg_id, lg_id]
+    if mieter_id:
+        bed.append("v.mieter_id = ?"); par.append(mieter_id)
+    if not bed:
+        return []
+    wo = " AND (" + " OR ".join(bed) + ")"
+    if nur_offen:
+        wo += " AND v.status <> 'erledigt'"
+    return c.execute(f"""
+        SELECT v.*, we.bezeichnung AS we_bezeichnung, m.name AS mieter_name
+        FROM vorgang v
+        LEFT JOIN wohneinheit we ON we.id = v.wohneinheit_id
+        LEFT JOIN mieter m ON m.id = v.mieter_id
+        WHERE 1=1{wo}
+        ORDER BY v.status <> 'erledigt' DESC, v.faellig_am IS NULL, v.faellig_am, v.id DESC
+    """, par).fetchall()
+
+
+@app.route("/vorgaenge")
+def vorgang_liste():
+    zeige = request.args.get("status", "offen")   # offen | alle | erledigt
+    if zeige not in ("offen", "alle", "erledigt"):
+        zeige = "offen"
+    with db.conn() as c:
+        rows = c.execute("""
+            SELECT v.*, we.bezeichnung AS we_bezeichnung, m.name AS mieter_name,
+                   COALESCE(l.name, l2.name, l3.name) AS lg_name,
+                   we.liegenschaft_id AS we_lg_id, m.liegenschaft_id AS m_lg_id
+            FROM vorgang v
+            LEFT JOIN wohneinheit we ON we.id = v.wohneinheit_id
+            LEFT JOIN mieter m ON m.id = v.mieter_id
+            LEFT JOIN liegenschaft l ON l.id = v.liegenschaft_id
+            LEFT JOIN liegenschaft l2 ON l2.id = we.liegenschaft_id
+            LEFT JOIN liegenschaft l3 ON l3.id = m.liegenschaft_id
+            ORDER BY v.status <> 'erledigt' DESC,
+                     v.dringend DESC, v.faellig_am IS NULL, v.faellig_am, v.id DESC
+        """).fetchall()
+        # Liegenschaftsfilter: ein Vorgang zaehlt zu jeder Liegenschaft, die ueber
+        # seinen Bezug erreichbar ist (direkt, ueber die Einheit oder den Mieter).
+        # Vorgaenge ganz ohne Bezug bleiben immer sichtbar, sonst waeren sie bei
+        # eingestellter Liegenschaft unauffindbar.
+        sichtbar = _sichtbare_liegenschaft_ids()
+        if sichtbar is not None:
+            def _passt(r):
+                ids = {r["liegenschaft_id"], r["we_lg_id"], r["m_lg_id"]} - {None}
+                return not ids or bool(ids & set(sichtbar))
+            rows = [r for r in rows if _passt(r)]
+
+        # Kennzahlen aus derselben (gefilterten) Menge, sonst widersprechen sich
+        # Zaehler und Liste, sobald eine Liegenschaft eingestellt ist.
+        heute_iso = date.today().isoformat()
+        offene = [r for r in rows if r["status"] != "erledigt"]
+        n_offen = len(offene)
+        n_faellig = len([r for r in offene
+                         if r["faellig_am"] and r["faellig_am"] < heute_iso])
+        if zeige == "offen":
+            rows = offene
+        elif zeige == "erledigt":
+            rows = [r for r in rows if r["status"] == "erledigt"]
+        liegenschaften = c.execute("SELECT id, name FROM liegenschaft ORDER BY name").fetchall()
+        einheiten = c.execute(
+            "SELECT id, bezeichnung, liegenschaft FROM wohneinheit ORDER BY liegenschaft, bezeichnung"
+        ).fetchall()
+        mieter = c.execute(
+            "SELECT id, name, typ FROM mieter WHERE aktiv=1 ORDER BY name").fetchall()
+    return render_template("vorgaenge.html", vorgaenge=rows, zeige=zeige,
+                           liegenschaften=liegenschaften, einheiten=einheiten,
+                           mieter=mieter, n_offen=n_offen, n_faellig=n_faellig,
+                           kategorien=VORGANG_KATEGORIEN, status_labels=VORGANG_STATUS,
+                           heute=heute_iso)
+
+
+def _vorgang_oder_404(c, v_id: int):
+    v = c.execute("SELECT * FROM vorgang WHERE id=?", (v_id,)).fetchone()
+    if not v:
+        abort(404)
+    return v
+
+
+@app.route("/vorgang/neu", methods=["POST"])
+def vorgang_neu():
+    f = request.form
+    titel = (f.get("titel") or "").strip()[:200]
+    if not titel:
+        flash("Ein Vorgang braucht einen Titel.", "err")
+        return redirect(_zurueck(url_for("vorgang_liste")))
+    with db.conn() as c:
+        ziel = _ziel_felder(c, f)
+        c.execute("""
+            INSERT INTO vorgang (titel, beschreibung, kategorie, dringend, faellig_am,
+                                 liegenschaft_id, wohneinheit_id, mieter_id)
+            VALUES (?,?,?,?,?,?,?,?)
+        """, (titel, clean_str(f.get("beschreibung")), clean_str(f.get("kategorie")),
+              1 if f.get("dringend") else 0, _datum_oder_none(f.get("faellig_am")),
+              ziel["liegenschaft_id"], ziel["wohneinheit_id"], ziel["mieter_id"]))
+    flash("Vorgang angelegt.", "ok")
+    return redirect(_zurueck(url_for("vorgang_liste")))
+
+
+@app.route("/vorgang/<int:v_id>/status", methods=["POST"])
+def vorgang_status(v_id):
+    neu = (request.form.get("status") or "offen").strip()
+    if neu not in VORGANG_STATUS:
+        abort(400)
+    with db.conn() as c:
+        _vorgang_oder_404(c, v_id)
+        c.execute("UPDATE vorgang SET status=?, erledigt_am=? WHERE id=?",
+                  (neu, date.today().isoformat() if neu == "erledigt" else None, v_id))
+    return redirect(_zurueck(url_for("vorgang_liste")))
+
+
+@app.route("/vorgang/<int:v_id>/bearbeiten", methods=["POST"])
+def vorgang_bearbeiten(v_id):
+    f = request.form
+    with db.conn() as c:
+        v = _vorgang_oder_404(c, v_id)
+        c.execute("""
+            UPDATE vorgang SET titel=?, beschreibung=?, kategorie=?, dringend=?, faellig_am=?
+            WHERE id=?
+        """, ((f.get("titel") or "").strip()[:200] or v["titel"], clean_str(f.get("beschreibung")),
+              clean_str(f.get("kategorie")), 1 if f.get("dringend") else 0,
+              _datum_oder_none(f.get("faellig_am")), v_id))
+    flash("Vorgang gespeichert.", "ok")
+    return redirect(_zurueck(url_for("vorgang_liste")))
+
+
+@app.route("/vorgang/<int:v_id>/loeschen", methods=["POST"])
+def vorgang_loeschen(v_id):
+    with db.conn() as c:
+        _vorgang_oder_404(c, v_id)
+        c.execute("DELETE FROM vorgang WHERE id=?", (v_id,))
+    flash("Vorgang gelöscht.", "ok")
+    return redirect(_zurueck(url_for("vorgang_liste")))
+
+
+# ---------- Dokumente ----------
+#
+# Ablage fuer Mietvertrag, Uebergabeprotokoll, Kuendigung, Policen. Laeuft auch
+# in der oeffentlichen Demo, darum enger als privat: wenige Endungen mit
+# Inhaltspruefung, 10 MB je Datei, Deckel je Demo-Konto, Dateiname auf dem
+# Server immer selbst vergeben (Original nur in der DB), Auslieferung nur als
+# Download. Die Ablage liegt unter data/ (per .htaccess gesperrt).
+
+DOKUMENTE_DIR = DATA_DIR / "dokumente" / "lokal"   # je Anfrage in _beleg_archiv_setzen
+DOK_MAX_BYTES = 10 * 1024 * 1024
+DEMO_DOK_MAX_ANZAHL = 25                   # je Demo-Konto (nicht Desktop)
+DEMO_DOK_MAX_SUMME = 60 * 1024 * 1024
+DOK_TYPEN = {
+    ".pdf": "application/pdf",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".heic": "image/heic",
+    ".txt": "text/plain; charset=utf-8",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+DOK_KATEGORIEN = ["Mietvertrag", "Übergabeprotokoll", "Kündigung", "Versicherung",
+                  "Korrespondenz", "Rechnung", "Sonstiges"]
+
+
+def _dok_inhalt_passt(endung: str, kopf: bytes) -> bool:
+    """Grobe Inhaltspruefung: Dateianfang muss zur Endung passen."""
+    if endung == ".pdf":
+        return kopf.startswith(b"%PDF-")
+    if endung in (".jpg", ".jpeg"):
+        return kopf.startswith(b"\xff\xd8\xff")
+    if endung == ".png":
+        return kopf.startswith(b"\x89PNG\r\n\x1a\n")
+    if endung == ".heic":
+        return kopf[4:8] == b"ftyp"
+    if endung in (".docx", ".xlsx"):
+        return kopf.startswith(b"PK\x03\x04")
+    if endung == ".txt":
+        return b"\x00" not in kopf
+    return False
+
+
+def _dok_slug(text: str) -> str:
+    """Dateinamen-tauglicher Name: Umlaute weg, nur Wort-Zeichen und Bindestrich."""
+    t = (text or "dokument").strip().lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        t = t.replace(a, b)
+    t = re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+    return (t or "dokument")[:60]
+
+
+def _dokumente_fuer(c, we_id=None, lg_id=None, mieter_id=None):
+    bed, par = [], []
+    if we_id:
+        bed.append("d.wohneinheit_id = ?"); par.append(we_id)
+    if lg_id:
+        bed.append("d.liegenschaft_id = ?"); par.append(lg_id)
+    if mieter_id:
+        bed.append("d.mieter_id = ?"); par.append(mieter_id)
+    if not bed:
+        return []
+    return c.execute(f"""
+        SELECT d.* FROM dokument d WHERE {" OR ".join(bed)}
+        ORDER BY d.dokument_datum IS NULL, d.dokument_datum DESC, d.id DESC
+    """, par).fetchall()
+
+
+@app.route("/dokumente")
+def dokument_liste():
+    with db.conn() as c:
+        rows = c.execute("""
+            SELECT d.*, we.bezeichnung AS we_bezeichnung, m.name AS mieter_name,
+                   l.name AS lg_name
+            FROM dokument d
+            LEFT JOIN wohneinheit we ON we.id = d.wohneinheit_id
+            LEFT JOIN mieter m ON m.id = d.mieter_id
+            LEFT JOIN liegenschaft l ON l.id = d.liegenschaft_id
+            ORDER BY d.dokument_datum IS NULL, d.dokument_datum DESC, d.id DESC
+        """).fetchall()
+        liegenschaften = c.execute("SELECT id, name FROM liegenschaft ORDER BY name").fetchall()
+        einheiten = c.execute(
+            "SELECT id, bezeichnung, liegenschaft FROM wohneinheit ORDER BY liegenschaft, bezeichnung"
+        ).fetchall()
+        mieter = c.execute("SELECT id, name, typ FROM mieter WHERE aktiv=1 ORDER BY name").fetchall()
+    return render_template("dokumente.html", dokumente=rows, kategorien=DOK_KATEGORIEN,
+                           liegenschaften=liegenschaften, einheiten=einheiten, mieter=mieter,
+                           endungen=sorted(DOK_TYPEN), max_mb=DOK_MAX_BYTES // (1024 * 1024))
+
+
+@app.route("/dokument/neu", methods=["POST"])
+def dokument_neu():
+    zurueck = _zurueck(url_for("dokument_liste"))
+    datei = request.files.get("datei")
+    if not datei or not datei.filename:
+        flash("Keine Datei ausgewählt.", "err")
+        return redirect(zurueck)
+    endung = Path(datei.filename).suffix.lower()
+    if endung not in DOK_TYPEN:
+        flash(f"Dateityp {endung or '?'} ist nicht zugelassen "
+              f"(erlaubt: {', '.join(sorted(DOK_TYPEN))}).", "err")
+        return redirect(zurueck)
+
+    # Groesse pruefen, bevor etwas auf der Platte landet.
+    inhalt = datei.stream.read(DOK_MAX_BYTES + 1)
+    if len(inhalt) > DOK_MAX_BYTES:
+        flash(f"Datei ist größer als {DOK_MAX_BYTES // (1024 * 1024)} MB.", "err")
+        return redirect(zurueck)
+    if not inhalt or not _dok_inhalt_passt(endung, inhalt[:16]):
+        flash(f"Der Inhalt passt nicht zur Endung {endung}.", "err")
+        return redirect(zurueck)
+
+    f = request.form
+    with db.conn() as c:
+        ziel = _ziel_felder(c, f)
+        if not any(ziel.values()):
+            flash("Ein Dokument braucht einen Bezug (Liegenschaft, Einheit oder Mieter).", "err")
+            return redirect(zurueck)
+        if not LOCAL_ONLY:
+            n, summe = c.execute("SELECT COUNT(*), COALESCE(SUM(groesse),0) FROM dokument").fetchone()
+            if n >= DEMO_DOK_MAX_ANZAHL or summe + len(inhalt) > DEMO_DOK_MAX_SUMME:
+                flash("In der Demo ist die Dokumentenablage begrenzt "
+                      f"({DEMO_DOK_MAX_ANZAHL} Dateien, {DEMO_DOK_MAX_SUMME // (1024 * 1024)} MB). "
+                      "Lösch ein altes Dokument, um ein neues hochzuladen.", "err")
+                return redirect(zurueck)
+
+        original = Path(datei.filename).name[:200]
+        titel = (f.get("titel") or "").strip()[:200] or Path(original).stem[:200] or "Dokument"
+        dok_datum = _datum_oder_none(f.get("dokument_datum"))
+        DOKUMENTE_DIR.mkdir(parents=True, exist_ok=True)
+        # Eigener, nicht ratbarer Name; der Originalname steht nur in der DB.
+        name = f"{date.today().strftime('%Y%m%d')}_{secrets.token_hex(8)}{endung}"
+        pfad = DOKUMENTE_DIR / name
+        pfad.write_bytes(inhalt)
+        try:
+            os.chmod(pfad, 0o600)
+        except OSError:
+            pass
+        c.execute("""
+            INSERT INTO dokument (titel, datei, dateiname_original, sha256, groesse,
+                                  kategorie, dokument_datum, notiz,
+                                  liegenschaft_id, wohneinheit_id, mieter_id)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?)
+        """, (titel, name, original, hashlib.sha256(inhalt).hexdigest(), len(inhalt),
+              clean_str(f.get("kategorie")), dok_datum, clean_str(f.get("notiz")),
+              ziel["liegenschaft_id"], ziel["wohneinheit_id"], ziel["mieter_id"]))
+    flash(f"„{titel}“ abgelegt.", "ok")
+    return redirect(zurueck)
+
+
+@app.route("/dokument/<int:d_id>/datei")
+def dokument_datei(d_id):
+    with db.conn() as c:
+        d = c.execute("SELECT * FROM dokument WHERE id=?", (d_id,)).fetchone()
+    if not d:
+        abort(404)
+    endung = Path(d["datei"]).suffix.lower()
+    pfad = DOKUMENTE_DIR / Path(d["datei"]).name
+    if endung not in DOK_TYPEN or not pfad.is_file():
+        abort(404)
+    download = f"{_dok_slug(d['titel'])}{endung}"
+    resp = send_from_directory(DOKUMENTE_DIR, pfad.name, as_attachment=True,
+                               download_name=download, mimetype=DOK_TYPEN[endung])
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+@app.route("/dokument/<int:d_id>/loeschen", methods=["POST"])
+def dokument_loeschen(d_id):
+    with db.conn() as c:
+        d = c.execute("SELECT * FROM dokument WHERE id=?", (d_id,)).fetchone()
+        if not d:
+            abort(404)
+        # Datei zuerst wegraeumen; scheitert das, bleibt der Datensatz stehen,
+        # damit keine Karteileiche ohne Datei entsteht.
+        (DOKUMENTE_DIR / Path(d["datei"]).name).unlink(missing_ok=True)
+        c.execute("DELETE FROM dokument WHERE id=?", (d_id,))
+    flash("Dokument gelöscht.", "ok")
+    return redirect(_zurueck(url_for("dokument_liste")))
+
+
+# ---------- Zaehler und Ablesungen ----------
+#
+# Der Verbrauch wird nie gespeichert, sondern immer aus den Ablesungen gerechnet.
+# Fuer einen Zeitraum wird zwischen den umliegenden Ablesungen linear interpoliert,
+# aber bewusst NICHT ueber die erste/letzte Ablesung hinaus extrapoliert: lieber
+# kein Wert als ein erfundener, der spaeter in einer Abrechnung landet.
+
+ZAEHLER_TYPEN = {
+    "strom": ("Strom", "kWh"),
+    "gas": ("Gas", "m³"),
+    "wasser_kalt": ("Wasser kalt", "m³"),
+    "wasser_warm": ("Wasser warm", "m³"),
+    "waerme": ("Wärme", "kWh"),
+    "sonstige": ("Sonstige", ""),
+}
+ABLESUNG_QUELLEN = ("manuell", "abrechnung", "schaetzung")
+
+
+def _zaehler_stand_am(ablesungen: list, tag_iso: str):
+    """Zaehlerstand an einem Tag, linear interpoliert. None ausserhalb der Reihe.
+
+    `ablesungen` ist nach Datum aufsteigend sortiert und enthaelt dicts mit
+    'datum' und 'stand'."""
+    if not ablesungen or not tag_iso:
+        return None
+    if tag_iso <= ablesungen[0]["datum"]:
+        return ablesungen[0]["stand"] if tag_iso == ablesungen[0]["datum"] else None
+    if tag_iso >= ablesungen[-1]["datum"]:
+        return ablesungen[-1]["stand"] if tag_iso == ablesungen[-1]["datum"] else None
+    vor = max((a for a in ablesungen if a["datum"] <= tag_iso), key=lambda a: a["datum"])
+    nach = min((a for a in ablesungen if a["datum"] >= tag_iso), key=lambda a: a["datum"])
+    if vor["datum"] == nach["datum"]:
+        return vor["stand"]
+    d0 = date.fromisoformat(vor["datum"])
+    d1 = date.fromisoformat(nach["datum"])
+    dz = date.fromisoformat(tag_iso)
+    spanne = (d1 - d0).days
+    if spanne <= 0:
+        return vor["stand"]
+    anteil = (dz - d0).days / spanne
+    return vor["stand"] + (nach["stand"] - vor["stand"]) * anteil
+
+
+def _zaehler_verbrauch(ablesungen: list, von_iso: str, bis_iso: str):
+    """Verbrauch zwischen zwei Tagen, oder None wenn nicht belegbar."""
+    a = _zaehler_stand_am(ablesungen, von_iso)
+    b = _zaehler_stand_am(ablesungen, bis_iso)
+    if a is None or b is None:
+        return None
+    return round(b - a, 3)
+
+
+def _ablesungen(c, zaehler_id: int) -> list:
+    return [dict(r) for r in c.execute(
+        "SELECT * FROM ablesung WHERE zaehler_id=? ORDER BY datum", (zaehler_id,))]
+
+
+def _zaehler_mit_stand(c, where: str = "", params=()) -> list:
+    """Zaehler samt letztem Stand und letztem Verbrauch (zwischen den beiden
+    juengsten Ablesungen)."""
+    rows = c.execute(f"""
+        SELECT z.*, we.bezeichnung AS we_bezeichnung,
+               COALESCE(l.name, l2.name) AS lg_name
+        FROM zaehler z
+        LEFT JOIN wohneinheit we ON we.id = z.wohneinheit_id
+        LEFT JOIN liegenschaft l ON l.id = z.liegenschaft_id
+        LEFT JOIN liegenschaft l2 ON l2.id = we.liegenschaft_id
+        WHERE 1=1{where}
+        ORDER BY z.aktiv DESC, z.typ, z.nummer
+    """, params).fetchall()
+    out = []
+    for z in rows:
+        d = dict(z)
+        abl = _ablesungen(c, z["id"])
+        d["n_ablesungen"] = len(abl)
+        d["letzter_stand"] = abl[-1]["stand"] if abl else None
+        d["letztes_datum"] = abl[-1]["datum"] if abl else None
+        if len(abl) >= 2:
+            d["letzter_verbrauch"] = round(abl[-1]["stand"] - abl[-2]["stand"], 3)
+            d["verbrauch_von"] = abl[-2]["datum"]
+            d["verbrauch_bis"] = abl[-1]["datum"]
+        else:
+            d["letzter_verbrauch"] = None
+        out.append(d)
+    return out
+
+
+def _zaehler_oder_404(c, z_id: int):
+    z = c.execute("SELECT * FROM zaehler WHERE id=?", (z_id,)).fetchone()
+    if not z:
+        abort(404)
+    return z
+
+
+@app.route("/zaehler")
+def zaehler_liste():
+    with db.conn() as c:
+        # Zaehler haengen entweder am Objekt oder an einer Einheit — der
+        # Liegenschaftsfilter muss beide Wege kennen.
+        alle = _zaehler_mit_stand(c)
+        sichtbar = _sichtbare_liegenschaft_ids()
+        if sichtbar is not None:
+            we_lg = {r["id"]: r["liegenschaft_id"] for r in
+                     c.execute("SELECT id, liegenschaft_id FROM wohneinheit")}
+            alle = [z for z in alle
+                    if (z["liegenschaft_id"] in sichtbar)
+                    or (we_lg.get(z["wohneinheit_id"]) in sichtbar)]
+        liegenschaften = c.execute("SELECT id, name FROM liegenschaft ORDER BY name").fetchall()
+        einheiten = c.execute(
+            "SELECT id, bezeichnung, liegenschaft FROM wohneinheit ORDER BY liegenschaft, bezeichnung"
+        ).fetchall()
+    return render_template("zaehler.html", zaehler=alle, typen=ZAEHLER_TYPEN,
+                           liegenschaften=liegenschaften, einheiten=einheiten)
+
+
+@app.route("/zaehler/neu", methods=["POST"])
+def zaehler_neu():
+    f = request.form
+    nummer = (f.get("nummer") or "").strip()[:60]
+    if not nummer:
+        flash("Ein Zähler braucht eine Nummer.", "err")
+        return redirect(_zurueck(url_for("zaehler_liste")))
+    typ = f.get("typ") if f.get("typ") in ZAEHLER_TYPEN else "strom"
+    einheit = (f.get("einheit") or "").strip()[:12] or ZAEHLER_TYPEN[typ][1]
+    with db.conn() as c:
+        ziel = _ziel_felder(c, f)
+        cur = c.execute("""
+            INSERT INTO zaehler (nummer, typ, bezeichnung, einheit, ist_hauptzaehler,
+                                 versorger, vertragsnummer, notiz,
+                                 liegenschaft_id, wohneinheit_id)
+            VALUES (?,?,?,?,?,?,?,?,?,?)
+        """, (nummer, typ, clean_str(f.get("bezeichnung")), einheit,
+              1 if f.get("ist_hauptzaehler") else 0, clean_str(f.get("versorger")),
+              clean_str(f.get("vertragsnummer")), clean_str(f.get("notiz")),
+              ziel["liegenschaft_id"], ziel["wohneinheit_id"]))
+        z_id = cur.lastrowid
+        # Ein Anfangsstand darf gleich mit — sonst liefert der Zaehler erst nach
+        # der zweiten Ablesung einen Verbrauch.
+        stand = _zahl_oder_none(f.get("stand"))
+        datum = _datum_oder_none(f.get("datum"))
+        if stand is not None and datum:
+            c.execute("INSERT INTO ablesung (zaehler_id, datum, stand) VALUES (?,?,?)",
+                      (z_id, datum, stand))
+    flash(f"Zähler {nummer} angelegt.", "ok")
+    return redirect(_zurueck(url_for("zaehler_liste")))
+
+
+@app.route("/zaehler/<int:z_id>", methods=["GET", "POST"])
+def zaehler_detail(z_id):
+    with db.conn() as c:
+        alt = _zaehler_oder_404(c, z_id)
+        if request.method == "POST":
+            f = request.form
+            typ = f.get("typ") if f.get("typ") in ZAEHLER_TYPEN else "strom"
+            c.execute("""
+                UPDATE zaehler SET nummer=?, typ=?, bezeichnung=?, einheit=?,
+                       ist_hauptzaehler=?, versorger=?, vertragsnummer=?, notiz=?, aktiv=?
+                WHERE id=?
+            """, ((f.get("nummer") or "").strip()[:60] or alt["nummer"], typ,
+                  clean_str(f.get("bezeichnung")),
+                  (f.get("einheit") or "").strip()[:12] or ZAEHLER_TYPEN[typ][1],
+                  1 if f.get("ist_hauptzaehler") else 0, clean_str(f.get("versorger")),
+                  clean_str(f.get("vertragsnummer")), clean_str(f.get("notiz")),
+                  1 if f.get("aktiv") else 0, z_id))
+            flash("Zähler gespeichert.", "ok")
+            return redirect(url_for("zaehler_detail", z_id=z_id))
+
+        z = c.execute("""
+            SELECT z.*, we.bezeichnung AS we_bezeichnung,
+                   COALESCE(l.name, l2.name) AS lg_name
+            FROM zaehler z
+            LEFT JOIN wohneinheit we ON we.id = z.wohneinheit_id
+            LEFT JOIN liegenschaft l ON l.id = z.liegenschaft_id
+            LEFT JOIN liegenschaft l2 ON l2.id = we.liegenschaft_id
+            WHERE z.id=?
+        """, (z_id,)).fetchone()
+        abl = _ablesungen(c, z_id)
+
+    # Verbrauch je Abschnitt, jeweils gegen die vorige Ablesung.
+    zeilen = []
+    for i, a in enumerate(abl):
+        d = dict(a)
+        if i:
+            vor = abl[i - 1]
+            d["verbrauch"] = round(a["stand"] - vor["stand"], 3)
+            d["tage"] = (date.fromisoformat(a["datum"]) - date.fromisoformat(vor["datum"])).days
+            d["vortag"] = vor["datum"]
+            # Rueckwaerts laufender Zaehler heisst Zaehlertausch oder Tippfehler —
+            # anzeigen statt stillschweigend negativ weiterrechnen.
+            d["ruecklauf"] = d["verbrauch"] < 0
+        zeilen.append(d)
+    zeilen.reverse()
+    return render_template("zaehler_detail.html", z=z, zeilen=zeilen,
+                           typen=ZAEHLER_TYPEN, n=len(abl),
+                           heute=date.today().isoformat())
+
+
+@app.route("/zaehler/<int:z_id>/ablesung", methods=["POST"])
+def ablesung_neu(z_id):
+    f = request.form
+    datum = _datum_oder_none(f.get("datum"))
+    stand = _zahl_oder_none(f.get("stand"))
+    with db.conn() as c:
+        _zaehler_oder_404(c, z_id)
+        if not datum or stand is None:
+            flash("Ablesung braucht ein Datum und einen Zählerstand als Zahl.", "err")
+            return redirect(_zurueck(url_for("zaehler_detail", z_id=z_id)))
+        c.execute("""INSERT INTO ablesung (zaehler_id, datum, stand, quelle, notiz)
+                     VALUES (?,?,?,?,?)
+                     ON CONFLICT(zaehler_id, datum)
+                     DO UPDATE SET stand=excluded.stand, quelle=excluded.quelle,
+                                   notiz=excluded.notiz""",
+                  (z_id, datum, stand,
+                   f.get("quelle") if f.get("quelle") in ABLESUNG_QUELLEN else "manuell",
+                   clean_str(f.get("notiz"))))
+    flash("Ablesung erfasst.", "ok")
+    return redirect(_zurueck(url_for("zaehler_detail", z_id=z_id)))
+
+
+@app.route("/ablesung/<int:a_id>/loeschen", methods=["POST"])
+def ablesung_loeschen(a_id):
+    with db.conn() as c:
+        row = c.execute("SELECT zaehler_id FROM ablesung WHERE id=?", (a_id,)).fetchone()
+        if not row:
+            abort(404)
+        c.execute("DELETE FROM ablesung WHERE id=?", (a_id,))
+    flash("Ablesung gelöscht.", "ok")
+    return redirect(_zurueck(url_for("zaehler_detail", z_id=row["zaehler_id"])))
+
+
+@app.route("/zaehler/<int:z_id>/loeschen", methods=["POST"])
+def zaehler_loeschen(z_id):
+    with db.conn() as c:
+        _zaehler_oder_404(c, z_id)
+        # Ablesungen ausdruecklich mit loeschen (nicht auf PRAGMA foreign_keys verlassen).
+        c.execute("DELETE FROM ablesung WHERE zaehler_id=?", (z_id,))
+        c.execute("DELETE FROM zaehler WHERE id=?", (z_id,))
+    flash("Zähler samt Ablesungen gelöscht.", "ok")
+    return redirect(url_for("zaehler_liste"))
+
+
+# ---------- Globale Suche ----------
+
+SUCHE_LIMIT = 25
+
+
+@app.route("/suche")
+def suche():
+    """Sucht ueber Mieter, Liegenschaften, Wohneinheiten, Vorgaenge, Dokumente,
+    Zaehler, Belege und Zahlungen.
+
+    Bewusst ohne Liegenschafts-/Mandantenfilter: eine Suche soll finden, was da
+    ist, auch wenn gerade eine einzelne Liegenschaft eingestellt ist."""
+    q = (request.args.get("q") or "").strip()[:100]
+    if len(q) < 2:
+        return render_template("suche.html", q=q, gruppen=[], n_gesamt=0, zu_kurz=bool(q),
+                               limit=SUCHE_LIMIT)
+
+    # % und _ sind in LIKE Platzhalter; der Nutzer meint sie woertlich.
+    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    L = SUCHE_LIMIT
+    E = " ESCAPE '\\'"
+    gruppen = []
+
+    def _eur(x):
+        return f"{x:.2f} €".replace(".", ",")
+
+    with db.conn() as c:
+        rows = c.execute(f"""
+            SELECT m.*, we.bezeichnung AS we_bezeichnung
+            FROM mieter m LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id
+            WHERE m.name LIKE ?{E} OR IFNULL(m.aliasnamen,'') LIKE ?{E}
+               OR IFNULL(m.email,'') LIKE ?{E} OR IFNULL(m.telefon,'') LIKE ?{E}
+               OR IFNULL(m.objekt,'') LIKE ?{E} OR IFNULL(m.iban,'') LIKE ?{E}
+            ORDER BY m.aktiv DESC, m.name LIMIT ?
+        """, (like,) * 6 + (L,)).fetchall()
+        if rows:
+            gruppen.append({"key": "mieter", "titel": "Mieter", "icon": "mieter", "treffer": [
+                {"titel": r["name"],
+                 "sub": " · ".join(x for x in [r["we_bezeichnung"] or r["objekt"], r["liegenschaft"],
+                                               None if r["aktiv"] else "inaktiv"] if x),
+                 "url": url_for("mieter_edit", mieter_id=r["id"])}
+                for r in rows]})
+
+        rows = c.execute(f"""
+            SELECT * FROM liegenschaft
+            WHERE name LIKE ?{E} OR IFNULL(adresse,'') LIKE ?{E} OR IFNULL(notiz,'') LIKE ?{E}
+            ORDER BY name LIMIT ?
+        """, (like, like, like, L)).fetchall()
+        if rows:
+            gruppen.append({"key": "liegenschaft", "titel": "Liegenschaften", "icon": "haus", "treffer": [
+                {"titel": r["name"], "sub": r["adresse"] or "",
+                 "url": url_for("liegenschaft_edit", lg_id=r["id"])}
+                for r in rows]})
+
+        rows = c.execute(f"""
+            SELECT we.* FROM wohneinheit we
+            WHERE we.bezeichnung LIKE ?{E} OR IFNULL(we.liegenschaft,'') LIKE ?{E}
+               OR IFNULL(we.etage,'') LIKE ?{E} OR IFNULL(we.notiz,'') LIKE ?{E}
+               OR IFNULL(we.ausstattung,'') LIKE ?{E}
+            ORDER BY we.liegenschaft, we.bezeichnung LIMIT ?
+        """, (like,) * 5 + (L,)).fetchall()
+        if rows:
+            gruppen.append({"key": "wohneinheit", "titel": "Wohneinheiten", "icon": "einheiten", "treffer": [
+                {"titel": r["bezeichnung"],
+                 "sub": " · ".join(x for x in [r["liegenschaft"],
+                                               f"{r['qm']:.0f} qm" if r["qm"] else None,
+                                               f"Etage {r['etage']}" if r["etage"] else None] if x),
+                 "url": url_for("wohneinheit_akte", we_id=r["id"])}
+                for r in rows]})
+
+        rows = c.execute(f"""
+            SELECT v.*, we.bezeichnung AS we_bezeichnung FROM vorgang v
+            LEFT JOIN wohneinheit we ON we.id = v.wohneinheit_id
+            WHERE v.titel LIKE ?{E} OR IFNULL(v.beschreibung,'') LIKE ?{E}
+               OR IFNULL(v.kategorie,'') LIKE ?{E}
+            ORDER BY v.status = 'erledigt', v.id DESC LIMIT ?
+        """, (like, like, like, L)).fetchall()
+        if rows:
+            gruppen.append({"key": "vorgang", "titel": "Vorgänge", "icon": "vorgang", "treffer": [
+                {"titel": r["titel"],
+                 "sub": " · ".join(x for x in [VORGANG_STATUS.get(r["status"], r["status"]),
+                                               r["we_bezeichnung"], r["kategorie"]] if x),
+                 "url": (url_for("wohneinheit_akte", we_id=r["wohneinheit_id"])
+                         if r["wohneinheit_id"] else
+                         url_for("vorgang_liste", status="alle"))}
+                for r in rows]})
+
+        rows = c.execute(f"""
+            SELECT * FROM dokument
+            WHERE titel LIKE ?{E} OR IFNULL(dateiname_original,'') LIKE ?{E}
+               OR IFNULL(kategorie,'') LIKE ?{E} OR IFNULL(notiz,'') LIKE ?{E}
+            ORDER BY dokument_datum DESC, id DESC LIMIT ?
+        """, (like,) * 4 + (L,)).fetchall()
+        if rows:
+            gruppen.append({"key": "dokument", "titel": "Dokumente", "icon": "dokument", "treffer": [
+                {"titel": r["titel"],
+                 "sub": " · ".join(x for x in [r["kategorie"],
+                                               dedeu(r["dokument_datum"]) if r["dokument_datum"] else None]
+                                   if x),
+                 "url": url_for("dokument_datei", d_id=r["id"])}
+                for r in rows]})
+
+        rows = c.execute(f"""
+            SELECT z.*, we.bezeichnung AS we_bezeichnung FROM zaehler z
+            LEFT JOIN wohneinheit we ON we.id = z.wohneinheit_id
+            WHERE z.nummer LIKE ?{E} OR IFNULL(z.bezeichnung,'') LIKE ?{E}
+               OR IFNULL(z.versorger,'') LIKE ?{E} OR IFNULL(z.vertragsnummer,'') LIKE ?{E}
+            ORDER BY z.aktiv DESC, z.nummer LIMIT ?
+        """, (like,) * 4 + (L,)).fetchall()
+        if rows:
+            gruppen.append({"key": "zaehler", "titel": "Zähler", "icon": "zaehler", "treffer": [
+                {"titel": r["nummer"],
+                 "sub": " · ".join(x for x in [ZAEHLER_TYPEN.get(r["typ"], (r["typ"], ""))[0],
+                                               r["bezeichnung"], r["we_bezeichnung"]] if x),
+                 "url": url_for("zaehler_detail", z_id=r["id"])}
+                for r in rows]})
+
+        rows = c.execute(f"""
+            SELECT * FROM beleg
+            WHERE beleg_nr LIKE ?{E} OR IFNULL(lieferant,'') LIKE ?{E}
+               OR IFNULL(rechnungsnummer,'') LIKE ?{E} OR IFNULL(notiz,'') LIKE ?{E}
+               OR IFNULL(dateiname_original,'') LIKE ?{E}
+            ORDER BY jahr DESC, beleg_nr DESC LIMIT ?
+        """, (like,) * 5 + (L,)).fetchall()
+        if rows:
+            gruppen.append({"key": "beleg", "titel": "Belege", "icon": "belege", "treffer": [
+                {"titel": f"{r['beleg_nr']} · {r['lieferant'] or r['dateiname_original'] or ''}".strip(" ·"),
+                 "sub": " · ".join(x for x in [dedeu(r["beleg_datum"]) if r["beleg_datum"] else None,
+                                               _eur(r["betrag"]) if r["betrag"] else None,
+                                               r["kategorie"]] if x),
+                 "url": url_for("beleg_detail", beleg_id=r["id"])}
+                for r in rows]})
+
+        rows = c.execute(f"""
+            SELECT z.*, m.name AS mieter_name FROM zahlung z
+            LEFT JOIN mieter m ON m.id = z.mieter_id
+            WHERE IFNULL(z.name,'') LIKE ?{E} OR IFNULL(z.zweck,'') LIKE ?{E}
+               OR IFNULL(z.iban,'') LIKE ?{E}
+            ORDER BY z.buchungsdatum DESC LIMIT ?
+        """, (like, like, like, L)).fetchall()
+        if rows:
+            gruppen.append({"key": "zahlung", "titel": "Zahlungen", "icon": "zahlungen", "treffer": [
+                {"titel": f"{r['name'] or '(ohne Absender)'} · {_eur(r['betrag'] or 0)}",
+                 "sub": " · ".join(x for x in [dedeu(r["buchungsdatum"]) if r["buchungsdatum"] else None,
+                                               (r["zweck"] or "")[:90],
+                                               r["mieter_name"]] if x),
+                 "url": (url_for("zahlungsverlauf", mieter_id=r["mieter_id"])
+                         if r["mieter_id"] else url_for("zahlungen"))}
+                for r in rows]})
+
+    n_gesamt = sum(len(g["treffer"]) for g in gruppen)
+    return render_template("suche.html", q=q, gruppen=gruppen, n_gesamt=n_gesamt, zu_kurz=False,
+                           limit=SUCHE_LIMIT)
+
+
+# ---------- Einheiten-Akte ----------
+#
+# Die Akte je Wohneinheit buendelt Stammdaten, Mietverhaeltnis-Historie und
+# Zahlungslage an einem Ort, statt ueber Mieterformular und Listen verteilt.
+
+@app.route("/wohneinheit/<int:we_id>", methods=["GET", "POST"])
+def wohneinheit_akte(we_id):
+    """Akte einer Wohneinheit: Stammdaten, Belegung, Zahlungen, Vorgaenge."""
+    with db.conn() as c:
+        we = c.execute("SELECT * FROM wohneinheit WHERE id=?", (we_id,)).fetchone()
+        if not we:
+            abort(404)
+        if request.method == "POST":
+            f = request.form
+            c.execute("""
+                UPDATE wohneinheit SET bezeichnung=?, etage=?, qm=?, zimmer=?,
+                                       einheit_typ=?, ausstattung=?, notiz=?
+                WHERE id=?
+            """, (
+                (f.get("bezeichnung") or "").strip() or we["bezeichnung"],
+                clean_str(f.get("etage")),
+                _zahl_oder_0(f.get("qm")),
+                _zahl_oder_none(f.get("zimmer")),
+                _einheit_typ(f.get("einheit_typ")),
+                clean_str(f.get("ausstattung")),
+                clean_str(f.get("notiz")),
+                we_id,
+            ))
+            flash("Einheit gespeichert.", "ok")
+            return redirect(url_for("wohneinheit_akte", we_id=we_id))
+
+        lg = c.execute("SELECT * FROM liegenschaft WHERE id=? OR name=?",
+                       (we["liegenschaft_id"], we["liegenschaft"])).fetchone()
+
+        heute = date.today().isoformat()
+        historie = c.execute("""
+            SELECT m.*, k.kaltmiete, k.nk_vorauszahlung, k.hk_vorauszahlung, k.gueltig_ab
+            FROM mieter m
+            LEFT JOIN kondition k ON k.id = (
+                SELECT id FROM kondition WHERE mieter_id = m.id
+                ORDER BY gueltig_ab DESC LIMIT 1)
+            WHERE m.wohneinheit_id = ? AND COALESCE(m.typ,'wohnung') = 'wohnung'
+            ORDER BY m.mietbeginn IS NULL, m.mietbeginn DESC
+        """, (we_id,)).fetchall()
+        aktuell = next((m for m in historie
+                        if (not m["mietende"] or m["mietende"] >= heute)
+                        and (m["mietbeginn"] or "") <= heute), None)
+
+        # Stellplaetze/Garagen, die an derselben Einheit haengen: gehoeren in die
+        # Akte, zaehlen aber nicht als Belegung (siehe _einheiten_mit_belegung).
+        nebenmieter = c.execute("""
+            SELECT id, name, typ, mietbeginn, mietende FROM mieter
+            WHERE wohneinheit_id = ? AND COALESCE(typ,'wohnung') <> 'wohnung'
+            ORDER BY mietbeginn DESC
+        """, (we_id,)).fetchall()
+
+        # Zahlungslage des aktuellen Mieters: Soll/Ist der letzten 12 Monate.
+        zahl, saldo, soll_summe, ist_summe, kond_akt = [], 0.0, 0.0, 0.0, None
+        if aktuell:
+            kond_akt = _aktuelle_kondition(c, aktuell["id"], heute)
+            konds = [dict(k) for k in c.execute(
+                "SELECT * FROM kondition WHERE mieter_id=? ORDER BY gueltig_ab", (aktuell["id"],))]
+            zahlungen = c.execute(
+                "SELECT * FROM zahlung WHERE mieter_id=? ORDER BY buchungsdatum DESC",
+                (aktuell["id"],)).fetchall()
+            zahl = zahlungen[:8]
+            heute_d = date.today()
+            start = date(heute_d.year, heute_d.month, 1)
+            for _ in range(11):
+                start = (start - timedelta(days=1)).replace(day=1)
+            for ym in month_iter(start, date(heute_d.year, heute_d.month, 1)):
+                k = kondition_fuer_monat(konds, ym)
+                if k and mieter_aktiv_im_monat(aktuell, ym):
+                    soll_summe += (k["kaltmiete"] or 0) + (k["nk_vorauszahlung"] or 0) \
+                                  + (k["hk_vorauszahlung"] or 0)
+                ist_summe += sum(
+                    z["betrag"] for z in zahlungen
+                    if z["zugeordnet_monat"] == ym
+                    and not (z["ist_kaution"] if "ist_kaution" in z.keys() else 0)
+                    and not (z["ist_nk_abrechnung"] if "ist_nk_abrechnung" in z.keys() else 0))
+            saldo = round(ist_summe - soll_summe, 2)
+
+        vorgaenge = _vorgaenge_fuer(c, we_id=we_id, nur_offen=False)
+        zaehler = _zaehler_mit_stand(c, " AND z.wohneinheit_id = ?", (we_id,))
+        dokumente = _dokumente_fuer(c, we_id=we_id,
+                                    mieter_id=aktuell["id"] if aktuell else None)
+        geschwister = _einheiten_mit_belegung(
+            c, " AND liegenschaft_id = ?", (we["liegenschaft_id"],)) \
+            if we["liegenschaft_id"] else _einheiten_mit_belegung(
+                c, " AND liegenschaft = ?", (we["liegenschaft"],))
+
+    return render_template("wohneinheit_akte.html", we=we, lg=lg, historie=historie,
+                           aktuell=aktuell, kond=kond_akt, nebenmieter=nebenmieter,
+                           zahlungen=zahl, saldo=saldo, soll_summe=round(soll_summe, 2),
+                           ist_summe=round(ist_summe, 2), geschwister=geschwister,
+                           vorgaenge=vorgaenge, vorgang_kategorien=VORGANG_KATEGORIEN,
+                           vorgang_status=VORGANG_STATUS,
+                           dokumente=dokumente, dok_kategorien=DOK_KATEGORIEN,
+                           zaehler=zaehler, zaehler_typen=ZAEHLER_TYPEN,
+                           einheit_typen=EINHEIT_TYPEN, vertragsarten=VERTRAGSARTEN,
+                           heute_iso=date.today().isoformat())
 
 
 # ---------- Heizkostenabrechnung (eigenes Dokument, eigener Zeitraum) ----------
@@ -2758,6 +3797,7 @@ def mieter_neu():
                     INSERT INTO kondition (mieter_id, gueltig_ab, kaltmiete, nk_vorauszahlung, hk_vorauszahlung)
                     VALUES (?, ?, ?, ?, ?)
                 """, (mieter_id, f.get("mietbeginn") or date.today().isoformat(), kalt, nk, hk))
+            _mieter_stammdaten_speichern(c, mieter_id, f)
             # alle bisher unzugeordneten Zahlungen mit passendem Namen direkt zuordnen
             n_zugeordnet = 0
             offene = c.execute("""
@@ -2808,7 +3848,8 @@ def mieter_neu():
                            vorschlag_naechster_monat=date.today().isoformat(),
                            prefill=prefill, liegenschaften=liegenschaften,
                            eltern_kandidaten=eltern_kandidaten, kinder=[],
-                           wohneinheiten=wohneinheiten)
+                           wohneinheiten=wohneinheiten, vertragsarten=VERTRAGSARTEN,
+                           anreden=ANREDEN, sprachen=SPRACHEN)
 
 
 def _jahr_plausibel(iso) -> bool:
@@ -2881,6 +3922,7 @@ def mieter_edit(mieter_id):
                     wohneinheit_id,
                     mieter_id,
                 ))
+                _mieter_stammdaten_speichern(c, mieter_id, f)
                 flash("Gespeichert.", "ok")
                 if back:
                     return redirect(url_for("liegenschaft_edit", lg_id=back))
@@ -2985,7 +4027,8 @@ def mieter_edit(mieter_id):
                            eltern_kandidaten=eltern_kandidaten, kinder=kinder,
                            wohneinheiten=wohneinheiten,
                            erhoehung_prozent=erhoehung_prozent,
-                           aktuelle_kalt=aktuelle_kalt)
+                           aktuelle_kalt=aktuelle_kalt, vertragsarten=VERTRAGSARTEN,
+                           anreden=ANREDEN, sprachen=SPRACHEN)
 
 
 # ---------- CSV-Upload ----------
@@ -4077,6 +5120,88 @@ def nk_edit(nk_id):
                 if request.headers.get("X-Feldspeicher") == "1":
                     return jsonify(ok=True)
 
+            elif action == "anschreiben_save":
+                # Leer = Standardvorlage. Unveraendert uebernommene Standardtexte
+                # werden wieder leer gespeichert, damit spaetere Verbesserungen
+                # der Vorlage auch in diesem Jahr ankommen. Text bleibt Text:
+                # zu_html escaped beim Druck.
+                def _anschr_wert(feld, art, spr):
+                    t = (request.form.get(feld) or "").replace("\r\n", "\n")[:20000]
+                    return "" if t.strip() == anschr.VORLAGEN[(art, spr)].strip() else t
+                c.execute("""UPDATE nk_jahr
+                             SET anschreiben_aktuell=?, anschreiben_ehemalig=?,
+                                 anschreiben_aktuell_en=?, anschreiben_ehemalig_en=?
+                             WHERE id=?""",
+                          (_anschr_wert("anschreiben_aktuell", "aktuell", "de"),
+                           _anschr_wert("anschreiben_ehemalig", "ehemalig", "de"),
+                           _anschr_wert("anschreiben_aktuell_en", "aktuell", "en"),
+                           _anschr_wert("anschreiben_ehemalig_en", "ehemalig", "en"),
+                           nk_id))
+                flash("Anschreiben gespeichert.", "ok")
+                return redirect(url_for("nk_edit", nk_id=nk_id) + "#anschreiben")
+
+            elif action == "vert_zaehler":
+                # Eigenen Wert je Mieter aus den Zaehlern seiner Wohneinheit fuellen.
+                # Der Zeitraum wird auf die Mietzeit zugeschnitten, damit ein
+                # unterjaehriger Wechsel nicht den Verbrauch des Vormieters erbt.
+                typ = request.form.get("zaehler_typ")
+                if typ not in ZAEHLER_TYPEN:
+                    flash("Unbekannte Zählerart.", "err")
+                    return redirect(url_for("nk_edit", nk_id=nk_id) + "#verteiler")
+                jr = c.execute("SELECT jahr FROM nk_jahr WHERE id=?", (nk_id,)).fetchone()
+                basis, z_von, z_bis = _nk_basis(c, nk_id, jr["jahr"])
+                gesetzt, ohne, ohne_einheit, teilweise = 0, [], [], []
+                for m in basis:
+                    if not m["wohneinheit_id"]:
+                        # Ohne Einheit gibt es keinen Zaehlerbezug — anderer
+                        # Grund als fehlende Ablesungen, also getrennt melden.
+                        ohne_einheit.append(nnvn(m["name"]))
+                        continue
+                    von_m = max(z_von, m["mietbeginn"]) if m["mietbeginn"] else z_von
+                    bis_m = min(z_bis, m["mietende"]) if m["mietende"] else z_bis
+                    zs = c.execute(
+                        "SELECT id FROM zaehler WHERE wohneinheit_id=? AND typ=? AND aktiv=1",
+                        (m["wohneinheit_id"], typ)).fetchall()
+                    werte = [_zaehler_verbrauch(_ablesungen(c, z["id"]), von_m, bis_m) for z in zs]
+                    belegt = [v for v in werte if v is not None]
+                    if not belegt:
+                        ohne.append(nnvn(m["name"]))
+                        continue
+                    if len(belegt) < len(werte):
+                        # Zwei Zaehler an einer Einheit, nur einer abgelesen:
+                        # die Summe waere stillschweigend zu niedrig.
+                        teilweise.append(f"{nnvn(m['name'])} "
+                                         f"({len(belegt)} von {len(werte)} Zählern)")
+                    c.execute("""INSERT INTO nk_verteiler (nk_jahr_id, mieter_id, wert)
+                                 VALUES (?,?,?)
+                                 ON CONFLICT(nk_jahr_id, mieter_id)
+                                 DO UPDATE SET wert=excluded.wert""",
+                              (nk_id, m["id"], round(sum(belegt), 3)))
+                    gesetzt += 1
+                label = ZAEHLER_TYPEN[typ][0]
+
+                def _liste(namen):
+                    # Trenner bewusst nicht Komma: die Namen enthalten selbst eines.
+                    return " · ".join(namen[:6]) + (" …" if len(namen) > 6 else "")
+                uebersprungen = []
+                if ohne_einheit:
+                    uebersprungen.append(f"ohne zugeordnete Wohneinheit: {_liste(ohne_einheit)}")
+                if ohne:
+                    uebersprungen.append(f"ohne Ablesungen über den ganzen Zeitraum: {_liste(ohne)}")
+                if gesetzt:
+                    msg = f"Verbrauch ({label}) für {gesetzt} Mieter übernommen."
+                    if uebersprungen:
+                        msg += " Übersprungen: " + "; ".join(uebersprungen) + "."
+                    if teilweise:
+                        msg += (" Achtung, dort ist nicht jeder Zähler abgelesen, der Wert "
+                                "ist daher zu niedrig: " + _liste(teilweise) + ".")
+                    flash(msg, "ok" if not (uebersprungen or teilweise) else "err")
+                elif uebersprungen:
+                    flash(f"Kein Wert übernommen ({label}): " + "; ".join(uebersprungen) + ".", "err")
+                else:
+                    flash("Kein Mieter in der Basis dieser Abrechnung.", "err")
+                return redirect(url_for("nk_edit", nk_id=nk_id) + "#verteiler")
+
             elif action == "vert_vorjahr":
                 # Personenzahl aus der juengsten frueheren Abrechnung uebernehmen,
                 # nur wo in dieser Abrechnung noch nichts eingetragen ist.
@@ -4172,6 +5297,17 @@ def nk_edit(nk_id):
         _vt = {r["mieter_id"]: r for r in c.execute(
             "SELECT mieter_id, personen, wert FROM nk_verteiler WHERE nk_jahr_id=?", (nk_id,))}
         _vorjahr = _nk_vorjahr_personen(c, nk_id)
+        # Welche Zaehlerarten haengen an den Einheiten dieser Mieter? Nur die
+        # anbieten — Arten, die es hier gar nicht gibt, fuehren zu leeren Uebernahmen.
+        _we_ids = [m["wohneinheit_id"] for m in _basis if m["wohneinheit_id"]]
+        zaehler_arten = []
+        if _we_ids:
+            _ph = ",".join("?" * len(_we_ids))
+            zaehler_arten = [(r["typ"], ZAEHLER_TYPEN.get(r["typ"], (r["typ"], ""))[0], r["n"])
+                             for r in c.execute(
+                                 f"""SELECT z.typ, COUNT(*) AS n FROM zaehler z
+                                     WHERE z.aktiv = 1 AND z.wohneinheit_id IN ({_ph})
+                                     GROUP BY z.typ ORDER BY z.typ""", _we_ids)]
 
     schluessel_genutzt = {_nk_schluessel(k) for k in kostenpos}
     verteiler = sorted([
@@ -4197,6 +5333,17 @@ def nk_edit(nk_id):
     vorjahr_uebernehmbar = sum(1 for v in verteiler if v["personen"] is None and v["vorjahr"] is not None)
 
     gesamt_kosten = sum(k["betrag_gesamt"] for k in kostenpos)
+
+    # Anschreiben-Vorlagen: gespeicherter Text, sonst die Standardvorlage.
+    def _vorl(spalte, art, spr):
+        wert = jahr_row[spalte] if spalte in jahr_row.keys() else None
+        return wert if (wert or "").strip() else anschr.VORLAGEN[(art, spr)]
+    anschreiben_texte = {
+        "aktuell":     _vorl("anschreiben_aktuell", "aktuell", "de"),
+        "ehemalig":    _vorl("anschreiben_ehemalig", "ehemalig", "de"),
+        "aktuell_en":  _vorl("anschreiben_aktuell_en", "aktuell", "en"),
+        "ehemalig_en": _vorl("anschreiben_ehemalig_en", "ehemalig", "en"),
+    }
     # Rechnerischer VZ-Vorschlag je Mieter — nur zur Ansicht. Er landet erst
     # dann auf dem Mieterbrief, wenn er in der Spalte "VZ neu" freigegeben
     # (uebernommen oder korrigiert) wurde.
@@ -4234,6 +5381,9 @@ def nk_edit(nk_id):
                            verteiler=verteiler,
                            verteiler_warnung=verteiler_warnung,
                            vorjahr_uebernehmbar=vorjahr_uebernehmbar,
+                           zaehler_arten=zaehler_arten,
+                           anschreiben_texte=anschreiben_texte,
+                           platzhalter=anschr.PLATZHALTER,
                            gesamt_kosten=gesamt_kosten)
 
 
@@ -4329,7 +5479,56 @@ def nk_drucken(nk_id, mid):
             "SELECT nk_vorauszahlung FROM kondition WHERE mieter_id=? ORDER BY gueltig_ab DESC LIMIT 1",
             (mid,)).fetchone()
     vz_alt = round((kond["nk_vorauszahlung"] or 0), 2) if kond else 0
+
+    # ── Anschreiben ───────────────────────────────────────────────────
+    # Variante: wer zum Zeitpunkt des Schreibens ausgezogen ist, bekommt den
+    # Text fuer ehemalige Mieter.
+    _heute = date.today()
+    _ende = mieter_row["mietende"]
+    variante = "ehemalig" if (_ende and _ende <= _heute.isoformat()) else "aktuell"
+    # Abgerechneter Zeitraum dieses Mieters (Schnittmenge Jahr x Mietzeit)
+    _von, _bis = f"{_j}-01-01", f"{_j}-12-31"
+    if mieter_row["mietbeginn"] and mieter_row["mietbeginn"] > _von:
+        _von = mieter_row["mietbeginn"]
+    if _ende and _ende < _bis:
+        _bis = _ende
+    saldo = abr["saldo"] or 0
+    ausgeglichen = abs(saldo) < 0.01
+    ctx = {
+        "anrede":       anschr.anrede_zeile(mieter_row["anrede"], mieter_row["name"], "de"),
+        "name":         mieter_row["name"] or "",
+        "nachname":     anschr.nachname(mieter_row["name"]),
+        "objekt":       mieter_row["objekt"] or "",
+        "jahr":         _j,
+        "zeitraum":     f"{dedeu(_von)} bis {dedeu(_bis)}",
+        "betrag":       f"{eur(abs(saldo))} €",
+        "ergebnis":     "ausgeglichen" if ausgeglichen else ("Guthaben" if saldo > 0 else "Nachzahlung"),
+        "frist":        dedeu((_heute + timedelta(days=30)).isoformat()),
+        "kontoinhaber": (mandant["kontoinhaber"] or mandant["name"]) if mandant else "",
+        "iban":         (mandant["iban"] or "") if mandant else "",
+        "vz_neu":       f"{eur(vz_neu)} €" if vz_neu else "",
+        "vz_alt":       f"{eur(vz_alt)} €" if vz_alt else "",
+        "mietende":     dedeu(_ende) if _ende else "",
+        "heute":        dedeu(_heute.isoformat()),
+    }
+    ctx_en = dict(ctx)
+    ctx_en["anrede"] = anschr.anrede_zeile(mieter_row["anrede"], mieter_row["name"], "en")
+    ctx_en["ergebnis"] = ("balanced" if ausgeglichen else
+                          ("credit" if saldo > 0 else "additional payment"))
+    ctx_en["zeitraum"] = f"{dedeu(_von)} to {dedeu(_bis)}"
+
+    def _text(spalte, spr):
+        gespeichert = jahr_row[spalte] if spalte in jahr_row.keys() else None
+        vorlage = gespeichert if (gespeichert or "").strip() else anschr.VORLAGEN[(variante, spr)]
+        return anschr.fuellen(vorlage, ctx if spr == "de" else ctx_en)
+
+    anschreiben_html = anschr.zu_html(_text(f"anschreiben_{variante}", "de"))
+    mit_en = (mieter_row["sprache"] or "de") == "de_en"
+    anschreiben_en_html = anschr.zu_html(_text(f"anschreiben_{variante}_en", "en")) if mit_en else ""
+
     return render_template("nk_drucken.html", mandant=mandant,
+                           anschreiben_html=anschreiben_html,
+                           anschreiben_en_html=anschreiben_en_html,
                            tage=tage, tage_gesamt=tage_gesamt, lohn_mieter=lohn_mieter,
                            jahr=jahr_row, mieter=mieter_row, abr=abr,
                            detail=detail,
@@ -4589,9 +5788,11 @@ def liegenschaft_edit(lg_id):
         ).fetchall()
         gesamt_qm = sum(m["qm"] or 0 for m in mieter if m["aktiv"])
         jahres_nettomiete = sum((m["kaltmiete"] or 0) for m in mieter if m["aktiv"]) * 12
+        # Fuer die Kontextspalte links: die Einheiten dieser Liegenschaft mit Belegung.
+        einheiten = _einheiten_mit_belegung(c, " AND liegenschaft = ?", (lg["name"],))
     return render_template("liegenschaft_edit.html", lg=lg, mieter=mieter,
                            nk_jahre=nk_jahre, gesamt_qm=gesamt_qm,
-                           jahres_nettomiete=jahres_nettomiete)
+                           jahres_nettomiete=jahres_nettomiete, einheiten=einheiten)
 
 
 # ---------- V+V / Anlage V ----------
@@ -6777,6 +7978,10 @@ def demo_reset():
         target = _user_db_path(user)
     if target.exists():
         target.unlink()
+    # Hochgeladene Dokumente gehoeren zur alten DB; ohne sie waeren es Waisen.
+    import shutil
+    if _kennung(user) and _kennung(user) not in RESERVIERTE_KENNUNGEN:
+        shutil.rmtree(DATA_DIR / "dokumente" / _kennung(user), ignore_errors=True)
     _create_user_db(target)
     db.DB_PATH = target
     flash("Demo-Daten wurden zurückgesetzt.", "ok")

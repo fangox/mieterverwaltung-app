@@ -520,6 +520,103 @@ def seed(target_path: Path) -> None:
         c.execute("INSERT OR IGNORE INTO vv_regel (muster, kategorie, liegenschaft) VALUES (?,?,?)",
                   (muster, kat, lg))
 
+    # ── Wohneinheiten (Einheiten-Akte, Leerstand) ────────────────────────────
+    # Bezeichnung = bisheriges Objektfeld, damit Listen und Ausdrucke gleich
+    # aussehen. Das DG im Rosenweg steht seit dem Auszug leer (Leerstand-Demo).
+    einheiten = [
+        # bezeichnung, liegenschaft, etage, qm, zimmer, ausstattung, mieter
+        ("Rosenweg 12, EG links",  "Rosenweg 12", "EG", 78.5, 3,   "Terrasse, Kellerraum", "Thomas Bergmann"),
+        ("Rosenweg 12, EG rechts", "Rosenweg 12", "EG", 62.0, 2,   "Kellerraum", "Sandra Hoffmann"),
+        ("Rosenweg 12, OG links",  "Rosenweg 12", "1",  91.0, 4,   "Balkon, Einbauküche", "Familie Yilmaz"),
+        ("Rosenweg 12, OG rechts", "Rosenweg 12", "1",  58.5, 2,   "Balkon", "Peter Grabowski"),
+        ("Rosenweg 12, DG",        "Rosenweg 12", "2",  44.0, 1.5, "Dachschräge", "Maria Steinberg"),
+        ("Birkenstr. 7, EG",       "Birkenstr. 7 / 7a", "EG", 82.0, 3, "Gartenanteil", "Klaus Wendt"),
+        ("Birkenstr. 7, OG",       "Birkenstr. 7 / 7a", "1",  67.5, 3, "Balkon", "Ingrid Paulsen"),
+        ("Birkenstr. 7a, EG",      "Birkenstr. 7 / 7a", "EG", 55.0, 2, "Gartenanteil", "Markus Dreher"),
+        ("Birkenstr. 7a, OG",      "Birkenstr. 7 / 7a", "1",  61.0, 2.5, "Balkon", "Julia Krause"),
+    ]
+    we_ids = {}
+    for bez, lg, etage, qm, zimmer, ausst, mname in einheiten:
+        we_id = c.execute("""
+            INSERT INTO wohneinheit (liegenschaft, bezeichnung, etage, qm, zimmer,
+                                     einheit_typ, ausstattung)
+            VALUES (?,?,?,?,?,'wohnung',?)
+        """, (lg, bez, etage, qm, zimmer, ausst)).lastrowid
+        we_ids[bez] = we_id
+        if mname in mieter_ids:
+            c.execute("UPDATE mieter SET wohneinheit_id=? WHERE id=?", (we_id, mieter_ids[mname]))
+    c.commit()
+
+    # ── Vorgaenge (fiktiv, Fristen relativ zu heute) ─────────────────────────
+    from datetime import date as _date, timedelta as _tdv
+    _h = _date.today()
+    def _tag(n):
+        return (_h + _tdv(days=n)).isoformat()
+    _lg_r = c.execute("SELECT id FROM liegenschaft WHERE name='Rosenweg 12'").fetchone()["id"]
+    _lg_b = c.execute("SELECT id FROM liegenschaft WHERE name='Birkenstr. 7 / 7a'").fetchone()["id"]
+    for titel, beschr, kat, dringend, faellig, status, lg_id, we_bez, mname in (
+        ("Nachmieter für das DG suchen", "Anzeige schalten, Besichtigungen vereinbaren.",
+         "Mieterwechsel", 1, _tag(14), "laeuft", None, "Rosenweg 12, DG", None),
+        ("Gastherme warten lassen", "Jährliche Wartung, Termin mit der Mieterin abstimmen.",
+         "Wartung", 0, _tag(30), "offen", None, "Rosenweg 12, OG links", "Familie Yilmaz"),
+        ("Rauchmelder prüfen", "Sichtprüfung in allen Wohnungen.",
+         "Wartung", 0, _tag(-5), "offen", _lg_b, None, None),
+        ("Tropfender Wasserhahn Küche", None, "Reparatur", 0, None, "offen",
+         None, "Birkenstr. 7a, OG", "Julia Krause"),
+        ("Dachrinne reinigen", "Erledigt durch Hausmeisterdienst.", "Wartung", 0, _tag(-40),
+         "erledigt", _lg_r, None, None),
+    ):
+        c.execute("""
+            INSERT INTO vorgang (titel, beschreibung, kategorie, dringend, faellig_am, status,
+                                 erledigt_am, liegenschaft_id, wohneinheit_id, mieter_id)
+            VALUES (?,?,?,?,?,?,?,?,?,?)
+        """, (titel, beschr, kat, dringend, faellig, status,
+              _tag(-38) if status == "erledigt" else None, lg_id,
+              we_ids.get(we_bez), mieter_ids.get(mname)))
+    c.commit()
+
+    # ── Zaehler mit Ablesungen (fiktive Nummern) ─────────────────────────────
+    # Jahresablesung zum 31.12. ab 2023, damit auch die NK-Abrechnung 2024
+    # den Verbrauch aus den Zaehlern uebernehmen kann ("Eigener Wert").
+    _vj = _h.year - 1
+    for nummer, typ, einheit, bez, we_bez, lg_id, haupt, start, je_jahr in (
+        ("1ESY0000004711", "strom", "kWh", "Stromzähler Wohnung", "Rosenweg 12, EG links", None, 0, 15890.0, 2360.0),
+        ("WZ-000815", "wasser_kalt", "m³", "Kaltwasser Bad", "Rosenweg 12, EG links", None, 0, 272.9, 39.5),
+        ("WZ-000816", "wasser_kalt", "m³", "Kaltwasser Bad", "Rosenweg 12, OG links", None, 0, 429.5, 71.5),
+        ("WZ-000817", "wasser_kalt", "m³", "Kaltwasser Bad", "Rosenweg 12, EG rechts", None, 0, 188.0, 31.2),
+        ("GZ-4471100", "gas", "m³", "Gas Heizzentrale", None, _lg_r, 1, 70260.0, 6225.0),
+    ):
+        z_id = c.execute("""
+            INSERT INTO zaehler (nummer, typ, bezeichnung, einheit, ist_hauptzaehler,
+                                 versorger, liegenschaft_id, wohneinheit_id)
+            VALUES (?,?,?,?,?,?,?,?)
+        """, (nummer, typ, bez, einheit, haupt, "Stadtwerke Musterstadt", lg_id,
+              we_ids.get(we_bez))).lastrowid
+        for i, jahr in enumerate(range(2023, _vj + 1)):
+            # leichte Schwankung je Jahr, damit die Verbraeuche nicht identisch sind
+            stand = round(start + sum(je_jahr * (1 + 0.04 * ((k % 3) - 1)) for k in range(i)), 1)
+            c.execute("INSERT INTO ablesung (zaehler_id, datum, stand, quelle) VALUES (?,?,?,?)",
+                      (z_id, f"{jahr}-12-31", stand, "manuell"))
+    c.commit()
+
+    # ── Mieter-Stammdaten: Vertragsart, Anrede, Zaehlernummer ────────────────
+    for mname, art, anrede, strom in (
+        ("Thomas Bergmann", "unbefristet", "herr", "1ESY0000004711"),
+        ("Sandra Hoffmann", "unbefristet", "frau", None),
+        ("Familie Yilmaz", "unbefristet", "familie", None),
+        ("Julia Krause", "staffel", "frau", None),
+        ("Markus Dreher", "index", "herr", None),
+    ):
+        c.execute("UPDATE mieter SET vertragsart=?, anrede=?, stromzaehler_nr=? WHERE id=?",
+                  (art, anrede, strom, mieter_ids[mname]))
+    # Naechste Staffelstufe von Julia Krause: in gut drei Monaten (Dashboard
+    # "Kommende Mietaenderungen").
+    _m = _h.month + 3
+    _stufe = _date(_h.year + (_m - 1) // 12, (_m - 1) % 12 + 1, 1).isoformat()
+    c.execute("""INSERT INTO kondition (mieter_id, gueltig_ab, kaltmiete, nk_vorauszahlung, hk_vorauszahlung)
+                 VALUES (?,?,?,?,?)""", (mieter_ids["Julia Krause"], _stufe, 660, 95, 85))
+    c.commit()
+
     # ── Import-Beleg (damit die Upload-Seite den letzten Import zeigt) ───────
     n_aus = c.execute("SELECT COUNT(*) FROM ausgabe WHERE import_batch='demo-2024'").fetchone()[0]
     c.execute("""INSERT INTO import_log (batch, dateiname, backup_pfad, n_neu, n_dup, n_match, n_ausgaben)

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Zähler – Mieterverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Zähler</h2>
+</div>
+
+<p class="hint" style="margin:-8px 0 18px">
+  Der Verbrauch wird immer aus den Ablesungen gerechnet, nie gespeichert.
+  Für einen Abrechnungszeitraum wird zwischen den umliegenden Ablesungen interpoliert,
+  über die erste und letzte Ablesung hinaus aber nicht geschätzt.
+</p>
+
+<form method="post" action="{{ url_for('zaehler_neu') }}" class="card">
+  <h3>Neuer Zähler</h3>
+  <div class="grid2">
+    <label>Zählernummer *<input name="nummer" required placeholder="z. B. 1ESY0000000001"></label>
+    <label>Art
+      <select name="typ">
+        {% for k, (label, einheit) in typen.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="grid2">
+    <label>Bezeichnung<input name="bezeichnung" placeholder="z. B. Stromzähler Keller"></label>
+    <label>Einheit<input name="einheit" placeholder="leer = nach Art (kWh, m³)"></label>
+  </div>
+  <fieldset>
+    <legend>Gehört zu — Einheit oder Objekt</legend>
+    <div class="grid2">
+      <label>Wohneinheit
+        <select name="wohneinheit_id">
+          <option value="">—</option>
+          {% for e in einheiten %}<option value="{{ e.id }}">{{ e.liegenschaft }} · {{ e.bezeichnung }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Liegenschaft
+        <select name="liegenschaft_id">
+          <option value="">—</option>
+          {% for l in liegenschaften %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <label class="inline"><input type="checkbox" name="ist_hauptzaehler"> Hauptzähler des Objekts</label>
+  </fieldset>
+  <div class="grid2">
+    <label>Versorger<input name="versorger"></label>
+    <label>Vertragsnummer<input name="vertragsnummer"></label>
+  </div>
+  <fieldset>
+    <legend>Erster Stand — optional, spart die zweite Erfassung</legend>
+    <div class="grid2">
+      <label>Datum<input type="date" name="datum"></label>
+      <label>Zählerstand<input name="stand" inputmode="decimal"></label>
+    </div>
+  </fieldset>
+  <div class="actions"><button class="btn btn-primary">Zähler anlegen</button></div>
+</form>
+
+{% if not zaehler %}
+  <div class="empty-state">
+    {{ ic.i('zaehler', 30) }}
+    <h3>Noch keine Zähler erfasst</h3>
+    <p>Mit Zählern und Ablesungen lässt sich der Verbrauchsanteil einer Betriebskostenposition
+       direkt aus den Ständen ableiten, statt ihn jedes Jahr von Hand einzutragen.</p>
+  </div>
+{% else %}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Zähler</th>
+      <th>Gehört zu</th>
+      <th class="r">Letzter Stand</th>
+      <th class="r">Letzter Verbrauch</th>
+      <th>Versorger</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for z in zaehler %}
+    <tr {% if not z.aktiv %}class="muted"{% endif %}>
+      <td>
+        <a href="{{ url_for('zaehler_detail', z_id=z.id) }}"><strong>{{ z.nummer }}</strong></a>
+        {% if z.ist_hauptzaehler %}<span class="badge">Haupt</span>{% endif %}
+        {% if not z.aktiv %}<span class="badge">stillgelegt</span>{% endif %}
+        <br><span class="hint">{{ typen[z.typ][0] if z.typ in typen else z.typ }}{% if z.bezeichnung %} · {{ z.bezeichnung }}{% endif %}</span>
+      </td>
+      <td>
+        {% if z.we_bezeichnung %}
+          <a href="{{ url_for('wohneinheit_akte', we_id=z.wohneinheit_id) }}">{{ z.we_bezeichnung }}</a><br>
+        {% endif %}
+        <span class="hint">{{ z.lg_name or '—' }}</span>
+      </td>
+      <td class="r nowrap">
+        {% if z.letzter_stand is not none %}
+          {{ z.letzter_stand|eur }} {{ z.einheit }}<br><span class="hint">{{ z.letztes_datum|dedeu }}</span>
+        {% else %}<span class="muted">keine Ablesung</span>{% endif %}
+      </td>
+      <td class="r nowrap">
+        {% if z.letzter_verbrauch is not none %}
+          {{ z.letzter_verbrauch|eur }} {{ z.einheit }}<br>
+          <span class="hint">{{ z.verbrauch_von|dedeu }} – {{ z.verbrauch_bis|dedeu }}</span>
+        {% else %}<span class="muted">—</span>{% endif %}
+      </td>
+      <td>{{ z.versorger or '—' }}{% if z.vertragsnummer %}<br><span class="hint">{{ z.vertragsnummer }}</span>{% endif %}</td>
+      <td class="r nowrap"><a class="btn btn-small" href="{{ url_for('zaehler_detail', z_id=z.id) }}">Ablesungen</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td class="lbl">{{ zaehler|length }} Zähler</td>
+      <td colspan="3"></td>
+      <td class="lbl">{{ zaehler|sum(attribute='n_ablesungen') }} Ablesungen</td>
+      <td></td>
+    </tr>
+  </tfoot>
+</table>
+{% endif %}
+
+{% endblock %}

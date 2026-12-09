@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Leerstand – Mieterverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Leerstand</h2>
+  <a href="{{ url_for('wohneinheiten') }}" class="btn">Wohneinheiten verwalten</a>
+</div>
+
+{% if summe.n_gesamt %}
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-label">Vermietet</div>
+    <div class="kpi-wert">{{ summe.n_vermietet }}<small> / {{ summe.n_gesamt }}</small></div>
+    <div class="kpi-sub">{{ summe.quote|eur }} % der Einheiten</div>
+    <div class="kpi-bar {{ 'bad' if summe.quote < 80 else ('warn' if summe.quote < 100 else '') }}">
+      <span style="width: {{ summe.quote }}%"></span>
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Leerstehend</div>
+    <div class="kpi-wert">{{ summe.n_leer }}</div>
+    <div class="kpi-sub">{% if summe.qm_leer %}{{ summe.qm_leer|eur }} qm ohne Mieter{% else %}alles vermietet{% endif %}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Entgangene Kaltmiete</div>
+    <div class="kpi-wert">{{ summe.entgangen|eur }} €</div>
+    <div class="kpi-sub">pro Monat, nach der letzten Miete der Vormieter</div>
+  </div>
+</div>
+{% endif %}
+
+{% if not gruppen %}
+  <div class="empty-state">
+    {{ ic.i('einheiten', 30) }}
+    <h3>Noch keine Wohneinheiten angelegt</h3>
+    <p>Der Leerstand ergibt sich aus den Wohneinheiten und den Mietverhältnissen,
+       die daran hängen. Lege zuerst die Einheiten einer Liegenschaft an.</p>
+    <a class="btn btn-primary" href="{{ url_for('wohneinheiten') }}">Wohneinheiten anlegen</a>
+  </div>
+{% else %}
+  {% for lg, einheiten in gruppen.items() %}
+  <h3 style="margin-top:26px">{{ ic.i('haus') }} {{ lg }}</h3>
+  <table class="list">
+    <thead>
+      <tr>
+        <th>Einheit</th>
+        <th>Etage</th>
+        <th class="r">Fläche</th>
+        <th>Status</th>
+        <th>Mieter</th>
+        <th class="r">Kaltmiete</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for we in einheiten %}
+      <tr {% if we.leer %}class="row-warn"{% endif %}>
+        <td><strong><a href="{{ url_for('wohneinheit_akte', we_id=we.id) }}">{{ we.bezeichnung }}</a></strong>
+          {% if we.notiz %}<br><span class="hint">{{ we.notiz }}</span>{% endif %}
+        </td>
+        <td>{{ we.etage or "—" }}</td>
+        <td class="r nowrap">{% if we.qm %}{{ we.qm|eur }} qm{% else %}—{% endif %}</td>
+        <td>
+          {% if we.leer %}
+            <span class="badge badge-leer">Leerstand</span>
+          {% else %}
+            <span class="badge badge-vermietet">Vermietet</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if we.leer %}
+            {% if we.vormieter %}
+              <span class="muted">leer seit {{ we.leer_seit|dedeu }}</span><br>
+              <span class="hint">Vormieter:
+                <a href="{{ url_for('mieter_edit', mieter_id=we.vormieter.id) }}">{{ we.vormieter.name|nnvn }}</a>
+              </span>
+            {% else %}
+              <span class="muted">noch nie vermietet</span>
+            {% endif %}
+          {% else %}
+            <a href="{{ url_for('mieter_edit', mieter_id=we.aktueller_mieter.id) }}">{{ we.aktueller_mieter.name|nnvn }}</a><br>
+            <span class="hint">seit {{ we.aktueller_mieter.mietbeginn|dedeu }}
+              {%- if we.aktueller_mieter.mietende %} · gekündigt zum {{ we.aktueller_mieter.mietende|dedeu }}{% endif %}</span>
+          {% endif %}
+        </td>
+        <td class="r nowrap">
+          {% if we.leer %}
+            {% if we.letzte_kaltmiete %}<span class="muted">zuletzt {{ we.letzte_kaltmiete|eur }} €</span>{% else %}—{% endif %}
+          {% else %}
+            {{ we.kaltmiete|eur }} €
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+{% endif %}
+
+{% endblock %}

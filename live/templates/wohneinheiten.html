@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "_icons.html" as ic %}
-{% block title %}Wohneinheiten – Mietverwaltung{% endblock %}
+{% block title %}Wohneinheiten – Mieterverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
@@ -39,8 +39,11 @@
         <th>Einheit</th>
         <th>Etage</th>
         <th class="r">qm</th>
+        <th class="r">Zimmer</th>
+        <th>Art</th>
         <th>Aktueller Mieter</th>
         <th>Historie</th>
+        <th></th>
         <th></th>
       </tr>
     </thead>
@@ -59,12 +62,23 @@
           <input type="number" step="0.01" name="qm" form="weform-{{ we.id }}" value="{{ we.qm or '' }}"
                  style="width:80px; text-align:right" onchange="this.form.requestSubmit()">
         </td>
+        <td class="r">
+          <input type="number" step="0.5" min="0" name="zimmer" form="weform-{{ we.id }}" value="{{ we.zimmer if we.zimmer is not none else '' }}"
+                 style="width:60px; text-align:right" onchange="this.form.requestSubmit()">
+        </td>
+        <td>
+          <select name="einheit_typ" form="weform-{{ we.id }}" onchange="this.form.requestSubmit()">
+            {% for t in einheit_typen %}
+              <option value="{{ t }}" {% if (we.einheit_typ or 'wohnung') == t %}selected{% endif %}>{{ t|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </td>
         <td>
           {% if we.aktueller_mieter %}
             <a href="{{ url_for('mieter_edit', mieter_id=we.aktueller_mieter.id) }}">{{ we.aktueller_mieter.name }}</a>
             <span class="hint">seit {{ we.aktueller_mieter.mietbeginn|dedeu if we.aktueller_mieter.mietbeginn else '?' }}</span>
           {% else %}
-            <span class="muted">— frei / unzugeordnet —</span>
+            <span class="badge badge-leer">frei</span>
           {% endif %}
         </td>
         <td>
@@ -96,6 +110,9 @@
             <button class="btn btn-small btn-link">löschen</button>
           </form>
         </td>
+        <td class="r nowrap">
+          <a class="btn btn-small" href="{{ url_for('wohneinheit_akte', we_id=we.id) }}">Akte öffnen</a>
+        </td>
       </tr>
       {% endfor %}
     </tbody>
@@ -123,8 +140,21 @@
         <input name="etage" placeholder="z.B. EG, 1, 2 …">
       </label>
     </div>
-    <label>qm
-      <input type="number" step="0.01" name="qm" placeholder="0,00">
+    <div class="grid2" style="margin:12px 0">
+      <label>qm
+        <input type="number" step="0.01" name="qm" placeholder="0,00">
+      </label>
+      <label>Zimmer
+        <input type="number" step="0.5" min="0" name="zimmer">
+      </label>
+    </div>
+    <label>Art
+      <select name="einheit_typ">
+        {% for t in einheit_typen %}<option value="{{ t }}">{{ t|capitalize }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Ausstattung
+      <input name="ausstattung" placeholder="Einbauküche, Keller, Balkon …">
     </label>
     <div class="actions">
       <button class="btn btn-primary">+ Anlegen</button>

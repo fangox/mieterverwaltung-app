@@ -7,7 +7,7 @@ DB_PATH = Path(__file__).parent / "data" / "demo.db"
 # Bei jeder Schema-Aenderung hochzaehlen. init() laeuft nur durch, wenn die
 # Datenbank noch auf einem aelteren Stand steht — so kann init() bei jedem
 # Request guenstig gegen die jeweilige Nutzer-DB aufgerufen werden.
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mieter (
@@ -387,6 +387,74 @@ CREATE TABLE IF NOT EXISTS import_log (
     n_ausgaben INTEGER DEFAULT 0,
     importiert_am DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Vorgaenge: kleine Aufgaben rund um Objekt, Einheit oder Mieter
+-- (Reparatur, Wartung, Mieterwechsel). Bewusst schlank: kein Zuweisen an
+-- Personen, keine Unteraufgaben — das ist Verwaltersoftware-Ballast fuer
+-- einen privaten Bestand.
+CREATE TABLE IF NOT EXISTS vorgang (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    titel TEXT NOT NULL,
+    beschreibung TEXT,
+    status TEXT NOT NULL DEFAULT 'offen',        -- offen | laeuft | erledigt
+    kategorie TEXT,                              -- Reparatur, Verwaltung, ...
+    dringend INTEGER DEFAULT 0,
+    faellig_am DATE,
+    erledigt_am DATE,
+    liegenschaft_id INTEGER REFERENCES liegenschaft(id) ON DELETE SET NULL,
+    wohneinheit_id INTEGER REFERENCES wohneinheit(id) ON DELETE SET NULL,
+    mieter_id INTEGER REFERENCES mieter(id) ON DELETE SET NULL,
+    erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Dokumentenablage: Mietvertrag, Uebergabeprotokoll, Kuendigung, Police.
+-- Getrennt von `beleg`, das ausgabenseitig ist (OCR, DATEV, Journal) und
+-- einer Revisionslogik folgt, die hier nur im Weg waere.
+CREATE TABLE IF NOT EXISTS dokument (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    titel TEXT NOT NULL,
+    datei TEXT NOT NULL,
+    dateiname_original TEXT,
+    sha256 TEXT,
+    groesse INTEGER DEFAULT 0,
+    kategorie TEXT,                              -- Mietvertrag, Protokoll, ...
+    dokument_datum DATE,
+    notiz TEXT,
+    liegenschaft_id INTEGER REFERENCES liegenschaft(id) ON DELETE SET NULL,
+    wohneinheit_id INTEGER REFERENCES wohneinheit(id) ON DELETE SET NULL,
+    mieter_id INTEGER REFERENCES mieter(id) ON DELETE SET NULL,
+    erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Zaehler je Einheit oder Objekt. Der Verbrauch ergibt sich aus den Ablesungen,
+-- er wird nicht gespeichert — sonst laufen Stand und Verbrauch auseinander,
+-- sobald jemand eine Ablesung korrigiert.
+CREATE TABLE IF NOT EXISTS zaehler (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nummer TEXT NOT NULL,
+    typ TEXT NOT NULL DEFAULT 'strom',           -- strom | gas | wasser_kalt | wasser_warm | waerme
+    bezeichnung TEXT,
+    einheit TEXT DEFAULT 'kWh',                  -- kWh | m³ | MWh
+    ist_hauptzaehler INTEGER DEFAULT 0,
+    versorger TEXT,
+    vertragsnummer TEXT,
+    aktiv INTEGER DEFAULT 1,
+    notiz TEXT,
+    liegenschaft_id INTEGER REFERENCES liegenschaft(id) ON DELETE SET NULL,
+    wohneinheit_id INTEGER REFERENCES wohneinheit(id) ON DELETE SET NULL,
+    erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ablesung (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    zaehler_id INTEGER NOT NULL REFERENCES zaehler(id) ON DELETE CASCADE,
+    datum DATE NOT NULL,
+    stand REAL NOT NULL,
+    quelle TEXT DEFAULT 'manuell',               -- manuell | abrechnung | schaetzung
+    notiz TEXT,
+    erfasst_am DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(zaehler_id, datum)
+);
 """
 
 NK_STANDARD_POSITIONEN = [
@@ -696,6 +764,76 @@ def init(force: bool = False):
         # v15: Anteil je Kostenposition samt Schluessel (JSON, fuer den Mieterbrief)
         if "anteil_detail" not in nac:
             c.execute("ALTER TABLE nk_abrechnung ADD COLUMN anteil_detail TEXT")
+        # v18 (aus der privaten Fassung): Zaehlernummern am Mieter, Mieteranschreiben,
+        # Techem, Sprache/Anrede, Einheiten-Akte, Vorgaenge, Dokumente, Zaehler, Vertragsart
+        m_cols = {row["name"] for row in c.execute("PRAGMA table_info(mieter)")}
+        if "stromzaehler_nr" not in m_cols:
+            c.execute("ALTER TABLE mieter ADD COLUMN stromzaehler_nr TEXT")
+        if "wasserzaehler_nr" not in m_cols:
+            c.execute("ALTER TABLE mieter ADD COLUMN wasserzaehler_nr TEXT")
+        njc = {row["name"] for row in c.execute("PRAGMA table_info(nk_jahr)")}
+        nac = {row["name"] for row in c.execute("PRAGMA table_info(nk_abrechnung)")}
+        for sp in ("anschreiben_aktuell", "anschreiben_ehemalig",
+                   "anschreiben_aktuell_en", "anschreiben_ehemalig_en"):
+            if sp not in njc:
+                c.execute(f"ALTER TABLE nk_jahr ADD COLUMN {sp} TEXT")
+        # Wohin die fertigen Mieterbriefe geschrieben werden. Leer = Standard
+        # briefe/NK-<jahr>/ im Projektordner.
+        if "briefe_ordner" not in njc:
+            c.execute("ALTER TABLE nk_jahr ADD COLUMN briefe_ordner TEXT")
+        # Techem-Nachweis je Mieter: Dateinamen unter briefe/techem/<nk_id>/,
+        # mehrere durch Zeilenumbruch getrennt.
+        if "techem_bild" not in nac:
+            c.execute("ALTER TABLE nk_abrechnung ADD COLUMN techem_bild TEXT")
+        # Sprache des Mieters: 'de' oder 'de_en' (englische Fassung anhaengen)
+        m_cols2 = {row["name"] for row in c.execute("PRAGMA table_info(mieter)")}
+        if "sprache" not in m_cols2:
+            c.execute("ALTER TABLE mieter ADD COLUMN sprache TEXT DEFAULT 'de'")
+        # Anrede fuer die Briefanrede: 'frau', 'herr', 'familie' oder leer
+        if "anrede" not in m_cols2:
+            c.execute("ALTER TABLE mieter ADD COLUMN anrede TEXT")
+        # Techem-Nutzernummer (z.B. "0010/0-03") fuer die Zuordnung beim Import
+        # der Gesamtabrechnung. Noetig, wo der Techem-Nutzer nicht der Mieter ist
+        # (all-inclusive-Wohnungen laufen auf den Eigentuemer) oder zwei Mieter
+        # denselben Namen tragen. Bewusst NICHT ueber `aliasnamen` geloest: das
+        # Feld steuert die Zuordnung der Kontoauszuege.
+        if "techem_nutzer" not in m_cols2:
+            c.execute("ALTER TABLE mieter ADD COLUMN techem_nutzer TEXT")
+
+        # Migration v2026.09.20: Einheiten-Akte, Vorgaenge, Dokumente
+        # wohneinheit bekommt die Stammdaten, die eine Akte tragen koennen.
+        we_cols = {row["name"] for row in c.execute("PRAGMA table_info(wohneinheit)")}
+        if "zimmer" not in we_cols:
+            c.execute("ALTER TABLE wohneinheit ADD COLUMN zimmer REAL")
+        if "einheit_typ" not in we_cols:
+            c.execute("ALTER TABLE wohneinheit ADD COLUMN einheit_typ TEXT DEFAULT 'wohnung'")
+            c.execute("UPDATE wohneinheit SET einheit_typ='wohnung' "
+                      "WHERE einheit_typ IS NULL OR einheit_typ=''")
+        if "ausstattung" not in we_cols:
+            c.execute("ALTER TABLE wohneinheit ADD COLUMN ausstattung TEXT")
+
+        c.execute("CREATE INDEX IF NOT EXISTS idx_vorgang_status ON vorgang(status, faellig_am)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_vorgang_we ON vorgang(wohneinheit_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_vorgang_lg ON vorgang(liegenschaft_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_vorgang_mieter ON vorgang(mieter_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_dokument_we ON dokument(wohneinheit_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_dokument_lg ON dokument(liegenschaft_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_dokument_mieter ON dokument(mieter_id)")
+
+        # Migration v2026.09.20-03: Zaehler und Ablesungen
+        c.execute("CREATE INDEX IF NOT EXISTS idx_zaehler_we ON zaehler(wohneinheit_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_zaehler_lg ON zaehler(liegenschaft_id)")
+        c.execute("CREATE INDEX IF NOT EXISTS idx_ablesung_zaehler ON ablesung(zaehler_id, datum)")
+
+        # Migration v2026.09.20-04: Vertragsart des Mietverhaeltnisses
+        m_cols3 = {row["name"] for row in c.execute("PRAGMA table_info(mieter)")}
+        if "vertragsart" not in m_cols3:
+            c.execute("ALTER TABLE mieter ADD COLUMN vertragsart TEXT DEFAULT 'unbefristet'")
+            # Ein gesetztes Mietende heisst in aller Regel Befristung — aber nur
+            # dort, wo es in der Zukunft liegt. Bereits ausgezogene Mieter bleiben
+            # unbefristet, sonst waere die Historie im Nachhinein umgedeutet.
+            c.execute("UPDATE mieter SET vertragsart = 'befristet' "
+                      "WHERE mietende IS NOT NULL AND mietende <> '' AND mietende >= date('now')")
         c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 

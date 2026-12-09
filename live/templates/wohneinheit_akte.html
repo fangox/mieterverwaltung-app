@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}{{ we.bezeichnung }} – Mieterverwaltung{% endblock %}
+
+{% block sidebar_context %}
+<div class="ctx">
+  <a class="ctx-back" href="{{ url_for('liegenschaft_edit', lg_id=lg.id) if lg else url_for('wohneinheiten') }}">
+    ← {{ lg.name if lg else 'Wohneinheiten' }}</a>
+  <div class="ctx-card">
+    <div class="ctx-titel">{{ lg.name if lg else we.liegenschaft }}</div>
+    <div class="ctx-sub">{{ geschwister|length }} Einheit{{ 'en' if geschwister|length != 1 }}</div>
+    <div class="ctx-list">
+      {% for g in geschwister %}
+      <a class="ctx-item {{ 'active' if g.id == we.id }}" href="{{ url_for('wohneinheit_akte', we_id=g.id) }}">
+        <div class="ctx-row">
+          <span class="ctx-name">{{ g.bezeichnung }}</span>
+          <span class="badge {{ 'badge-leer' if g.leer else 'badge-vermietet' }}">{{ 'frei' if g.leer else 'belegt' }}</span>
+        </div>
+        <div class="ctx-meta">
+          {%- if g.aktueller_mieter %}{{ g.aktueller_mieter.name|nnvn }}{% else %}ohne Mieter{% endif %}
+          {%- if g.qm %} · {{ g.qm|eur }} m²{% endif %}
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% set frei = not aktuell %}
+
+<div class="toolbar">
+  <h2>{{ we.bezeichnung }}</h2>
+  <span class="badge {{ 'badge-leer' if frei else 'badge-vermietet' }}">{{ 'Leerstand' if frei else 'Vermietet' }}</span>
+  {% if we.einheit_typ and we.einheit_typ != 'wohnung' %}<span class="badge">{{ we.einheit_typ|capitalize }}</span>{% endif %}
+  <span style="flex:1"></span>
+  {% if lg %}<a class="btn" href="{{ url_for('liegenschaft_edit', lg_id=lg.id) }}">Liegenschaft</a>{% endif %}
+  <a class="btn" href="{{ url_for('wohneinheiten') }}">Alle Einheiten</a>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-label">Fläche</div>
+    <div class="kpi-wert">{{ we.qm|eur if we.qm else '—' }}{% if we.qm %}<small> m²</small>{% endif %}</div>
+    <div class="kpi-sub">
+      {%- if we.zimmer %}{{ ('%g'|format(we.zimmer))|replace('.', ',') }} Zimmer{% else %}Zimmerzahl nicht erfasst{% endif %}
+      {%- if we.etage %} · Etage {{ we.etage }}{% endif %}
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Kaltmiete</div>
+    <div class="kpi-wert">{{ (kond.kaltmiete if kond else 0)|eur }} €</div>
+    <div class="kpi-sub">
+      {%- if kond and we.qm %}{{ ((kond.kaltmiete or 0) / we.qm)|eur }} € je m²{% elif frei %}keine laufende Kondition{% else %}Fläche fehlt für €/m²{% endif %}
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Warmmiete</div>
+    <div class="kpi-wert">
+      {{ ((kond.kaltmiete or 0) + (kond.nk_vorauszahlung or 0) + (kond.hk_vorauszahlung or 0))|eur if kond else 0|eur }} €
+    </div>
+    <div class="kpi-sub">
+      {%- if kond %}inkl. {{ (kond.nk_vorauszahlung or 0)|eur }} € NK und {{ (kond.hk_vorauszahlung or 0)|eur }} € HK{% else %}—{% endif %}
+    </div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Saldo 12 Monate</div>
+    <div class="kpi-wert" style="color: {{ 'var(--warn)' if saldo < -0.5 else ('var(--ok)' if saldo > 0.5 else 'inherit') }}">
+      {{ saldo|eur }} €</div>
+    <div class="kpi-sub">Soll {{ soll_summe|eur }} € · Ist {{ ist_summe|eur }} €</div>
+  </div>
+</div>
+
+<div class="akte-grid">
+  <div>
+    {# ── Mietverhältnisse ───────────────────────────────────────────── #}
+    <section class="card">
+      <h3>Mietverhältnisse</h3>
+      {% if not historie %}
+        <p class="hint" style="margin:0">Noch kein Mieter mit dieser Einheit verknüpft.
+          Die Zuordnung passiert im <a href="{{ url_for('mieter_list') }}">Mieterformular</a>.</p>
+      {% else %}
+      <table class="list">
+        <thead><tr><th>Mieter</th><th>Zeitraum</th><th class="r">Kaltmiete</th><th class="r">NK/HK</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for m in historie %}
+          <tr {% if m.id != (aktuell.id if aktuell else 0) %}class="muted"{% endif %}>
+            <td><a href="{{ url_for('mieter_edit', mieter_id=m.id) }}">{{ m.name|nnvn }}</a>
+              {% if m.telefon or m.email %}<br><span class="hint">{{ m.telefon or '' }}{% if m.telefon and m.email %} · {% endif %}{{ m.email or '' }}</span>{% endif %}
+            </td>
+            <td class="nowrap">{{ m.mietbeginn|dedeu }} – {{ m.mietende|dedeu if m.mietende else 'offen' }}
+              {% if m.vertragsart and m.vertragsart != 'unbefristet' %}
+                <br><span class="hint">{{ vertragsarten.get(m.vertragsart, m.vertragsart) }}</span>
+              {% endif %}
+            </td>
+            <td class="r nowrap">{{ (m.kaltmiete or 0)|eur }} €</td>
+            <td class="r nowrap">{{ (m.nk_vorauszahlung or 0)|eur }} / {{ (m.hk_vorauszahlung or 0)|eur }} €</td>
+            <td>
+              {% if aktuell and m.id == aktuell.id %}<span class="badge badge-vermietet">aktuell</span>
+              {% else %}<span class="badge">beendet</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      {% if nebenmieter %}
+      <p class="hint" style="margin:12px 0 0">
+        Zusätzlich an dieser Einheit:
+        {% for n in nebenmieter %}
+          <a href="{{ url_for('mieter_edit', mieter_id=n.id) }}">{{ n.name|nnvn }}</a>
+          <span class="muted">({{ 'Garage' if n.typ == 'garage' else 'Stellplatz' }})</span>{{ ", " if not loop.last }}
+        {% endfor %}
+        — zählt nicht als Belegung der Wohnung.
+      </p>
+      {% endif %}
+    </section>
+
+
+    {# ── Vorgänge ───────────────────────────────────────────────────── #}
+    <section class="card">
+      <h3>Vorgänge</h3>
+      {% if vorgaenge %}
+      <table class="list" style="margin-bottom:14px">
+        <tbody>
+          {% for v in vorgaenge %}
+          <tr {% if v.status == 'erledigt' %}class="muted"{% endif %}>
+            <td>
+              <strong>{{ v.titel }}</strong>
+              {% if v.dringend and v.status != 'erledigt' %}<span class="badge badge-warn">dringend</span>{% endif %}
+              {% if v.kategorie %}<span class="badge">{{ v.kategorie }}</span>{% endif %}
+              {% if v.beschreibung %}<br><span class="hint">{{ v.beschreibung }}</span>{% endif %}
+            </td>
+            <td class="nowrap">
+              {% if v.faellig_am %}
+                <span class="{{ 'op-faellig spaet' if v.faellig_am < heute_iso and v.status != 'erledigt' }}">
+                  fällig {{ v.faellig_am|dedeu }}</span>
+              {% else %}<span class="muted">ohne Frist</span>{% endif %}
+            </td>
+            <td class="r nowrap">
+              <form method="post" action="{{ url_for('vorgang_status', v_id=v.id) }}" class="inline">
+                <input type="hidden" name="status" value="{{ 'offen' if v.status == 'erledigt' else 'erledigt' }}">
+                <button class="btn btn-small">{{ '↩ öffnen' if v.status == 'erledigt' else '✓ erledigt' }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p class="hint">Kein Vorgang zu dieser Einheit.</p>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('vorgang_neu') }}" class="row-form">
+        <input type="hidden" name="wohneinheit_id" value="{{ we.id }}">
+        <label>Neuer Vorgang<input name="titel" required placeholder="z. B. Therme warten"></label>
+        <label>Kategorie
+          <select name="kategorie">
+            <option value="">—</option>
+            {% for k in vorgang_kategorien %}<option>{{ k }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Fällig<input type="date" name="faellig_am"></label>
+        <label class="inline"><input type="checkbox" name="dringend"> dringend</label>
+        <button class="btn btn-primary">Anlegen</button>
+      </form>
+    </section>
+  </div>
+
+  <div>
+    {# ── Stammdaten ─────────────────────────────────────────────────── #}
+    <form method="post" class="card">
+      <h3>Stammdaten</h3>
+      <div class="grid2">
+        <label>Bezeichnung *<input name="bezeichnung" required value="{{ we.bezeichnung }}"></label>
+        <label>Etage<input name="etage" value="{{ we.etage or '' }}" placeholder="EG, 1, 2 …"></label>
+      </div>
+      <div class="grid2">
+        <label>Fläche in m²<input type="number" step="0.01" name="qm" value="{{ we.qm or '' }}"></label>
+        <label>Zimmer<input type="number" step="0.5" name="zimmer" value="{{ we.zimmer or '' }}"></label>
+      </div>
+      <label>Art
+        <select name="einheit_typ">
+          {% for t in einheit_typen %}
+            <option value="{{ t }}" {% if (we.einheit_typ or 'wohnung') == t %}selected{% endif %}>{{ t|capitalize }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Ausstattung
+        <input name="ausstattung" value="{{ we.ausstattung or '' }}"
+               placeholder="Einbauküche, Keller, Balkon …">
+        <small class="hint">Freitext, durch Komma getrennt.</small>
+      </label>
+      <label>Notiz<textarea name="notiz" rows="3">{{ we.notiz or '' }}</textarea></label>
+      <div class="actions"><button class="btn btn-primary">Speichern</button></div>
+    </form>
+
+    {# ── Zahlungen ──────────────────────────────────────────────────── #}
+    <section class="card">
+      <h3>Letzte Zahlungen</h3>
+      {% if zahlungen %}
+      <table class="list">
+        <tbody>
+          {% for z in zahlungen %}
+          <tr>
+            <td class="nowrap">{{ z.buchungsdatum|dedeu }}
+              {% if z.zugeordnet_monat %}<br><span class="hint">für {{ z.zugeordnet_monat|ymlabel }}</span>{% endif %}
+            </td>
+            <td class="r nowrap"><strong>{{ z.betrag|eur }} €</strong></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if aktuell %}
+      <p style="margin:12px 0 0">
+        <a href="{{ url_for('zahlungsverlauf', mieter_id=aktuell.id) }}">Ganzer Zahlungsverlauf ›</a>
+      </p>
+      {% endif %}
+      {% else %}
+        <p class="hint" style="margin:0">
+          {% if frei %}Ohne laufendes Mietverhältnis gibt es keine Zahlungen.
+          {% else %}Noch keine Zahlung zugeordnet.{% endif %}
+        </p>
+      {% endif %}
+    </section>
+
+
+    {# ── Zähler ─────────────────────────────────────────────────────── #}
+    <section class="card">
+      <h3>Zähler</h3>
+      {% if zaehler %}
+      <table class="list" style="margin-bottom:14px">
+        <tbody>
+          {% for z in zaehler %}
+          <tr>
+            <td>
+              <a href="{{ url_for('zaehler_detail', z_id=z.id) }}">{{ z.nummer }}</a>
+              <br><span class="hint">{{ zaehler_typen[z.typ][0] if z.typ in zaehler_typen else z.typ }}
+                {%- if z.letzter_verbrauch is not none %} · zuletzt {{ z.letzter_verbrauch|eur }} {{ z.einheit }}{% endif %}</span>
+            </td>
+            <td class="r nowrap">
+              {% if z.letzter_stand is not none %}
+                <strong>{{ z.letzter_stand|eur }}</strong> {{ z.einheit }}
+                <br><span class="hint">{{ z.letztes_datum|dedeu }}</span>
+              {% else %}<span class="muted">keine Ablesung</span>{% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td colspan="2" style="padding-top:0">
+              <form method="post" action="{{ url_for('ablesung_neu', z_id=z.id) }}"
+                    style="display:flex; gap:6px; align-items:center">
+                <input type="date" name="datum" required value="{{ heute_iso }}" style="flex:0 0 auto">
+                <input name="stand" required inputmode="decimal" placeholder="Stand in {{ z.einheit }}" style="flex:1">
+                <button class="btn btn-small">ablesen</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p class="hint">Kein Zähler an dieser Einheit.
+          <a href="{{ url_for('zaehler_liste') }}">Zähler anlegen</a> — dann lässt sich der
+          Verbrauch später direkt in die Betriebskostenabrechnung übernehmen.</p>
+      {% endif %}
+    </section>
+
+    {# ── Dokumente ──────────────────────────────────────────────────── #}
+    <section class="card">
+      <h3>Dokumente</h3>
+      {% if dokumente %}
+      <table class="list" style="margin-bottom:14px">
+        <tbody>
+          {% for d in dokumente %}
+          <tr>
+            <td>
+              <a href="{{ url_for('dokument_datei', d_id=d.id) }}" download>{{ d.titel }}</a>
+              <br><span class="hint">
+                {%- if d.kategorie %}{{ d.kategorie }}{% endif %}
+                {%- if d.dokument_datum %} · {{ d.dokument_datum|dedeu }}{% endif %}
+                {%- if d.groesse %} · {{ ((d.groesse or 0) / 1024)|round|int }} kB{% endif %}</span>
+            </td>
+            <td class="r nowrap">
+              <form method="post" action="{{ url_for('dokument_loeschen', d_id=d.id) }}" class="inline"
+                    data-titel="{{ d.titel }}" onsubmit="return confirm('Dokument „' + this.dataset.titel + '“ endgültig löschen?')">
+                <button class="btn btn-small btn-link">löschen</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+        <p class="hint">Mietvertrag, Übergabeprotokoll oder Kündigung gehören hierher.</p>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('dokument_neu') }}" enctype="multipart/form-data">
+        <input type="hidden" name="wohneinheit_id" value="{{ we.id }}">
+        <label>Datei<input type="file" name="datei" required accept=".pdf,.jpg,.jpeg,.png,.heic,.txt,.docx,.xlsx"></label>
+        <div class="grid2">
+          <label>Titel<input name="titel" placeholder="Dateiname, wenn leer"></label>
+          <label>Kategorie
+            <select name="kategorie">
+              <option value="">—</option>
+              {% for k in dok_kategorien %}<option>{{ k }}</option>{% endfor %}
+            </select>
+          </label>
+        </div>
+        <label>Datum des Dokuments<input type="date" name="dokument_datum"></label>
+        <div class="actions"><button class="btn">Hochladen</button></div>
+      </form>
+    </section>
+  </div>
+</div>
+
+{% endblock %}

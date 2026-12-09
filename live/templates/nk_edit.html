@@ -187,6 +187,21 @@
       Personenzahl aus Vorabrechnung übernehmen ({{ vorjahr_uebernehmbar }})</button>
   </form>
   {% endif %}
+  {% if zaehler_arten %}
+  <form method="post" style="margin:8px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+    <input type="hidden" name="action" value="vert_zaehler">
+    <label style="margin:0; font-size:13px; color:var(--muted)">Eigenen Wert aus Zählern füllen:</label>
+    <select name="zaehler_typ" style="padding:5px 8px; border:1px solid var(--border); border-radius:6px">
+      {% for key, label, n in zaehler_arten %}
+        <option value="{{ key }}">{{ label }} ({{ n }} Zähler)</option>
+      {% endfor %}
+    </select>
+    <button class="btn btn-small"
+            title="Verbrauch im Abrechnungszeitraum, je Mieter auf seine Mietzeit zugeschnitten. Überschreibt vorhandene eigene Werte.">
+      Verbrauch übernehmen</button>
+    <span class="hint">überschreibt bestehende eigene Werte</span>
+  </form>
+  {% endif %}
   <div style="overflow-x:auto">
   <table class="list nktab">
     <thead>
@@ -439,6 +454,53 @@
   </p>
 </div>
 {% endif %}
+
+{# ── Anschreiben ──────────────────────────────────────────────────── #}
+<section class="card" id="anschreiben">
+  <h3>Anschreiben</h3>
+  <p class="hint">
+    Der Text steht im Mieterbrief oberhalb der Kostenaufstellung. Es gibt zwei
+    Fassungen: wer zum Zeitpunkt des Drucks bereits ausgezogen ist, bekommt
+    automatisch die Fassung für ehemalige Mieter. Leer lassen setzt die Standardvorlage ein.
+    Anrede und Briefsprache (deutsch oder zusätzlich englisch) stellst du beim Mieter ein.
+    Eine Zeile, die mit <code>##</code> beginnt, wird zur Zwischenüberschrift,
+    eine Leerzeile trennt Absätze.
+  </p>
+  <p class="hint" style="margin-top:8px">
+    <strong>Platzhalter</strong> (werden je Mieter ersetzt):
+    {% for k, erkl in platzhalter.items() %}<code title="{{ erkl }}">{% raw %}{{% endraw %}{{ k }}{% raw %}}{% endraw %}</code>{% if not loop.last %} · {% endif %}{% endfor %}
+  </p>
+
+  <form method="post">
+    <input type="hidden" name="action" value="anschreiben_save">
+
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer; font-weight:600">Aktuelle Mieter (deutsch)</summary>
+      <textarea name="anschreiben_aktuell" rows="14"
+                style="width:100%; margin-top:8px; font-family:inherit; font-size:13px; line-height:1.5">{{ anschreiben_texte.aktuell }}</textarea>
+    </details>
+
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer; font-weight:600">Ausgezogene Mieter (deutsch)</summary>
+      <textarea name="anschreiben_ehemalig" rows="12"
+                style="width:100%; margin-top:8px; font-family:inherit; font-size:13px; line-height:1.5">{{ anschreiben_texte.ehemalig }}</textarea>
+    </details>
+
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer; font-weight:600">Aktuelle Mieter (englisch)</summary>
+      <textarea name="anschreiben_aktuell_en" rows="12"
+                style="width:100%; margin-top:8px; font-family:inherit; font-size:13px; line-height:1.5">{{ anschreiben_texte.aktuell_en }}</textarea>
+    </details>
+
+    <details style="margin-top:14px">
+      <summary style="cursor:pointer; font-weight:600">Ausgezogene Mieter (englisch)</summary>
+      <textarea name="anschreiben_ehemalig_en" rows="10"
+                style="width:100%; margin-top:8px; font-family:inherit; font-size:13px; line-height:1.5">{{ anschreiben_texte.ehemalig_en }}</textarea>
+    </details>
+
+    <button class="btn" style="margin-top:14px">Anschreiben speichern</button>
+  </form>
+</section>
 
 {# ── Löschen ──────────────────────────────────────────────────────── #}
 <form method="post" class="danger"

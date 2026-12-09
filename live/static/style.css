@@ -533,3 +533,6 @@ mark { background: #fff3bf; color: inherit; border-radius: 2px; padding: 0 1px; 
 .werbeplatz-weg { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .werbeplatz-hinweis { background: #fdf7ea; border-color: #f0dca8; }
 @media (max-width: 700px) { .werbeplatz { margin: 12px 12px 0; } }
+.chip-reset { background: transparent; color: var(--muted); border-style: dashed;
+              font-weight: 600; }
+.chip-reset:hover { color: var(--offen); border-color: var(--offen); }

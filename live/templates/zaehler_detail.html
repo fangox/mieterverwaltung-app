@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Zähler {{ z.nummer }} – Mieterverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>{{ z.nummer }}</h2>
+  <span class="badge">{{ typen[z.typ][0] if z.typ in typen else z.typ }}</span>
+  {% if z.ist_hauptzaehler %}<span class="badge">Hauptzähler</span>{% endif %}
+  {% if not z.aktiv %}<span class="badge badge-warn">stillgelegt</span>{% endif %}
+  <span style="flex:1"></span>
+  {% if z.wohneinheit_id %}<a class="btn" href="{{ url_for('wohneinheit_akte', we_id=z.wohneinheit_id) }}">Zur Einheit</a>{% endif %}
+  <a class="btn" href="{{ url_for('zaehler_liste') }}">Alle Zähler</a>
+</div>
+
+<div class="akte-grid">
+  <div>
+    <section class="card">
+      <h3>Ablesungen</h3>
+      <form method="post" action="{{ url_for('ablesung_neu', z_id=z.id) }}" class="row-form" style="margin-top:0">
+        <label>Datum<input type="date" name="datum" required value="{{ heute }}"></label>
+        <label>Zählerstand in {{ z.einheit }}<input name="stand" required inputmode="decimal"></label>
+        <label>Quelle
+          <select name="quelle">
+            <option value="manuell">selbst abgelesen</option>
+            <option value="abrechnung">aus Abrechnung</option>
+            <option value="schaetzung">geschätzt</option>
+          </select>
+        </label>
+        <label>Notiz<input name="notiz"></label>
+        <button class="btn btn-primary">Erfassen</button>
+      </form>
+
+      {% if not zeilen %}
+        <p class="hint" style="margin:16px 0 0">
+          Noch keine Ablesung. Zwei Stände ergeben den ersten Verbrauch.</p>
+      {% else %}
+      <table class="list" style="margin-top:16px">
+        <thead>
+          <tr><th>Datum</th><th class="r">Stand</th><th class="r">Verbrauch</th><th>Quelle</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for a in zeilen %}
+          <tr {% if a.ruecklauf %}class="row-warn"{% endif %}>
+            <td class="nowrap">{{ a.datum|dedeu }}
+              {% if a.notiz %}<br><span class="hint">{{ a.notiz }}</span>{% endif %}
+            </td>
+            <td class="r nowrap"><strong>{{ a.stand|eur }}</strong> {{ z.einheit }}</td>
+            <td class="r nowrap">
+              {% if a.verbrauch is defined %}
+                {{ a.verbrauch|eur }} {{ z.einheit }}<br>
+                <span class="hint">
+                  {%- if a.ruecklauf %}rückwärts — Zählertausch?{% else %}in {{ a.tage }} Tagen seit {{ a.vortag|dedeu }}{% endif %}</span>
+              {% else %}<span class="muted">Startwert</span>{% endif %}
+            </td>
+            <td>
+              {% if a.quelle == 'schaetzung' %}<span class="badge badge-warn">geschätzt</span>
+              {% elif a.quelle == 'abrechnung' %}<span class="badge">Abrechnung</span>
+              {% else %}<span class="hint">abgelesen</span>{% endif %}
+            </td>
+            <td class="r nowrap">
+              <form method="post" action="{{ url_for('ablesung_loeschen', a_id=a.id) }}" class="inline"
+                    onsubmit="return confirm('Ablesung vom {{ a.datum|dedeu }} löschen?')">
+                <button class="btn btn-small btn-link">löschen</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </section>
+  </div>
+
+  <div>
+    <form method="post" class="card">
+      <h3>Stammdaten</h3>
+      <div class="grid2">
+        <label>Nummer *<input name="nummer" required value="{{ z.nummer }}"></label>
+        <label>Art
+          <select name="typ">
+            {% for k, (label, einheit) in typen.items() %}
+              <option value="{{ k }}" {% if z.typ == k %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="grid2">
+        <label>Bezeichnung<input name="bezeichnung" value="{{ z.bezeichnung or '' }}"></label>
+        <label>Einheit<input name="einheit" value="{{ z.einheit or '' }}"></label>
+      </div>
+      <div class="grid2">
+        <label>Versorger<input name="versorger" value="{{ z.versorger or '' }}"></label>
+        <label>Vertragsnummer<input name="vertragsnummer" value="{{ z.vertragsnummer or '' }}"></label>
+      </div>
+      <label>Notiz<textarea name="notiz" rows="2">{{ z.notiz or '' }}</textarea></label>
+      <label class="inline"><input type="checkbox" name="ist_hauptzaehler" {% if z.ist_hauptzaehler %}checked{% endif %}> Hauptzähler</label>
+      <label class="inline"><input type="checkbox" name="aktiv" {% if z.aktiv %}checked{% endif %}> in Betrieb</label>
+      <div class="actions"><button class="btn btn-primary">Speichern</button></div>
+    </form>
+
+    <section class="card">
+      <h3>Zuordnung</h3>
+      <p style="margin:0">
+        {% if z.we_bezeichnung %}
+          Einheit: <a href="{{ url_for('wohneinheit_akte', we_id=z.wohneinheit_id) }}">{{ z.we_bezeichnung }}</a><br>
+        {% endif %}
+        {% if z.lg_name %}<span class="hint">Liegenschaft: {{ z.lg_name }}</span>{% endif %}
+        {% if not z.we_bezeichnung and not z.lg_name %}<span class="muted">ohne Zuordnung</span>{% endif %}
+      </p>
+      <p class="hint" style="margin:10px 0 0">{{ n }} Ablesung{{ 'en' if n != 1 }} erfasst.</p>
+      <form method="post" action="{{ url_for('zaehler_loeschen', z_id=z.id) }}" class="danger"
+            data-nummer="{{ z.nummer }}" onsubmit="return confirm('Zähler ' + this.dataset.nummer + ' mit allen {{ n|int }} Ablesungen löschen?')">
+        <button class="btn btn-danger btn-small">Zähler löschen</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+{% endblock %}

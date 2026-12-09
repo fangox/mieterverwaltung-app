@@ -9,6 +9,10 @@
 #   ./build.sh --nur-notarisieren dist/Mieterverwaltung-….dmg
 #                           signierten DMG nur noch notarisieren und stapeln
 #                           (wenn das Notarisieren beim Build gescheitert ist)
+#   MV_OHNE_NOTAR=1 ./build.sh [--nur-signieren …]
+#                           signieren und DMG bauen, Notarisieren spaeter per
+#                           --nur-notarisieren (z. B. im Terminal.app, falls das
+#                           notarytool-Profil in dieser Shell nicht lesbar ist)
 #
 # Voraussetzungen:
 #   - python3.12 (Homebrew). PyInstaller laeuft damit stabil, mit 3.14 nicht.
@@ -56,7 +60,8 @@ if [ "${1:-}" = "--nur-notarisieren" ]; then
     exit 0
 fi
 # Profil vor dem langen Build pruefen, nicht erst am Ende
-$UNSIGNIERT || notary_pruefen
+OHNE_NOTAR="${MV_OHNE_NOTAR:-}"
+$UNSIGNIERT || [ -n "$OHNE_NOTAR" ] || notary_pruefen
 
 PYVER="${PYVER:-python3.12}"
 SRC="../live"
@@ -168,7 +173,11 @@ rm -rf "$STAGE"
 
 if ! $UNSIGNIERT; then
     codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
-    notarisieren "$DMG"
+    if [ -n "$OHNE_NOTAR" ]; then
+        echo "== Notarisieren uebersprungen (MV_OHNE_NOTAR). Danach: ./build.sh --nur-notarisieren $DMG =="
+    else
+        notarisieren "$DMG"
+    fi
 fi
 
 shasum -a 256 "$DMG" | tee "$DMG.sha256"

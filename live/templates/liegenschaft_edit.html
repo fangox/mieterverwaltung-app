@@ -1,5 +1,44 @@
 {% extends "base.html" %}
+{% import "_icons.html" as ic %}
 {% block title %}{{ lg.name }} – Mietverwaltung{% endblock %}
+
+{# Kontextspalte: solange eine Liegenschaft offen ist, zeigt die Seitenleiste
+   deren Einheiten samt Belegung statt nur der globalen Navigation. #}
+{% block sidebar_context %}
+<div class="ctx">
+  <a class="ctx-back" href="{{ url_for('liegenschaften') }}">← Alle Liegenschaften</a>
+  <div class="ctx-card">
+    <div class="ctx-titel">{{ lg.name }}</div>
+    {% if lg.adresse %}<div class="ctx-sub">{{ lg.adresse }}</div>{% endif %}
+    <div class="ctx-sub">
+      {{ einheiten|length }} Einheit{{ 'en' if einheiten|length != 1 }}
+      {%- if gesamt_qm %} · {{ gesamt_qm|eur }} m²{% endif %}
+    </div>
+    {% if einheiten %}
+    <div class="ctx-list">
+      {% for we in einheiten %}
+      <a class="ctx-item" href="{{ url_for('wohneinheit_akte', we_id=we.id) }}">
+        <div class="ctx-row">
+          <span class="ctx-name">{{ we.bezeichnung }}</span>
+          <span class="badge {{ 'badge-leer' if we.leer else 'badge-vermietet' }}">
+            {{ 'frei' if we.leer else 'belegt' }}</span>
+        </div>
+        <div class="ctx-meta">
+          {%- if we.aktueller_mieter %}{{ we.aktueller_mieter.name|nnvn }}{% else %}ohne Mieter{% endif %}
+          {%- if we.qm %} · {{ we.qm|eur }} m²{% endif %}
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="ctx-sub" style="margin-top:8px">
+      Noch keine Wohneinheiten — <a href="{{ url_for('wohneinheiten') }}">jetzt anlegen</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
 {% block content %}
 
 <div class="toolbar">

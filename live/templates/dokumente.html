@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Dokumente – Mieterverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Dokumente</h2>
+  <a href="{{ url_for('beleg_liste') }}" class="btn">Belegarchiv</a>
+</div>
+
+<p class="hint" style="margin:-8px 0 18px">
+  Hier liegen Verträge, Protokolle und Korrespondenz zu Liegenschaft, Einheit oder Mieter.
+  Rechnungen mit Steuerbezug gehören ins <a href="{{ url_for('beleg_liste') }}">Belegarchiv</a>,
+  das sie unveränderbar ablegt und in den DATEV-Export gibt.
+</p>
+
+<form method="post" action="{{ url_for('dokument_neu') }}" enctype="multipart/form-data" class="card">
+  <h3>Dokument ablegen</h3>
+  <div class="grid2">
+    <label>Datei *<input type="file" name="datei" required accept="{{ endungen|join(',') }}">
+      <small class="hint">{{ endungen|join(', ') }} · höchstens {{ max_mb }} MB</small></label>
+    <label>Titel<input name="titel" placeholder="Dateiname, wenn leer"></label>
+  </div>
+  <div class="grid2">
+    <label>Kategorie
+      <select name="kategorie">
+        <option value="">—</option>
+        {% for k in kategorien %}<option>{{ k }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Datum des Dokuments<input type="date" name="dokument_datum"></label>
+  </div>
+  <fieldset>
+    <legend>Bezug — mindestens einer</legend>
+    <div class="grid2">
+      <label>Liegenschaft
+        <select name="liegenschaft_id">
+          <option value="">—</option>
+          {% for l in liegenschaften %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Wohneinheit
+        <select name="wohneinheit_id">
+          <option value="">—</option>
+          {% for e in einheiten %}<option value="{{ e.id }}">{{ e.liegenschaft }} · {{ e.bezeichnung }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <label>Mieter
+      <select name="mieter_id">
+        <option value="">—</option>
+        {% for m in mieter %}<option value="{{ m.id }}">{{ m.name|nnvn if (m.typ or 'wohnung') == 'wohnung' else m.name }}</option>{% endfor %}
+      </select>
+    </label>
+  </fieldset>
+  <label>Notiz<input name="notiz"></label>
+  <div class="actions"><button class="btn btn-primary">Hochladen</button></div>
+</form>
+
+{% if not dokumente %}
+  <div class="empty-state">
+    {{ ic.i('dokument', 30) }}
+    <h3>Noch keine Dokumente abgelegt</h3>
+    <p>Mietvertrag, Übergabeprotokoll, Kündigung oder Versicherungspolice —
+       abgelegt am Objekt, an der Einheit oder am Mieter, und dort auch wieder auffindbar.</p>
+  </div>
+{% else %}
+<table class="list">
+  <thead>
+    <tr><th>Dokument</th><th>Kategorie</th><th>Datum</th><th>Bezug</th><th class="r">Größe</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for d in dokumente %}
+    <tr>
+      <td><a href="{{ url_for('dokument_datei', d_id=d.id) }}" download>{{ d.titel }}</a>
+        {% if d.notiz %}<br><span class="hint">{{ d.notiz }}</span>{% endif %}
+      </td>
+      <td>{% if d.kategorie %}<span class="badge">{{ d.kategorie }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="nowrap">{{ d.dokument_datum|dedeu if d.dokument_datum else '—' }}</td>
+      <td>
+        {% if d.we_bezeichnung %}<a href="{{ url_for('wohneinheit_akte', we_id=d.wohneinheit_id) }}">{{ d.we_bezeichnung }}</a><br>{% endif %}
+        {% if d.mieter_name %}<a href="{{ url_for('mieter_edit', mieter_id=d.mieter_id) }}">{{ d.mieter_name|nnvn }}</a><br>{% endif %}
+        {% if d.lg_name %}<span class="hint">{{ d.lg_name }}</span>{% endif %}
+      </td>
+      <td class="r nowrap">{{ ((d.groesse or 0) / 1024)|round|int }} kB</td>
+      <td class="r nowrap">
+        <form method="post" action="{{ url_for('dokument_loeschen', d_id=d.id) }}" class="inline"
+              data-titel="{{ d.titel }}" onsubmit="return confirm('Dokument „' + this.dataset.titel + '“ endgültig löschen?')">
+          <button class="btn btn-small btn-link">löschen</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr>
+      <td class="lbl">{{ dokumente|length }} Dokument{{ 'e' if dokumente|length != 1 }}</td>
+      <td colspan="3"></td>
+      <td class="r">{{ (dokumente|sum(attribute='groesse') / 1048576)|round(1) }} MB</td>
+      <td></td>
+    </tr>
+  </tfoot>
+</table>
+{% endif %}
+
+{% endblock %}

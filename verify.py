@@ -23,6 +23,7 @@ alles durch und meldet am Ende gesammelt):
   G. seo_check.py           die bestehende SEO-Pruefung wird mitgezogen
   O. Oeffentliches Repo     keine privaten Adressen/Server, Matomo nur auf der Website
   S. Sicherheit             Host/Origin-Guard, Formulare, Redirects, DATEV, Sperren
+  W. Uebernahme privat      Einheiten-Akte, Leerstand, Filter, Vorgaenge, Dokumente, Zaehler, Suche
 
 Exit-Code 0 = alles gruen, 1 = mindestens ein Fehler (taugt als Deploy-Gate).
 """
@@ -72,6 +73,12 @@ def stufe_a_kompilieren():
     r = subprocess.run([sys.executable, "-m", "py_compile", *map(str, pyfiles)],
                        capture_output=True, text=True)
     pruef(r.returncode == 0, f"{len(pyfiles)} Python-Module kompilieren", r.stderr.strip()[:200])
+    # Jedes Modul in live/ muss mit deploy.sh hochgehen, sonst ImportError auf dem Server.
+    dsh = (HIER / "deploy.sh").read_text()
+    m_dp = re.search(r"DEPLOY_PATHS=\((.*?)\)", dsh, re.S)
+    dp = set(m_dp.group(1).split()) if m_dp else set()
+    fehlt = [f.name for f in pyfiles if f.name not in dp]
+    pruef(m_dp and not fehlt, "deploy.sh: alle live/*.py stehen in DEPLOY_PATHS", ", ".join(fehlt))
 
     # Templates ueber Jinja parsen (faengt Syntaxfehler, nicht Renderfehler)
     sys.path.insert(0, str(LIVE))
@@ -572,7 +579,10 @@ OEFFENTLICH = ["/", "/faq", "/impressum", "/datenschutz", "/ratgeber-fuer-privat
                "/ratgeber", "/techem-heizkostenabrechnung-einlesen"]
 APP_SEITEN = ["/dashboard", "/mieter", "/mieter/drucken", "/zahlungen", "/zahlungen/aufraeumen",
               "/vorauszahlungen?jahr=2025", "/nk", "/hk",
-              "/vv?jahr=2025", "/liegenschaften", "/mandanten", "/upload", "/absender", "/statistik"]
+              "/vv?jahr=2025", "/liegenschaften", "/mandanten", "/upload", "/absender", "/statistik",
+              "/wohneinheiten", "/leerstand", "/vorgaenge", "/vorgaenge?status=alle",
+              "/vorgaenge?status=erledigt", "/dokumente", "/zaehler", "/suche", "/suche?q=a",
+              "/suche?q=Rosenweg"]
 
 
 def stufe_d_smoke(mv):
@@ -776,11 +786,11 @@ def stufe_p_aufraeumen(mv, tmp):
         "admin_pw_hash": generate_password_hash("a")}))
     for u in list(users) + ["waise"]:
         (data / f"demo_{u}.db").write_text("x")
-        for sub in ("belege", "briefe"):
+        for sub in ("belege", "briefe", "dokumente"):
             (data / sub / u).mkdir(parents=True, exist_ok=True)
             (data / sub / u / "datei.pdf").write_text("x")
     (data / "demo_alt.db-journal").write_text("x")
-    for sub in ("belege", "briefe"):
+    for sub in ("belege", "briefe", "dokumente"):
         (data / sub / "preview").mkdir(parents=True, exist_ok=True)
     (data / "demo.db").write_text("x")
     try:
@@ -790,11 +800,12 @@ def stufe_p_aufraeumen(mv, tmp):
               str(sorted(rest)))
         for u in ("alt", "gesperrt", "waise"):
             weg = not (data / f"demo_{u}.db").exists() and not any(
-                (data / sub / u).exists() for sub in ("belege", "briefe"))
-            pruef(weg, f"Daten von '{u}' komplett geloescht (DB, Belege, Briefe)")
+                (data / sub / u).exists() for sub in ("belege", "briefe", "dokumente"))
+            pruef(weg, f"Daten von '{u}' komplett geloescht (DB, Belege, Briefe, Dokumente)")
         pruef(not (data / "demo_alt.db-journal").exists(), "SQLite-Nebendateien mitgeloescht")
         for u in ("frisch", "verl"):
-            da = (data / f"demo_{u}.db").exists() and (data / "belege" / u / "datei.pdf").exists()
+            da = (data / f"demo_{u}.db").exists() and (data / "belege" / u / "datei.pdf").exists() \
+                and (data / "dokumente" / u / "datei.pdf").exists()
             pruef(da, f"Daten von aktivem Konto '{u}' bleiben")
         pruef((data / "belege" / "preview").exists() and (data / "demo.db").exists(),
               "Sandbox-Daten (preview, demo.db) bleiben")
@@ -807,6 +818,8 @@ def stufe_p_aufraeumen(mv, tmp):
         r = mv.app.test_client().get("/cron/reset-demo?token=tok123")
         pruef(r.status_code == 200 and not (data / "demo_waise2.db").exists(),
               "/cron/reset-demo raeumt verwaiste Demo-DBs auf", r.get_data(as_text=True)[:80])
+        pruef(not (data / "dokumente" / "preview").exists(),
+              "/cron/reset-demo leert die Dokumentablage der Sandbox")
         # Reservierte Namen: Registrierung als "Preview" bekommt nicht die Sandbox-Ordner
         alt_mail = mv._send_demo_credentials_mail
         mv._send_demo_credentials_mail = lambda *a, **k: None
@@ -847,6 +860,42 @@ def stufe_u_update_sicherung(mv, tmp):
     launcher = (HIER / "desktop" / "launcher.py").read_text(encoding="utf-8")
     pruef(launcher.index("_sicherung_vor_update(") < launcher.index("db.init()"),
           "Launcher sichert VOR db.init()")
+
+
+def stufe_v_schema_migration(db, tmp):
+    """Bestehende Nutzer-DB (Schema 17, Stand Release v2026.12.09-06/-09) muss beim
+    Update auf die Funktionen aus der privaten Fassung migrieren, ohne Datenverlust."""
+    stufe("V. Schema-Migration bestehender Datenbanken")
+    import sqlite3
+    alt_pfad = db.DB_PATH
+    ziel = Path(tmp) / "migration.db"
+    try:
+        db.DB_PATH = ziel
+        db.init(force=True)
+        c = sqlite3.connect(ziel)
+        for t in ("ablesung", "zaehler", "dokument", "vorgang"):
+            c.execute(f"DROP TABLE {t}")
+        for t, sp in (("mieter", "vertragsart"), ("mieter", "sprache"), ("mieter", "anrede"),
+                      ("mieter", "techem_nutzer"), ("mieter", "stromzaehler_nr"),
+                      ("wohneinheit", "zimmer"), ("wohneinheit", "einheit_typ"),
+                      ("nk_jahr", "briefe_ordner"), ("nk_abrechnung", "techem_bild")):
+            c.execute(f"ALTER TABLE {t} DROP COLUMN {sp}")
+        c.execute("INSERT INTO mieter(name, mietende) VALUES('Alt Mieterin', '2099-12-31')")
+        c.execute("PRAGMA user_version = 17")
+        c.commit(); c.close()
+        db.init()
+        c = sqlite3.connect(ziel)
+        tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        pruef({"vorgang", "dokument", "zaehler", "ablesung"} <= tabellen,
+              "Migration legt Vorgaenge, Dokumente, Zaehler, Ablesungen an")
+        zeile = c.execute("SELECT name, vertragsart, sprache FROM mieter WHERE name='Alt Mieterin'").fetchone()
+        pruef(zeile == ("Alt Mieterin", "befristet", "de"),
+              "Migration behaelt Mieter und setzt Vertragsart/Sprache", str(zeile))
+        pruef(c.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION,
+              "Schema-Version nach Migration aktuell")
+        c.close()
+    finally:
+        db.DB_PATH = alt_pfad
 
 
 def stufe_o_oeffentlich(mv, tmp):
@@ -1116,7 +1165,7 @@ def stufe_f_texte(mv):
     if "Vorlage:" in ds:  # oeffentliches Repo: neutrale Vorlage statt der Erklaerung der Website
         pruef(("Föhren" + "kamp") not in ds, "Datenschutz-Vorlage ohne Anschrift des Entwicklers")
     else:
-        pruef(all(x in ds for x in ("api.github.com", "Download über GitHub", "7 Tagen", "Matomo"))
+        pruef(all(x in ds for x in ("api.github.com", "Download über GitHub", "7 Tagen", "Matomo", "keine echten Unterlagen"))
               and not any(x in ds for x in ("Lizenzabgleich", "Partnerhinweis", "konto.mieterverwaltung", "PayPal")),
               "Datenschutz: GitHub-Download und Update-Abfrage, Demo-Ablauf; kein Lizenzabgleich, kein Kundenkonto mehr")
     pruef("Webspace" not in faq or "weder Server noch Webspace" in faq,
@@ -1155,6 +1204,431 @@ def stufe_f_texte(mv):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# W. Uebernahme aus der privaten Fassung (Akte, Vorgaenge, Dokumente, Zaehler, Suche)
+# ─────────────────────────────────────────────────────────────────────────────
+def _w_client(mv):
+    """Sandbox-Session mit frei gemachter Reservierung."""
+    try:
+        (Path(mv.DATA_DIR) / "sandbox_lock.json").unlink()
+    except OSError:
+        pass
+    c = mv.app.test_client()
+    with c.session_transaction() as s:
+        s["readonly_demo"] = True
+    return c
+
+
+def _w_db(mv):
+    import sqlite3
+    con = sqlite3.connect(str(Path(mv.DATA_DIR) / "preview.db"))
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def stufe_w_uebernahme(mv, tmp):
+    stufe("W. Uebernahme aus der privaten Fassung")
+    hdr = {"X-Forwarded-For": "10.9.9.9"}
+    c = _w_client(mv)
+    fremd = mv.app.test_client()   # ohne Session
+
+    # --- Einheiten-Akte, Leerstand, Liegenschaften-Filter ---
+    con = _w_db(mv)
+    we = con.execute("SELECT id FROM wohneinheit WHERE bezeichnung='Rosenweg 12, EG links'").fetchone()
+    dg = con.execute("SELECT id FROM wohneinheit WHERE bezeichnung='Rosenweg 12, DG'").fetchone()
+    con.close()
+    pruef(we and dg, "Seed legt Wohneinheiten an und verknuepft die Mieter")
+    if we and dg:
+        r = c.get(f"/wohneinheit/{we['id']}", headers=hdr)
+        h = r.get_data(as_text=True)
+        pruef(r.status_code == 200 and "Bergmann" in h and "Saldo 12 Monate" in h,
+              "Einheiten-Akte zeigt aktuellen Mieter und Zahlungslage", f"HTTP {r.status_code}")
+        pruef("ctx-item" in h, "Akte: Kontextspalte listet die Nachbar-Einheiten")
+        c.post(f"/wohneinheit/{we['id']}", headers=hdr,
+               data={"bezeichnung": "Rosenweg 12, EG links", "qm": "78,5", "zimmer": "3,5",
+                     "einheit_typ": "gewerbe", "ausstattung": "Terrasse"})
+        con = _w_db(mv)
+        row = con.execute("SELECT zimmer, einheit_typ, qm FROM wohneinheit WHERE id=?",
+                          (we["id"],)).fetchone()
+        con.close()
+        pruef(row and row["zimmer"] == 3.5 and row["einheit_typ"] == "gewerbe" and row["qm"] == 78.5,
+              "Akte speichert Zimmer (deutsche Zahl), Art und Flaeche", str(dict(row) if row else None))
+        c.post("/wohneinheiten", headers=hdr,
+               data={"action": "save", "we_id": str(we["id"]), "bezeichnung": "Rosenweg 12, EG links",
+                     "qm": "78.5", "zimmer": "", "einheit_typ": "quatsch"})
+        con = _w_db(mv)
+        row = con.execute("SELECT zimmer, einheit_typ FROM wohneinheit WHERE id=?", (we["id"],)).fetchone()
+        con.close()
+        pruef(row and row["zimmer"] is None and row["einheit_typ"] == "wohnung",
+              "Wohneinheiten-Liste: Zimmer leer -> NULL, unbekannte Art -> wohnung")
+        pruef(c.get("/wohneinheit/999999", headers=hdr).status_code == 404,
+              "Akte: unbekannte Einheit -> 404")
+        pruef(c.post("/wohneinheit/999999", headers=hdr, data={"qm": "1"}).status_code == 404,
+              "Akte: Speichern unbekannter Einheit -> 404")
+        r = fremd.get(f"/wohneinheit/{we['id']}")
+        pruef(r.status_code in (301, 302) and "/wohneinheit" not in r.headers.get("Location", "")[:20],
+              "Akte ohne Sitzung nicht erreichbar (Weiterleitung zum Login)", f"HTTP {r.status_code}")
+        con = _w_db(mv)
+        lg_id = con.execute("SELECT id FROM liegenschaft WHERE name='Rosenweg 12'").fetchone()[0]
+        con.close()
+        h = c.get(f"/liegenschaften/{lg_id}", headers=hdr).get_data(as_text=True)
+        pruef("ctx-item" in h and f"/wohneinheit/{we['id']}" in h,
+              "Liegenschaftsseite: Kontextspalte verlinkt die Einheiten-Akten")
+        h = c.get("/leerstand", headers=hdr).get_data(as_text=True)
+        pruef("Rosenweg 12, DG" in h and "leer seit" in h and "Steinberg" in h,
+              "Leerstand: DG steht leer, Vormieterin und Datum genannt")
+        pruef(fremd.get("/leerstand").status_code in (301, 302), "Leerstand ohne Sitzung -> Login")
+        # Liegenschaften-Mehrfachfilter
+        c.post("/liegenschaften/filter", headers=hdr,
+               data={"lg": ["Rosenweg 12", "gibt-es-nicht"], "next": "/leerstand"})
+        with c.session_transaction() as s:
+            sel = s.get("aktive_liegenschaften")
+        h = c.get("/leerstand", headers=hdr).get_data(as_text=True)
+        pruef(sel == ["Rosenweg 12"] and "Birkenstr. 7a, EG" not in h and "Rosenweg 12, DG" in h,
+              "Liegenschaften-Filter: nur gewaehlte (gueltige) Objekte sichtbar", str(sel))
+        d = c.get("/dashboard", headers=hdr).get_data(as_text=True)
+        pruef("lg-chips" in d and "chip-on" in d, "Dashboard zeigt die Objekt-Chips mit Auswahl")
+        r = c.post("/liegenschaften/filter", headers=hdr, data={"next": "https://evil.example/"})
+        with c.session_transaction() as s:
+            sel = s.get("aktive_liegenschaften")
+        pruef(sel is None and "evil.example" not in r.headers.get("Location", ""),
+              "Filter aufheben; fremdes Weiterleitungsziel wird ignoriert")
+
+    # --- Vorgaenge ---
+    h = c.get("/vorgaenge", headers=hdr).get_data(as_text=True)
+    pruef("Nachmieter für das DG suchen" in h and "Dachrinne" not in h and "überfällig" in h,
+          "Vorgaenge: Seed zeigt offene, blendet erledigte aus, markiert Ueberfaelliges")
+    pruef("Dachrinne" in c.get("/vorgaenge?status=erledigt", headers=hdr).get_data(as_text=True),
+          "Vorgaenge: Filter 'erledigt' zeigt Erledigtes")
+    boese = "X');alert(1);('"
+    c.post("/vorgang/neu", headers=hdr,
+           data={"titel": boese, "kategorie": "Reparatur", "faellig_am": "kein-datum",
+                 "wohneinheit_id": str(we["id"]) if we else "", "mieter_id": "999999"})
+    con = _w_db(mv)
+    v = con.execute("SELECT * FROM vorgang WHERE titel=?", (boese,)).fetchone()
+    con.close()
+    pruef(v and v["status"] == "offen" and v["faellig_am"] is None and v["mieter_id"] is None
+          and (not we or v["wohneinheit_id"] == we["id"]),
+          "Vorgang anlegen: offen, Datum-Unsinn verworfen, unbekannter Mieter -> kein Bezug")
+    if v:
+        h = c.get("/vorgaenge", headers=hdr).get_data(as_text=True)
+        pruef("confirm('Vorgang „X" not in h and "confirm('Vorgang „' + this.dataset.titel" in h,
+              "Loeschen-Rueckfrage nimmt den Titel nicht ins JavaScript (kein XSS)")
+        if we:
+            h = c.get(f"/wohneinheit/{we['id']}", headers=hdr).get_data(as_text=True)
+            pruef("X&#39;);alert(1)" in h, "Vorgang erscheint (escaped) auf der Einheiten-Akte")
+        c.post(f"/vorgang/{v['id']}/status", headers=hdr, data={"status": "erledigt"})
+        con = _w_db(mv)
+        v2 = con.execute("SELECT status, erledigt_am FROM vorgang WHERE id=?", (v["id"],)).fetchone()
+        con.close()
+        pruef(v2["status"] == "erledigt" and v2["erledigt_am"] == date.today().isoformat(),
+              "Vorgang-Status 'erledigt' setzt das Erledigt-Datum")
+        c.post(f"/vorgang/{v['id']}/status", headers=hdr, data={"status": "offen"})
+        c.post(f"/vorgang/{v['id']}/bearbeiten", headers=hdr,
+               data={"titel": "Neuer Titel", "faellig_am": "2030-01-31", "dringend": "1"})
+        con = _w_db(mv)
+        v2 = con.execute("SELECT * FROM vorgang WHERE id=?", (v["id"],)).fetchone()
+        con.close()
+        pruef(v2["status"] == "offen" and v2["erledigt_am"] is None and v2["titel"] == "Neuer Titel"
+              and v2["faellig_am"] == "2030-01-31" and v2["dringend"] == 1,
+              "Vorgang wieder oeffnen und bearbeiten")
+        pruef(c.post(f"/vorgang/{v['id']}/status", headers=hdr, data={"status": "quatsch"}).status_code == 400,
+              "Unbekannter Status -> 400")
+        c.post(f"/vorgang/{v['id']}/loeschen", headers=hdr)
+        con = _w_db(mv)
+        weg = con.execute("SELECT 1 FROM vorgang WHERE id=?", (v["id"],)).fetchone() is None
+        con.close()
+        pruef(weg, "Vorgang loeschen")
+    for u in ("/vorgang/999999/status", "/vorgang/999999/bearbeiten", "/vorgang/999999/loeschen"):
+        pruef(c.post(u, headers=hdr, data={"status": "offen"}).status_code == 404, f"{u} -> 404")
+    pruef(fremd.get("/vorgaenge").status_code in (301, 302)
+          and fremd.post("/vorgang/neu", data={"titel": "x"}).status_code in (301, 302, 400, 403),
+          "Vorgaenge ohne Sitzung nicht erreichbar")
+
+    # --- Dokumente ---
+    import io as _io
+    dok_dir = Path(mv.DATA_DIR) / "dokumente" / "preview"
+    pdf = b"%PDF-1.4\n% Testdokument\n%%EOF\n"
+
+    def hoch(name, inhalt, **felder):
+        daten = {"datei": (_io.BytesIO(inhalt), name), "titel": felder.pop("titel", ""),
+                 "kategorie": "Mietvertrag"}
+        if we and "ohne_bezug" not in felder:
+            daten["wohneinheit_id"] = str(we["id"])
+        felder.pop("ohne_bezug", None)
+        daten.update(felder)
+        return c.post("/dokument/neu", headers=hdr, data=daten,
+                      content_type="multipart/form-data", follow_redirects=True)
+
+    def n_dok():
+        con = _w_db(mv)
+        n = con.execute("SELECT COUNT(*) FROM dokument").fetchone()[0]
+        con.close()
+        return n
+
+    n0 = n_dok()
+    r = hoch("../../Mietvertrag Müller.pdf", pdf, titel="Mietvertrag EG links", dokument_datum="2021-02-15")
+    con = _w_db(mv)
+    d = con.execute("SELECT * FROM dokument ORDER BY id DESC LIMIT 1").fetchone()
+    con.close()
+    pruef(n_dok() == n0 + 1 and d and d["titel"] == "Mietvertrag EG links"
+          and d["dateiname_original"] == "Mietvertrag Müller.pdf" and d["groesse"] == len(pdf),
+          "Dokument-Upload legt Datensatz an (Originalname nur in der DB)")
+    if d:
+        pfad = dok_dir / d["datei"]
+        pruef(pfad.is_file() and "/" not in d["datei"] and "ller" not in d["datei"]
+              and re.fullmatch(r"\d{8}_[0-9a-f]{16}\.pdf", d["datei"]),
+              "Datei liegt unter data/dokumente/<konto>/ mit eigenem Namen", d["datei"])
+        r = c.get(f"/dokument/{d['id']}/datei", headers=hdr)
+        pruef(r.status_code == 200 and r.data == pdf
+              and r.headers.get("Content-Type", "").startswith("application/pdf")
+              and "attachment" in r.headers.get("Content-Disposition", "")
+              and r.headers.get("X-Content-Type-Options") == "nosniff",
+              "Download: Anhang, richtiger Content-Type, nosniff",
+              f"{r.status_code} {r.headers.get('Content-Type')} {r.headers.get('Content-Disposition')}")
+        h = c.get(f"/wohneinheit/{we['id']}", headers=hdr).get_data(as_text=True) if we else ""
+        pruef("Mietvertrag EG links" in h, "Dokument erscheint auf der Einheiten-Akte")
+        r = fremd.get(f"/dokument/{d['id']}/datei")
+        pruef(r.status_code in (301, 302) and r.data != pdf, "Download ohne Sitzung -> Login")
+        c.post(f"/dokument/{d['id']}/loeschen", headers=hdr)
+        pruef(n_dok() == n0 and not pfad.exists(), "Dokument loeschen entfernt Datensatz und Datei")
+    for name, inhalt, text in (
+        ("shell.php", b"<?php echo 1; ?>", ".php abgelehnt"),
+        ("rechnung.pdf.php", pdf, "Doppelendung .pdf.php abgelehnt"),
+        ("tarnung.pdf", b"<?php echo 1; ?>", "PHP-Inhalt mit .pdf-Endung abgelehnt"),
+        ("seite.html", b"<html></html>", ".html abgelehnt"),
+        ("riesig.pdf", b"%PDF-" + b"0" * (mv.DOK_MAX_BYTES + 10), "Datei ueber 10 MB abgelehnt"),
+    ):
+        hoch(name, inhalt)
+        pruef(n_dok() == n0, f"Upload: {text}")
+    hoch("ok.pdf", pdf, ohne_bezug=True)
+    pruef(n_dok() == n0, "Upload ohne Bezug abgelehnt")
+    hoch("bild.png", b"\x89PNG\r\n\x1a\n" + b"0" * 20, mieter_id="999999")
+    pruef(n_dok() == n0 + 1, "PNG mit passender Signatur angenommen (unbekannter Mieter verworfen)")
+    alt = mv.DEMO_DOK_MAX_ANZAHL
+    mv.DEMO_DOK_MAX_ANZAHL = n_dok()
+    try:
+        hoch("noch.pdf", pdf)
+        pruef(n_dok() == n0 + 1, "Demo-Deckel: weitere Uploads je Konto werden abgelehnt")
+    finally:
+        mv.DEMO_DOK_MAX_ANZAHL = alt
+    pruef(c.get("/dokument/999999/datei", headers=hdr).status_code == 404
+          and c.post("/dokument/999999/loeschen", headers=hdr).status_code == 404,
+          "Dokumente: unbekannte ID -> 404")
+    pruef(fremd.post("/dokument/neu", data={"datei": (_io.BytesIO(pdf), "x.pdf")},
+                     content_type="multipart/form-data").status_code in (301, 302, 403)
+          and n_dok() == n0 + 1, "Upload ohne Sitzung nicht moeglich")
+    # --- Zaehler und Ablesungen ---
+    abl = [{"datum": "2024-01-01", "stand": 100.0}, {"datum": "2024-12-31", "stand": 465.0}]
+    pruef(mv._zaehler_verbrauch(abl, "2024-01-01", "2024-12-31") == 365.0
+          and mv._zaehler_verbrauch(abl, "2024-01-01", "2024-07-01") == 182.0,
+          "Zaehlerverbrauch: exakt an Ablesungen, linear interpoliert dazwischen")
+    pruef(mv._zaehler_verbrauch(abl, "2023-12-01", "2024-06-01") is None
+          and mv._zaehler_verbrauch(abl, "2024-06-01", "2025-01-31") is None,
+          "Zaehlerverbrauch: keine Hochrechnung ueber erste/letzte Ablesung hinaus")
+    h = c.get("/zaehler", headers=hdr).get_data(as_text=True)
+    pruef("1ESY0000004711" in h and "GZ-4471100" in h, "Zaehlerliste zeigt die Seed-Zaehler")
+    c.post("/zaehler/neu", headers=hdr,
+           data={"nummer": "TEST-1", "typ": "wasser_warm", "einheit": "",
+                 "wohneinheit_id": str(we["id"]) if we else "", "liegenschaft_id": "999999",
+                 "datum": "2025-01-01", "stand": "1.000,5"})
+    con = _w_db(mv)
+    z = con.execute("SELECT * FROM zaehler WHERE nummer='TEST-1'").fetchone()
+    a0 = con.execute("SELECT * FROM ablesung WHERE zaehler_id=?", (z["id"],)).fetchall() if z else []
+    con.close()
+    pruef(z and z["einheit"] == "m³" and z["liegenschaft_id"] is None and len(a0) == 1
+          and a0[0]["stand"] == 1000.5,
+          "Zaehler anlegen: Einheit nach Art, Anfangsstand (deutsche Zahl) erfasst")
+    if z:
+        zid = z["id"]
+        c.post(f"/zaehler/{zid}/ablesung", headers=hdr, data={"datum": "2025-12-31", "stand": "1100,5"})
+        c.post(f"/zaehler/{zid}/ablesung", headers=hdr, data={"datum": "2025-12-31", "stand": "1120,5",
+                                                             "quelle": "abrechnung"})
+        c.post(f"/zaehler/{zid}/ablesung", headers=hdr, data={"datum": "2026-01-31", "stand": "abc"})
+        c.post(f"/zaehler/{zid}/ablesung", headers=hdr, data={"datum": "31.01.2026", "stand": "5"})
+        con = _w_db(mv)
+        rows = con.execute("SELECT datum, stand, quelle FROM ablesung WHERE zaehler_id=? ORDER BY datum",
+                           (zid,)).fetchall()
+        con.close()
+        pruef([(r["datum"], r["stand"], r["quelle"]) for r in rows]
+              == [("2025-01-01", 1000.5, "manuell"), ("2025-12-31", 1120.5, "abrechnung")],
+              "Ablesung: gleicher Tag ueberschreibt, Text/falsches Datum abgelehnt",
+              str([tuple(r) for r in rows]))
+        h = c.get(f"/zaehler/{zid}", headers=hdr).get_data(as_text=True)
+        pruef("120,00" in h and "364 Tagen" in h, "Zaehlerseite zeigt Verbrauch je Abschnitt (120 m³ in 364 Tagen)")
+        c.post(f"/zaehler/{zid}/ablesung", headers=hdr, data={"datum": "2026-02-28", "stand": "10"})
+        h = c.get(f"/zaehler/{zid}", headers=hdr).get_data(as_text=True)
+        pruef("Zählertausch" in h, "Ruecklaufender Zaehler wird markiert")
+        if we:
+            h = c.get(f"/wohneinheit/{we['id']}", headers=hdr).get_data(as_text=True)
+            pruef("TEST-1" in h, "Zaehler erscheint auf der Einheiten-Akte")
+        con = _w_db(mv)
+        aid = con.execute("SELECT id FROM ablesung WHERE zaehler_id=? AND datum='2026-02-28'",
+                          (zid,)).fetchone()[0]
+        con.close()
+        c.post(f"/ablesung/{aid}/loeschen", headers=hdr)
+        c.post(f"/zaehler/{zid}", headers=hdr, data={"nummer": "TEST-1b", "typ": "quatsch"})
+        con = _w_db(mv)
+        z2 = con.execute("SELECT nummer, typ, aktiv FROM zaehler WHERE id=?", (zid,)).fetchone()
+        n_abl = con.execute("SELECT COUNT(*) FROM ablesung WHERE zaehler_id=?", (zid,)).fetchone()[0]
+        con.close()
+        pruef(tuple(z2) == ("TEST-1b", "strom", 0) and n_abl == 2,
+              "Ablesung loeschen; Stammdaten speichern (unbekannte Art -> strom, aktiv aus)")
+        c.post(f"/zaehler/{zid}/loeschen", headers=hdr)
+        con = _w_db(mv)
+        weg = con.execute("SELECT COUNT(*) FROM zaehler WHERE id=?", (zid,)).fetchone()[0] == 0 \
+            and con.execute("SELECT COUNT(*) FROM ablesung WHERE zaehler_id=?", (zid,)).fetchone()[0] == 0
+        con.close()
+        pruef(weg, "Zaehler loeschen entfernt auch seine Ablesungen")
+    for u, m in (("/zaehler/999999", "get"), ("/zaehler/999999", "post"),
+                 ("/zaehler/999999/ablesung", "post"), ("/zaehler/999999/loeschen", "post"),
+                 ("/ablesung/999999/loeschen", "post")):
+        r = getattr(c, m)(u, headers=hdr, data={"datum": "2025-01-01", "stand": "1"} if m == "post" else None)
+        pruef(r.status_code == 404, f"{m.upper()} {u} -> 404", f"HTTP {r.status_code}")
+    pruef(fremd.get("/zaehler").status_code in (301, 302), "Zaehler ohne Sitzung -> Login")
+    # NK: Verbrauch aus Zaehlern als eigenen Wert uebernehmen (Seed: Rosenweg 2024)
+    con = _w_db(mv)
+    nk = con.execute("SELECT id FROM nk_jahr WHERE liegenschaft='Rosenweg 12' AND jahr=2024").fetchone()
+    con.close()
+    if nk:
+        h = c.get(f"/nk/{nk['id']}", headers=hdr).get_data(as_text=True)
+        pruef('value="vert_zaehler"' in h and "Wasser kalt (3 Zähler)" in h,
+              "NK-Abrechnung bietet 'Verbrauch übernehmen' fuer vorhandene Zaehlerarten")
+        c.post(f"/nk/{nk['id']}", headers=hdr, data={"action": "vert_zaehler", "zaehler_typ": "wasser_kalt"})
+        con = _w_db(mv)
+        wert = con.execute("""SELECT v.wert FROM nk_verteiler v JOIN mieter m ON m.id=v.mieter_id
+                              WHERE v.nk_jahr_id=? AND m.name='Sandra Hoffmann'""", (nk["id"],)).fetchone()
+        ohne = con.execute("""SELECT v.wert FROM nk_verteiler v JOIN mieter m ON m.id=v.mieter_id
+                              WHERE v.nk_jahr_id=? AND m.name='Peter Grabowski'""", (nk["id"],)).fetchone()
+        con.close()
+        pruef(wert and 29.5 < wert[0] < 30.5 and (ohne is None or ohne[0] is None),
+              "NK: Kaltwasser-Verbrauch 2024 je Mieter uebernommen, ohne Zaehler kein Wert",
+              str(tuple(wert) if wert else None))
+    else:
+        pruef(False, "Seed hat NK-Abrechnung Rosenweg 2024")
+
+    # --- Globale Suche ---
+    h = c.get("/suche?q=bergm", headers=hdr).get_data(as_text=True)
+    pruef(r'/mieter/' in h and "Bergmann" in h and "Treffer" in h,
+          "Suche findet Mieter (Teilwort, gross/klein egal)")
+    h = c.get("/suche?q=GZ-4471", headers=hdr).get_data(as_text=True)
+    pruef("/zaehler/" in h, "Suche findet Zaehler ueber die Nummer")
+    h = c.get("/suche?q=Gastherme", headers=hdr).get_data(as_text=True)
+    pruef("Vorgänge" in h and "Gastherme warten lassen" in h, "Suche findet Vorgaenge")
+    h = c.get("/suche?q=Balkon", headers=hdr).get_data(as_text=True)
+    pruef("/wohneinheit/" in h, "Suche findet Wohneinheiten ueber die Ausstattung")
+    h = c.get("/suche?q=%25%25", headers=hdr).get_data(as_text=True)
+    pruef("Nichts gefunden" in h, "Suche: % ist kein Platzhalter (findet nicht alles)")
+    h = c.get("/suche?q=x", headers=hdr).get_data(as_text=True)
+    pruef("mindestens zwei Zeichen" in h, "Suche: zu kurze Eingabe wird erklaert")
+    h = c.get("/suche?q=<script>alert(1)</script>", headers=hdr).get_data(as_text=True)
+    pruef("<script>alert(1)</script>" not in h, "Suche: Eingabe wird escaped")
+    h = c.get("/dashboard", headers=hdr).get_data(as_text=True)
+    pruef('class="side-search"' in h and 'action="/suche"' in h, "Suchfeld in der Seitenleiste")
+    pruef(fremd.get("/suche?q=Bergmann").status_code in (301, 302), "Suche ohne Sitzung -> Login")
+
+    # --- Mieter-Stammdaten: Vertragsart, Anrede, Sprache, Zaehlernummern ---
+    c.post("/mieter/neu", headers=hdr,
+           data={"name": "Testmieter Stammdaten", "typ": "wohnung", "liegenschaft": "Rosenweg 12",
+                 "mietbeginn": "2025-01-01", "vertragsart": "index", "anrede": "herr",
+                 "sprache": "de_en", "stromzaehler_nr": " 1ESY-TEST ", "wasserzaehler_nr": ""})
+    con = _w_db(mv)
+    m = con.execute("SELECT * FROM mieter WHERE name='Testmieter Stammdaten'").fetchone()
+    con.close()
+    pruef(m and (m["vertragsart"], m["anrede"], m["sprache"], m["stromzaehler_nr"], m["wasserzaehler_nr"])
+          == ("index", "herr", "de_en", "1ESY-TEST", None),
+          "Mieter anlegen speichert Vertragsart, Anrede, Sprache, Zaehlernummern",
+          str(tuple(m[k] for k in ("vertragsart", "anrede", "sprache", "stromzaehler_nr")) if m else None))
+    if m:
+        h = c.get(f"/mieter/{m['id']}", headers=hdr).get_data(as_text=True)
+        pruef('name="vertragsart"' in h and 'value="index" selected' in h and 'name="anrede"' in h
+              and 'value="de_en" selected' in h and "1ESY-TEST" in h,
+              "Mieterformular zeigt die neuen Stammdaten")
+        c.post(f"/mieter/{m['id']}", headers=hdr,
+               data={"action": "save", "name": "Testmieter Stammdaten", "typ": "wohnung",
+                     "liegenschaft": "Rosenweg 12", "aktiv": "1", "vertragsart": "quatsch",
+                     "anrede": "<b>", "sprache": "fr", "stromzaehler_nr": ""})
+        con = _w_db(mv)
+        m2 = con.execute("SELECT vertragsart, anrede, sprache, stromzaehler_nr FROM mieter WHERE id=?",
+                         (m["id"],)).fetchone()
+        con.close()
+        pruef(tuple(m2) == ("unbefristet", None, "de", None),
+              "Mieter bearbeiten: unbekannte Werte fallen auf Standard zurueck", str(tuple(m2)))
+    h = c.get("/dashboard", headers=hdr).get_data(as_text=True)
+    pruef("Kommende Mietänderungen" in h and "Staffelmiete" in h,
+          "Dashboard: kommende Staffelstufe mit Vertragsart")
+    con = _w_db(mv)
+    we_k = con.execute("SELECT wohneinheit_id FROM mieter WHERE name='Julia Krause'").fetchone()
+    con.close()
+    if we_k and we_k[0]:
+        h = c.get(f"/wohneinheit/{we_k[0]}", headers=hdr).get_data(as_text=True)
+        pruef("Staffelmiete" in h, "Einheiten-Akte nennt die Vertragsart")
+
+    # --- Mieteranschreiben zur NK-Abrechnung ---
+    import anschreiben as anschr
+    pruef(anschr.anrede_zeile("frau", "Erika Muster") == "Sehr geehrte Frau Muster"
+          and anschr.anrede_zeile(None, "X") == "Sehr geehrte Damen und Herren"
+          and anschr.anrede_zeile("herr", "Muster, Max", "en") == "Dear Mr Muster",
+          "Anschreiben: Anrede aus Anrede-Code und Nachname (de/en)")
+    html_ = anschr.zu_html("## Kopf\nText <b>fett</b>\n\nzweiter {name}")
+    pruef("<h3 class='as-h'>Kopf</h3>" in html_ and "&lt;b&gt;" in html_ and html_.count("<p>") == 2,
+          "Anschreiben: Absaetze, Zwischenueberschrift, HTML wird escaped")
+    alle = " ".join(anschr.VORLAGEN.values()) + " ".join(anschr.PLATZHALTER.values())
+    pruef(not re.search(r"Tonne|bins|Abwasser|\d[.,]\d{3}|Prozent|percent",
+                        " ".join(anschr.VORLAGEN.values()))
+          and "–" not in alle and "—" not in alle,
+          "Anschreiben-Vorlagen neutral (keine Orte/Zahlen aus der privaten Fassung, keine Gedankenstriche)")
+    con = _w_db(mv)
+    nk = con.execute("SELECT id FROM nk_jahr WHERE liegenschaft='Rosenweg 12' AND jahr=2024").fetchone()
+    berg = con.execute("SELECT id FROM mieter WHERE name='Thomas Bergmann'").fetchone()
+    stein = con.execute("SELECT id, mietende FROM mieter WHERE name='Peter Grabowski'").fetchone()
+    con.close()
+    if nk and berg and stein:
+        nid = nk["id"]
+        h = c.get(f"/nk/{nid}", headers=hdr).get_data(as_text=True)
+        pruef('id="anschreiben"' in h and 'value="anschreiben_save"' in h and "{anrede}" in h,
+              "NK-Abrechnung: Abschnitt Anschreiben mit Standardvorlage und Platzhaltern")
+        h = c.get(f"/nk/{nid}/mieter/{berg['id']}/drucken", headers=hdr).get_data(as_text=True)
+        pruef('class="anschreiben"' in h and "Sehr geehrter Herr Bergmann" in h
+              and "Jahr 2024" in h and "English version" not in h,
+              "Mieterbrief: deutsches Anschreiben mit Anrede aus den Stammdaten")
+        con = _w_db(mv)
+        con.execute("UPDATE mieter SET mietende='2025-06-30' WHERE id=?", (stein["id"],))
+        con.commit(); con.close()
+        h = c.get(f"/nk/{nid}/mieter/{stein['id']}/drucken", headers=hdr).get_data(as_text=True)
+        con = _w_db(mv)
+        con.execute("UPDATE mieter SET mietende=? WHERE id=?", (stein["mietende"], stein["id"]))
+        con.commit(); con.close()
+        pruef("Ende Ihres Mietverhältnisses zum 30.06.2025" in h,
+              "Ausgezogener Mieter bekommt die Fassung fuer ehemalige Mieter")
+        con = _w_db(mv)
+        con.execute("UPDATE mieter SET sprache='de_en' WHERE id=?", (berg["id"],))
+        con.commit(); con.close()
+        c.post(f"/nk/{nid}", headers=hdr,
+               data={"action": "anschreiben_save",
+                     "anschreiben_aktuell": "{anrede},\n\nEigener Text <script>x</script> fuer {nachname}.",
+                     "anschreiben_ehemalig": anschr.VORLAGEN[("ehemalig", "de")],
+                     "anschreiben_aktuell_en": "", "anschreiben_ehemalig_en": ""})
+        con = _w_db(mv)
+        j = con.execute("SELECT anschreiben_aktuell, anschreiben_ehemalig FROM nk_jahr WHERE id=?",
+                        (nid,)).fetchone()
+        con.close()
+        pruef(j and "Eigener Text" in (j[0] or "") and (j[1] or "") == "",
+              "Anschreiben speichern: eigener Text bleibt, unveraenderte Standardvorlage -> leer")
+        h = c.get(f"/nk/{nid}/mieter/{berg['id']}/drucken", headers=hdr).get_data(as_text=True)
+        pruef("Eigener Text &lt;script&gt;" in h and "fuer Bergmann." in h and "<script>x" not in h
+              and "English version" in h and "Dear Mr Bergmann" in h,
+              "Mieterbrief: eigener Text ersetzt Platzhalter, escaped, englische Fassung bei de_en")
+    else:
+        pruef(False, "Seed: NK Rosenweg 2024 mit Bergmann/Steinberg vorhanden")
+
+    alt_dir = mv.DOKUMENTE_DIR
+    mv._beleg_archiv_setzen("lokal")
+    pruef(mv.DOKUMENTE_DIR == Path(mv.DATA_DIR) / "dokumente" / "lokal",
+          "Desktop: Dokumente liegen im Datenordner (dokumente/lokal)")
+    mv.DOKUMENTE_DIR = alt_dir
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # G. seo_check.py mitziehen
 # ─────────────────────────────────────────────────────────────────────────────
 def stufe_g_seo():
@@ -1188,9 +1662,11 @@ def main():
         stufe_f_texte(mv)
         stufe_o_oeffentlich(mv, tmp)
         stufe_u_update_sicherung(mv, tmp)
+        stufe_v_schema_migration(db, tmp)
         stufe_l_desktop(mv, tmp)
         stufe_m_mietbericht(mv, tmp)
         stufe_z_zuordnung(mv, tmp)
+        stufe_w_uebernahme(mv, tmp)
         stufe_g_seo()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

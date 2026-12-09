@@ -104,6 +104,18 @@
     <label>Kündigungsfrist (Monate)
       <input type="number" min="0" max="12" step="1" name="kuendigungsfrist_monate" value="{{ kuendigungsfrist }}">
     </label>
+    <label>Vertragsart
+      <select name="vertragsart">
+        {% set va = (m.vertragsart if m and m.vertragsart else 'unbefristet') %}
+        {% for k, label in vertragsarten.items() %}
+          <option value="{{ k }}" {% if va == k %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <small style="font-weight:normal;color:var(--muted)">
+        Bei Staffel- und Indexmiete die kommenden Stufen als Kondition mit künftigem
+        „gültig ab“ anlegen, sie erscheinen dann auf dem Dashboard.
+      </small>
+    </label>
     <label class="inline" style="align-self:end">
       <input type="checkbox" name="nk_pflichtig" {% if nk_pflichtig %}checked{% endif %}>
       NK-Abrechnungspflichtig
@@ -124,6 +136,29 @@
     {% endif %}
     <label>Telefon <small style="font-weight:normal">(optional)</small>
       <input name="telefon" value="{{ (m.telefon if m else '') or '' }}" placeholder="0211 …">
+    </label>
+    <label>Stromzähler-Nr. <small style="font-weight:normal">(optional, für Ummeldung beim Versorger)</small>
+      <input name="stromzaehler_nr" maxlength="40" value="{{ (m.stromzaehler_nr if m else '') or '' }}" placeholder="z. B. 1ESY0000000001" autocomplete="off">
+    </label>
+    <label>Wasserzähler-Nr. <small style="font-weight:normal">(nur bei eigenem Zähler)</small>
+      <input name="wasserzaehler_nr" maxlength="40" value="{{ (m.wasserzaehler_nr if m else '') or '' }}" autocomplete="off">
+    </label>
+    <label>Anrede im Brief
+      <select name="anrede">
+        {% set an = (m.anrede if m and m.anrede else '') %}
+        {% for k, label in anreden.items() %}
+          <option value="{{ k }}" {% if an == k %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <small style="font-weight:normal;color:var(--muted)">für das Anschreiben zur NK-Abrechnung („Sehr geehrte Frau …“)</small>
+    </label>
+    <label>Briefsprache
+      <select name="sprache">
+        {% set sp = (m.sprache if m and m.sprache else 'de') %}
+        {% for k, label in sprachen.items() %}
+          <option value="{{ k }}" {% if sp == k %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
     </label>
     <label>E-Mail <small style="font-weight:normal">(optional)</small>
       <input type="email" name="email" value="{{ (m.email if m else '') or '' }}" placeholder="…@…">

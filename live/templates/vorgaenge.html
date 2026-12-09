@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Vorgänge – Mieterverwaltung{% endblock %}
+{% block content %}
+
+<div class="toolbar">
+  <h2>Vorgänge</h2>
+  <div class="filters">
+    {% for k, label in [('offen','offen'), ('erledigt','erledigt'), ('alle','alle')] %}
+      <a class="btn btn-small {{ 'btn-primary' if zeige == k }}"
+         href="{{ url_for('vorgang_liste', status=k) }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="kpi-label">Offen</div>
+    <div class="kpi-wert">{{ n_offen }}</div>
+    <div class="kpi-sub">{% if n_offen %}Vorgänge ohne Abschluss{% else %}nichts offen{% endif %}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Überfällig</div>
+    <div class="kpi-wert" style="color: {{ 'var(--warn)' if n_faellig else 'inherit' }}">{{ n_faellig }}</div>
+    <div class="kpi-sub">{% if n_faellig %}Frist ist verstrichen{% else %}alle Fristen gehalten{% endif %}</div>
+  </div>
+</div>
+
+{# ── Neuer Vorgang ──────────────────────────────────────────────────── #}
+<form method="post" action="{{ url_for('vorgang_neu') }}" class="card">
+  <h3>Neuer Vorgang</h3>
+  <div class="grid2">
+    <label>Titel *<input name="titel" required placeholder="z. B. Heizung im 2. OG prüfen"></label>
+    <label>Kategorie
+      <select name="kategorie">
+        <option value="">—</option>
+        {% for k in kategorien %}<option>{{ k }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <label>Beschreibung<textarea name="beschreibung" rows="2"></textarea></label>
+  <div class="grid2">
+    <label>Liegenschaft
+      <select name="liegenschaft_id">
+        <option value="">—</option>
+        {% for l in liegenschaften %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Wohneinheit
+      <select name="wohneinheit_id">
+        <option value="">—</option>
+        {% for e in einheiten %}<option value="{{ e.id }}">{{ e.liegenschaft }} · {{ e.bezeichnung }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <div class="grid2">
+    <label>Mieter
+      <select name="mieter_id">
+        <option value="">—</option>
+        {% for m in mieter %}<option value="{{ m.id }}">{{ m.name|nnvn if (m.typ or 'wohnung') == 'wohnung' else m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Fällig am<input type="date" name="faellig_am"></label>
+  </div>
+  <label class="inline"><input type="checkbox" name="dringend"> als dringend markieren</label>
+  <div class="actions"><button class="btn btn-primary">Vorgang anlegen</button></div>
+</form>
+
+{% if not vorgaenge %}
+  <div class="empty-state">
+    {{ ic.i('vorgang', 30) }}
+    <h3>{% if zeige == 'erledigt' %}Noch nichts erledigt{% elif zeige == 'offen' %}Kein offener Vorgang{% else %}Noch keine Vorgänge{% endif %}</h3>
+    <p>Vorgänge halten fest, was an einem Objekt ansteht: Reparaturen, Wartungen,
+       Mieterwechsel. Sie erscheinen zusätzlich auf der Akte der jeweiligen Einheit.</p>
+  </div>
+{% else %}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Vorgang</th>
+      <th>Bezug</th>
+      <th>Fällig</th>
+      <th>Status</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for v in vorgaenge %}
+    <tr {% if v.status == 'erledigt' %}class="muted"{% elif v.faellig_am and v.faellig_am < heute %}class="row-warn"{% endif %}>
+      <td>
+        <strong>{{ v.titel }}</strong>
+        {% if v.dringend and v.status != 'erledigt' %}<span class="badge badge-warn">dringend</span>{% endif %}
+        {% if v.kategorie %}<span class="badge">{{ v.kategorie }}</span>{% endif %}
+        {% if v.beschreibung %}<br><span class="hint">{{ v.beschreibung }}</span>{% endif %}
+        <details class="no-print" style="margin-top:4px">
+          <summary class="hint" style="cursor:pointer">bearbeiten</summary>
+          <form method="post" action="{{ url_for('vorgang_bearbeiten', v_id=v.id) }}" style="margin-top:6px">
+            <label>Titel<input name="titel" required value="{{ v.titel }}"></label>
+            <label>Beschreibung<textarea name="beschreibung" rows="2">{{ v.beschreibung or '' }}</textarea></label>
+            <div class="grid2">
+              <label>Kategorie
+                <select name="kategorie">
+                  <option value="">—</option>
+                  {% for k in kategorien %}<option {% if v.kategorie == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+                </select>
+              </label>
+              <label>Fällig am<input type="date" name="faellig_am" value="{{ v.faellig_am or '' }}"></label>
+            </div>
+            <label class="inline"><input type="checkbox" name="dringend" {% if v.dringend %}checked{% endif %}> dringend</label>
+            <button class="btn btn-small btn-primary">Speichern</button>
+          </form>
+        </details>
+      </td>
+      <td>
+        {% if v.we_bezeichnung %}
+          <a href="{{ url_for('wohneinheit_akte', we_id=v.wohneinheit_id) }}">{{ v.we_bezeichnung }}</a><br>
+        {% endif %}
+        {% if v.mieter_name %}
+          <a href="{{ url_for('mieter_edit', mieter_id=v.mieter_id) }}">{{ v.mieter_name|nnvn }}</a><br>
+        {% endif %}
+        <span class="hint">{{ v.lg_name or '— ohne Bezug —' }}</span>
+      </td>
+      <td class="nowrap">
+        {% if v.faellig_am %}
+          {{ v.faellig_am|dedeu }}
+          {% if v.faellig_am < heute and v.status != 'erledigt' %}<br><span class="hint" style="color:var(--warn)">überfällig</span>{% endif %}
+        {% else %}<span class="muted">—</span>{% endif %}
+      </td>
+      <td class="nowrap">
+        {% if v.status == 'erledigt' %}
+          <span class="badge badge-ok">erledigt</span>
+          {% if v.erledigt_am %}<br><span class="hint">{{ v.erledigt_am|dedeu }}</span>{% endif %}
+        {% else %}
+          <form method="post" action="{{ url_for('vorgang_status', v_id=v.id) }}" class="inline">
+            <select name="status" onchange="this.form.submit()">
+              {% for k, label in status_labels.items() if k != 'erledigt' %}
+                <option value="{{ k }}" {% if v.status == k %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </form>
+        {% endif %}
+      </td>
+      <td class="r nowrap">
+        <form method="post" action="{{ url_for('vorgang_status', v_id=v.id) }}" class="inline">
+          <input type="hidden" name="status" value="{{ 'offen' if v.status == 'erledigt' else 'erledigt' }}">
+          <button class="btn btn-small">{{ '↩ öffnen' if v.status == 'erledigt' else '✓ erledigt' }}</button>
+        </form>
+        <form method="post" action="{{ url_for('vorgang_loeschen', v_id=v.id) }}" class="inline"
+              data-titel="{{ v.titel }}" onsubmit="return confirm('Vorgang „' + this.dataset.titel + '“ löschen?')">
+          <button class="btn btn-small btn-link">löschen</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr><td class="lbl">{{ vorgaenge|length }} Vorgang{{ 'e' if vorgaenge|length != 1 }}</td><td colspan="4"></td></tr>
+  </tfoot>
+</table>
+{% endif %}
+
+{% endblock %}
