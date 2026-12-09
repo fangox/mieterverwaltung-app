@@ -1,26 +1,28 @@
 # Mieterverwaltung.org
-> Vermieter-Software für private Vermieter und kleine Hausverwaltungen: Mietzahlungen, Nebenkostenabrechnung, Belege, Mieterhöhungen, Kautionen und Anlage V. Läuft als App lokal auf dem eigenen Rechner.
+> Kostenlose Open-Source-Software (GNU AGPL 3.0) für private Vermieter und kleine Hausverwaltungen: Mietzahlungen, Nebenkostenabrechnung, Belege, Mieterhöhungen, Kautionen und Anlage V. Läuft als Mac-App lokal auf dem eigenen Rechner.
 
 ## Hauptseiten
-- [Startseite](https://mieterverwaltung.org/): Funktionen, Preise und häufige Fragen
+- [Startseite](https://mieterverwaltung.org/): Funktionen, Download und häufige Fragen
 - [Live-Preview](https://mieterverwaltung.org/dashboard/): Dashboard-Ansicht ohne Login (schreibgeschützt)
 - [Ratgeber](https://mieterverwaltung.org/ratgeber): Artikel für private Vermieter
 - [FAQ](https://mieterverwaltung.org/faq)
 
 ## Wichtige Fakten
-- Preis: eine Liegenschaft mit bis zu 3 Einheiten kostenlos; Pro bis 5 Einheiten 54 EUR im Jahr, Pro unbegrenzt 108 EUR im Jahr. Pro 30 Tage kostenlos testen. Keine Umsatzsteuer (Kleinunternehmer nach § 19 UStG).
-- Daten: Die App läuft lokal auf dem eigenen Rechner, Daten in einer SQLite-Datei, kein Server, keine Cloud, keine Drittanbieter, keine Tracking-Cookies.
-- Plattform: Mac, Windows auf Anfrage. Download-Link per E-Mail über das Formular auf der Startseite; Pro-Freischaltung im Kundenkonto auf konto.mieterverwaltung.org.
+- Preis: kostenlos, ohne Abo, ohne Stufen und ohne Einheiten-Grenze. Anpassungen und Erweiterungen sind als Auftrag beim Entwickler möglich.
+- Lizenz: GNU AGPL 3.0, Quellcode: https://github.com/fangox/mieterverwaltung-app
+- Download: https://mieterverwaltung.org/download (neuestes Release auf GitHub), ohne Anmeldung
+- Plattform: macOS 12 oder neuer, Apple-Chip und Intel; signiert und von Apple notarisiert
+- Daten: lokal auf dem eigenen Rechner in einer SQLite-Datei, kein Server, keine Cloud, kein Kundenkonto. Die App fragt höchstens einmal täglich bei GitHub nach einer neuen Version.
 - Sprache: Deutsch
-- Geeignet für: private Vermieter und kleine Hausverwaltungen mit 3 bis ca. 300 Einheiten, mehrere Eigentümer getrennt
-- Anbieter: fangox, software & web services (https://fangox.com)
-- Letzte Aktualisierung: 14.11.2026
+- Gedacht für: private Vermieter und kleine Hausverwaltungen, mehrere Eigentümer getrennt
+- Entwickler: Ralf Fangmeier, fangox, software & web services (https://fangox.com)
+- Letzte Aktualisierung: 09.12.2026
 
 ## Häufige Fragen (Auswahl)
-- Was kostet die Software? → bis 3 Einheiten kostenlos, Pro 54 bzw. 108 EUR im Jahr.
-- Kann ich sie vorab ausprobieren? → ja, Live-Demo im Browser ohne Anmeldung; Pro 30 Tage kostenlos.
+- Was kostet die Software? → nichts; Open Source.
+- Kann ich sie vorab ausprobieren? → ja, Live-Demo im Browser ohne Anmeldung, oder in der App mit Beispieldaten.
 - Wo liegen die Daten? → lokal auf dem eigenen Rechner, kein Server, keine Cloud.
-- Für wie viele Einheiten geeignet? → 3 bis ca. 300 Einheiten, mehrere Liegenschaften und Eigentümer.
+- Kann ich mir Funktionen programmieren lassen? → ja, als Auftrag über das Formular auf der Startseite.
 
 ## Rechtliches
-(c) 2025-2026 fangox, software & web services. Alle Rechte vorbehalten.
+(c) 2025-2026 fangox, software & web services. Software unter GNU AGPL 3.0.

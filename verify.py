@@ -19,7 +19,7 @@ alles durch und meldet am Ende gesammelt):
   D. Smoke aller Routen     oeffentliche Seiten + App-Seiten (Sandbox-Session)
   E. Sandbox/Demo-Logik     Reservierung, Cron-Token, Beispiel-CSV, Import-Deckel
   P. Demo-Aufraeumen        Ablauf loescht Konto, DB, Belege, Briefe; Waisen; reservierte Namen
-  F. Text-/Modell-Zusagen   kein "Online-Demo", Stufenpreise statt 199/499 EUR, klickbare Namen
+  F. Text-/Modell-Zusagen   kein "Online-Demo", keine Preise/Zusagen (Open Source), klickbare Namen
   G. seo_check.py           die bestehende SEO-Pruefung wird mitgezogen
   O. Oeffentliches Repo     keine privaten Adressen/Server, Matomo nur auf der Website
   S. Sicherheit             Host/Origin-Guard, Formulare, Redirects, DATEV, Sperren
@@ -565,7 +565,7 @@ def stufe_c_seed_rechenkern(mv, db, tmp):
 # ─────────────────────────────────────────────────────────────────────────────
 # D. Smoke aller Routen (oeffentlich + App-Seiten via Sandbox-Session)
 # ─────────────────────────────────────────────────────────────────────────────
-OEFFENTLICH = ["/", "/faq", "/impressum", "/datenschutz", "/abo-bedingungen", "/ratgeber-fuer-private-vermieter",
+OEFFENTLICH = ["/", "/faq", "/impressum", "/datenschutz", "/ratgeber-fuer-private-vermieter",
                "/mieterverwaltung-vs-excel", "/notion-vs-mieterverwaltung", "/mietzahlungen-verwalten",
                "/excel-alternative-fuer-vermieter", "/mieter-zahlt-nicht",
                "/nebenkostenabrechnung-software", "/vermieter-software", "/notion-mieterverwaltung",
@@ -829,6 +829,26 @@ def stufe_p_aufraeumen(mv, tmp):
 # ─────────────────────────────────────────────────────────────────────────────
 # O. Oeffentliches Repo: keine privaten Adressen/Server im Code, Matomo nur auf der Website
 # ─────────────────────────────────────────────────────────────────────────────
+def stufe_u_update_sicherung(mv, tmp):
+    stufe("U. Sicherung vor Update (Desktop)")
+    d = Path(tmp) / "upd"
+    d.mkdir(parents=True, exist_ok=True)
+    dbf = d / "mietverwaltung.db"
+    pruef(mv._sicherung_vor_update(d, dbf, "v1") is None, "Erster Start ohne Datenbank: keine Sicherung")
+    dbf.write_bytes(b"alt-stand")
+    pruef(mv._sicherung_vor_update(d, dbf, "v1") is None, "Gleiche Version: keine Sicherung")
+    s = mv._sicherung_vor_update(d, dbf, "v2")
+    pruef(s is not None and s.read_bytes() == b"alt-stand" and "vor-v2_bisher-v1" in s.name,
+          "Versionswechsel: Datenbank vor der Anpassung kopiert", str(s))
+    for i in range(3, 3 + mv.SICHERUNGEN_VOR_UPDATE + 2):
+        mv._sicherung_vor_update(d, dbf, f"v{i}")
+    pruef(len(list((d / "sicherungen").glob("*_vor-*.db"))) == mv.SICHERUNGEN_VOR_UPDATE,
+          f"Hoechstens {mv.SICHERUNGEN_VOR_UPDATE} Sicherungen bleiben")
+    launcher = (HIER / "desktop" / "launcher.py").read_text(encoding="utf-8")
+    pruef(launcher.index("_sicherung_vor_update(") < launcher.index("db.init()"),
+          "Launcher sichert VOR db.init()")
+
+
 def stufe_o_oeffentlich(mv, tmp):
     stufe("O. Oeffentliches Repo")
     code = "\n".join(p.read_text(encoding="utf-8", errors="replace")
@@ -998,7 +1018,7 @@ def stufe_f_texte(mv):
 
     # --- Einheitliches Design (seit 28.09.2026 im praxtakt-Stil): alle oeffentlichen
     #     Seiten laden basis.css, die Unterseiten zusaetzlich seite.css ---
-    oeffentlich = ["faq", "impressum", "datenschutz", "abo_bedingungen", "hilfe", "notion_mieterverwaltung",
+    oeffentlich = ["faq", "impressum", "datenschutz", "hilfe", "notion_mieterverwaltung",
                    "ratgeber", "ratgeber_fuer_private_vermieter", "mieterverwaltung_vs_excel",
                    "notion_vs_mieterverwaltung", "mietzahlungen_verwalten", "excel_alternative_fuer_vermieter",
                    "mieter_zahlt_nicht", "nebenkostenabrechnung_software",
@@ -1061,7 +1081,7 @@ def stufe_f_texte(mv):
     pruef("Ratgeber" in rat and "/techem-heizkostenabrechnung-einlesen" in rat,
           "Ratgeber-Index listet den Techem-Artikel")
     faq = c.get("/faq", base_url="https://mieterverwaltung.org").data.decode()
-    pruef("54 €" in faq and "108 €" in faq and "499" not in faq, "FAQ nennt die Stufenpreise 54/108 EUR")
+    pruef("Open Source" in faq and "54 €" not in faq and "499" not in faq, "FAQ: kostenlos und Open Source, keine Preisstufen")
     # Stufenmodell seit 29.09.2026: kein Einmalpreis mehr auf oeffentlichen Seiten
     alt = [n for n in oeffentlich + ["homepage"]
            if re.search(r"199\s*(&nbsp;|\s)?€|Einmal-Lizenz|Kaufpreis von", (tdir / f"{n}.html").read_text(encoding="utf-8"))]
@@ -1076,16 +1096,29 @@ def stufe_f_texte(mv):
     pruef(dl.status_code == 302 and dl.headers.get("Location") == mv.RELEASES_URL,
           "/download leitet auf das neueste GitHub-Release", str(dl.headers.get("Location")))
     ab = c.get("/abo-bedingungen", base_url="https://mieterverwaltung.org")
-    abt = ab.get_data(as_text=True)
-    pruef(ab.status_code == 200 and "Widerrufsbelehrung" in abt and "/kuendigen" in abt
-          and "unbestimmte Zeit" in abt and "noindex" in ab.headers.get("X-Robots-Tag", ""),
-          "Abo-Bedingungen: oeffentlich, noindex, Widerruf, Kuendigungsseite, Verlaengerung verbraucherkonform")
+    pruef(ab.status_code == 301 and ab.headers.get("Location", "").endswith("/#preise"),
+          "/abo-bedingungen leitet dauerhaft auf 'Kostenlos und Open Source' um", str(ab.status_code))
+    # Keine Seite der Website verkauft noch Pro/Abo oder macht Zusagen
+    reste = []
+    for n in oeffentlich + ["homepage"]:
+        txt = (tdir / f"{n}.html").read_text(encoding="utf-8")
+        for x in ("54 €", "54&nbsp;€", "108 €", "Kostenlos starten", "App anfordern", "30 Tage kostenlos",
+                  "GoBD-konform", "revisionssicher", "24 Stunden", "Werktag", "WISO", "Lexware"):
+            if x in txt:
+                reste.append(f"{n}: {x}")
+        if "konto.mieterverwaltung" in txt:
+            reste.append(f"{n}: konto.mieterverwaltung")
+    pruef(not reste, "Website: keine Abo-Preise, keine alten Knoepfe, keine Zusagen", "; ".join(reste))
+    llms = (LIVE / "llms.txt").read_text(encoding="utf-8")
+    pruef("AGPL" in llms and "54 EUR" not in llms and "konto.mieterverwaltung" not in llms,
+          "llms.txt beschreibt Open Source statt Abo")
     ds = c.get("/datenschutz", base_url="https://mieterverwaltung.org").get_data(as_text=True)
     if "Vorlage:" in ds:  # oeffentliches Repo: neutrale Vorlage statt der Erklaerung der Website
         pruef(("Föhren" + "kamp") not in ds, "Datenschutz-Vorlage ohne Anschrift des Entwicklers")
     else:
-        pruef(all(x in ds for x in ("PayPal", "Lizenzabgleich", "Partnerhinweis", "konto.mieterverwaltung.org", "7 Tagen")),
-              "Datenschutz beschreibt Kundenkonto, PayPal, Lizenzabgleich, Partnerhinweis, Demo-Ablauf")
+        pruef(all(x in ds for x in ("api.github.com", "Download über GitHub", "7 Tagen", "Matomo"))
+              and not any(x in ds for x in ("Lizenzabgleich", "Partnerhinweis", "konto.mieterverwaltung", "PayPal")),
+              "Datenschutz: GitHub-Download und Update-Abfrage, Demo-Ablauf; kein Lizenzabgleich, kein Kundenkonto mehr")
     pruef("Webspace" not in faq or "weder Server noch Webspace" in faq,
           "FAQ: kein Hosting-Angebot mehr")
     # Vorauszahlungen: Mieternamen klickbar
@@ -1154,6 +1187,7 @@ def main():
         frische_umgebung(mv, tmp)
         stufe_f_texte(mv)
         stufe_o_oeffentlich(mv, tmp)
+        stufe_u_update_sicherung(mv, tmp)
         stufe_l_desktop(mv, tmp)
         stufe_m_mietbericht(mv, tmp)
         stufe_z_zuordnung(mv, tmp)

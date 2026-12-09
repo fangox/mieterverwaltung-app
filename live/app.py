@@ -1118,6 +1118,37 @@ def _app_version():
         return "unbekannt"
 
 
+SICHERUNGEN_VOR_UPDATE = 10
+
+
+def _sicherung_vor_update(data_dir, db_datei, version):
+    """Desktop-App: startet eine andere Version als beim letzten Mal, wird die Datenbank
+    VOR der Schema-Anpassung (db.init) nach data_dir/sicherungen/ kopiert. So laesst sich
+    nach einem Update jederzeit zum alten Stand zurueck. Gibt den Pfad der Sicherung zurueck
+    (oder None). Die letzten SICHERUNGEN_VOR_UPDATE Kopien bleiben erhalten."""
+    import shutil
+    data_dir, db_datei = Path(data_dir), Path(db_datei)
+    merker = data_dir / "version_zuletzt.txt"
+    try:
+        zuletzt = merker.read_text(encoding="utf-8").strip()
+    except OSError:
+        zuletzt = ""
+    ziel = None
+    if zuletzt != version and db_datei.exists() and db_datei.stat().st_size > 0:
+        ordner = data_dir / "sicherungen"
+        ordner.mkdir(parents=True, exist_ok=True)
+        stempel = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        ziel = ordner / f"{stempel}_vor-{version}_bisher-{zuletzt or 'unbekannt'}.db"
+        shutil.copy2(db_datei, ziel)
+        for alt in sorted(ordner.glob("*_vor-*.db"))[:-SICHERUNGEN_VOR_UPDATE]:
+            try:
+                alt.unlink()
+            except OSError:
+                pass
+    merker.write_text(version + "\n", encoding="utf-8")
+    return ziel
+
+
 def _update_datei():
     return DATA_DIR / "update.json"
 
@@ -1807,7 +1838,8 @@ def impressum():
 @app.route("/abo-bedingungen")
 @app.route("/abo-bedingungen/")
 def abo_bedingungen():
-    return render_template("abo_bedingungen.html")
+    # Seit 09.12.2026 kein Abo mehr (Open Source): alte Links landen bei "Kostenlos und Open Source".
+    return redirect("/#preise", code=301)
 
 
 @app.route("/datenschutz")

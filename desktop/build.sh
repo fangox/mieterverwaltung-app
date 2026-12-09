@@ -6,6 +6,9 @@
 #   ./build.sh --nur-signieren PFAD/Mieterverwaltung.app
 #                           fertig gebaute App (z. B. Intel-Build vom iMac) pruefen,
 #                           signieren, als DMG verpacken und notarisieren
+#   ./build.sh --nur-notarisieren dist/Mieterverwaltung-….dmg
+#                           signierten DMG nur noch notarisieren und stapeln
+#                           (wenn das Notarisieren beim Build gescheitert ist)
 #
 # Voraussetzungen:
 #   - python3.12 (Homebrew). PyInstaller laeuft damit stabil, mit 3.14 nicht.
@@ -25,6 +28,31 @@ if [ "${1:-}" = "--nur-signieren" ]; then
     FERTIG="${2:?Pfad zur fertigen .app fehlt}"
     [ -d "$FERTIG/Contents/MacOS" ] || { echo "Abbruch: $FERTIG ist keine App." >&2; exit 1; }
 fi
+
+NOTARY="${MV_NOTARY:-mieterverwaltung}"
+notary_pruefen() {
+    xcrun notarytool history --keychain-profile "$NOTARY" >/dev/null 2>&1 && return 0
+    echo "Abbruch: notarytool-Profil '$NOTARY' fehlt im Schluesselbund oder ist ungueltig." >&2
+    echo "  Einmalig im Terminal: xcrun notarytool store-credentials $NOTARY --apple-id <apple-id> --team-id <TEAMID>" >&2
+    exit 1
+}
+notarisieren() {
+    echo "== Notarisieren (dauert einige Minuten) =="
+    xcrun notarytool submit "$1" --keychain-profile "$NOTARY" --wait | tee /dev/stderr | grep -q 'status: Accepted' \
+        || { echo "Abbruch: Apple hat $1 nicht angenommen (Log: xcrun notarytool log <id> --keychain-profile $NOTARY)." >&2; exit 1; }
+    xcrun stapler staple "$1"
+    spctl --assess --type open --context context:primary-signature --verbose "$1"
+}
+if [ "${1:-}" = "--nur-notarisieren" ]; then
+    DMG="${2:?Pfad zum DMG fehlt}"
+    codesign --verify "$DMG" || { echo "Abbruch: $DMG ist nicht signiert." >&2; exit 1; }
+    notary_pruefen
+    notarisieren "$DMG"
+    shasum -a 256 "$DMG" | tee "$DMG.sha256"
+    exit 0
+fi
+# Profil vor dem langen Build pruefen, nicht erst am Ende
+$UNSIGNIERT || notary_pruefen
 
 PYVER="${PYVER:-python3.12}"
 SRC="../live"
@@ -136,10 +164,7 @@ rm -rf "$STAGE"
 
 if ! $UNSIGNIERT; then
     codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
-    echo "== Notarisieren (dauert einige Minuten) =="
-    xcrun notarytool submit "$DMG" --keychain-profile "${MV_NOTARY:-mieterverwaltung}" --wait
-    xcrun stapler staple "$DMG"
-    spctl --assess --type open --context context:primary-signature --verbose "$DMG"
+    notarisieren "$DMG"
 fi
 
 shasum -a 256 "$DMG" | tee "$DMG.sha256"

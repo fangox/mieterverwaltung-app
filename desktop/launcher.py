@@ -42,6 +42,9 @@ appmod.app.static_folder = str(BASE / "static")
 # Mieterhoehungsbriefe hier (das App-Paket selbst ist schreibgeschuetzt).
 appmod.BRIEFE_DIR = DATA / "briefe"
 
+# Neue Version? Erst die Datenbank sichern, dann das Schema anpassen.
+appmod._sicherung_vor_update(DATA, db.DB_PATH, appmod._app_version())
+
 # Leerer Start: nur das Schema anlegen bzw. auf den aktuellen Stand bringen.
 # Beispieldaten laedt der Nutzer bei Bedarf selbst (Knopf auf dem Dashboard).
 db.init()
