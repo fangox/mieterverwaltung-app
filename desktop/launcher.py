@@ -6,7 +6,8 @@ ein erneuter Doppelklick auf die App) oeffnet die Verwaltung wieder, Beenden ueb
 das Dock-Menue oder Cmd+Q. Alles laeuft lokal, keine Anmeldung, keine Werbung.
 Windows: Symbol im Infobereich (Oeffnen, Datenordner, Beenden).
 Daten: ~/Library/Application Support/Mieterverwaltung/ bzw. %APPDATA%\\Mieterverwaltung\\
-Laeuft die App schon, oeffnet ein zweiter Start nur den Browser (Datei laufend.port).
+Laeuft (oder startet) die App schon, oeffnet ein zweiter Start nur den Browser
+(Sperre laufend.lock, Port in laufend.port).
 """
 import os
 import sys
@@ -86,11 +87,37 @@ def _laeuft_schon():
         return None
 
 
+def _sperre_holen():
+    """Startsperre fuer die ganze Laufzeit. False, wenn schon eine Instanz laeuft oder startet.
+
+    Die Port-Datei allein reicht nicht: unter Windows auf ARM (x64-Emulation) dauert der
+    erste Start lange, ein zweiter Doppelklick in der Zeit startete sonst eine zweite Instanz.
+    """
+    global _SPERRE
+    _SPERRE = open(DATA / "laufend.lock", "a+")
+    try:
+        if IST_WINDOWS:
+            import msvcrt
+            _SPERRE.seek(0)
+            msvcrt.locking(_SPERRE.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(_SPERRE.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
 if __name__ == "__main__":
-    _vorhanden = _laeuft_schon()
-    if _vorhanden:
-        # Zweiter Start: nur die laufende Verwaltung im Browser zeigen.
-        if not os.environ.get("MIETVERWALTUNG_KEIN_BROWSER"):
+    if not _sperre_holen():
+        # Zweiter Start: auf die erste Instanz warten, dann nur den Browser zeigen.
+        schritt("laeuft schon, warte auf die erste Instanz")
+        _ende = time.time() + 180
+        _vorhanden = _laeuft_schon()
+        while not _vorhanden and time.time() < _ende:
+            time.sleep(0.5)
+            _vorhanden = _laeuft_schon()
+        if _vorhanden and not os.environ.get("MIETVERWALTUNG_KEIN_BROWSER"):
             webbrowser.open(f"http://127.0.0.1:{_vorhanden}/dashboard")
         sys.exit(0)
 

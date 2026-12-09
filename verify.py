@@ -864,6 +864,8 @@ def stufe_u_update_sicherung(mv, tmp):
           "Launcher: Startprotokoll und Fehlerfenster (Windows startet ohne Konsole)")
     pruef("APPDATA" in launcher and "laufend.port" in launcher and "pystray" in launcher,
           "Launcher: Windows-Datenordner, Einzelinstanz, Infobereich")
+    pruef("laufend.lock" in launcher and "msvcrt.locking" in launcher and "fcntl.flock" in launcher,
+          "Launcher: Startsperre auch waehrend eines langsamen Starts")
     bw = (HIER / "desktop" / "build_windows.sh").read_text(encoding="utf-8")
     pruef("Datenschutz-Sperre" in bw and "ls-files" in bw and "pystray._win32" in bw,
           "Windows-Build: nur Git-Dateien, Datensperre, Infobereich-Modul")
