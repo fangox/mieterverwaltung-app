@@ -8,7 +8,8 @@
 # Unsigniert: Windows SmartScreen warnt beim ersten Start ("Weitere Informationen"
 # -> "Trotzdem ausfuehren"), bis die Signatur ueber die SignPath Foundation steht.
 #
-# Ergebnis: desktop/dist/Mieterverwaltung-<VERSION>-windows-x64.zip (+ .sha256)
+# Ergebnis: desktop/dist/Mieterverwaltung-<VERSION>-windows-x64-setup.exe (Installer,
+# Inno Setup, installer.iss) und ...-windows-x64.zip (ohne Installation), je mit .sha256.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -70,4 +71,17 @@ echo "== ZIP =="
 (cd dist && powershell -NoProfile -Command \
     "Compress-Archive -Path '$NAME' -DestinationPath '$ZIPNAME' -Force")
 (cd dist && sha256sum "$ZIPNAME" > "$ZIPNAME.sha256")
-echo "Fertig: desktop/dist/$ZIPNAME"
+
+echo "== Installer (Inno Setup) =="
+ISCC="${ISCC:-}"
+for k in "$ISCC" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program Files/Inno Setup 6/ISCC.exe"; do
+    [ -n "$k" ] && [ -f "$k" ] && { ISCC="$k"; break; }
+done
+[ -f "$ISCC" ] || { echo "Abbruch: Inno Setup (ISCC.exe) nicht gefunden." >&2; exit 1; }
+# v2026.12.09-19 -> 2026.12.9.19 (Windows-Dateiversion, nur Zahlen)
+NUMVERSION=$(echo "$VERSION" | sed -E 's/^v//; s/-/./' | awk -F. '{printf "%d.%d.%d.%d", $1, $2, $3, $4}')
+"$ISCC" //Q "//DAppVersion=$VERSION" "//DNumVersion=$NUMVERSION" installer.iss
+SETUP="${NAME}-${VERSION}-windows-x64-setup.exe"
+[ -f "dist/$SETUP" ] || { echo "Abbruch: dist/$SETUP fehlt." >&2; exit 1; }
+(cd dist && sha256sum "$SETUP" > "$SETUP.sha256")
+echo "Fertig: desktop/dist/$SETUP und desktop/dist/$ZIPNAME"

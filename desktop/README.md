@@ -69,5 +69,5 @@ HOME=/tmp/mvtest BROWSER=/usr/bin/true dist/Mieterverwaltung.app/Contents/MacOS/
 
 ## Offen
 
-- Intel-Build (auf dem iMac `./build.sh` oder per GitHub Actions).
-- Windows: später, Signatur ggf. über die SignPath Foundation (kostenlos für Open Source).
+- Windows-Signatur über die SignPath Foundation (kostenlos für Open Source), Antrag steht aus.
+  Windows baut `build_windows.sh` (PyInstaller + Inno Setup `installer.iss`) in GitHub Actions.

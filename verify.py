@@ -869,10 +869,14 @@ def stufe_u_update_sicherung(mv, tmp):
     bw = (HIER / "desktop" / "build_windows.sh").read_text(encoding="utf-8")
     pruef("Datenschutz-Sperre" in bw and "ls-files" in bw and "pystray._win32" in bw,
           "Windows-Build: nur Git-Dateien, Datensperre, Infobereich-Modul")
+    iss = (HIER / "desktop" / "installer.iss").read_text(encoding="utf-8")
+    pruef("PrivilegesRequired=lowest" in iss and "taskkill" in iss and "{app}\\_internal" in iss
+          and "ISCC" in bw and "-setup.exe" in bw,
+          "Windows-Installer: ohne Adminrechte, beendet laufende App, raeumt Vorversion")
     wf = HIER / "oeffentlich" / "github" / "workflows" / "windows.yml"
     if wf.exists():  # nur im Entwicklungs-Repo; im oeffentlichen liegt sie unter .github
         w = wf.read_text(encoding="utf-8")
-        pruef("build_windows.sh" in w and "Starttest" in w and "gh release upload" in w and "Server bereit" in w and "windows-vorschau" in w,
+        pruef("build_windows.sh" in w and "Starttest" in w and "gh release upload" in w and "Server bereit" in w and "windows-vorschau" in w and "unins000.exe" in w and "-setup.exe" in w,
               "Windows-Workflow: bauen, Starttest, ans Release haengen")
 
 

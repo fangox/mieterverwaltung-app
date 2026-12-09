@@ -1,4 +1,4 @@
-# Baut die Windows-Version, startet sie zur Probe und haengt sie an das Release.
+# Baut die Windows-Version (Installer + ZIP), installiert und startet sie zur Probe und haengt sie an das Release.
 # Ausloeser: ein veroeffentlichtes Release (die Mac-DMGs kommen von Hand dazu)
 # oder von Hand ueber "Run workflow" (haengt an, falls es das Release zur Version
 # schon gibt, sonst nur Artefakt zum Herunterladen). Mit vorschau=true landet der Build
@@ -29,9 +29,26 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Inno Setup bereitstellen
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+
       - name: Bauen
         shell: bash
         run: desktop/build_windows.sh
+
+      - name: Installer still installieren
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem desktop/dist/*-setup.exe | Select-Object -First 1
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installer endete mit $($p.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA "Programs\Mieterverwaltung\Mieterverwaltung.exe"
+          if (-not (Test-Path $exe)) { throw "Nach der Installation fehlt $exe" }
+          $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Mieterverwaltung.lnk"
+          if (-not (Test-Path $lnk)) { throw "Startmenue-Eintrag fehlt" }
+          Write-Host "Installiert: $exe"
 
       - name: Starttest (App startet, Verwaltung antwortet, zweiter Start erkennt die erste)
         shell: pwsh
@@ -39,7 +56,7 @@ jobs:
           MIETVERWALTUNG_KEIN_BROWSER: "1"
           MIETVERWALTUNG_OHNE_INFOBEREICH: "1"
         run: |
-          $exe = "desktop/dist/Mieterverwaltung/Mieterverwaltung.exe"
+          $exe = Join-Path $env:LOCALAPPDATA "Programs\Mieterverwaltung\Mieterverwaltung.exe"   # die installierte App
           $portDatei = Join-Path $env:APPDATA "Mieterverwaltung\laufend.port"
           $p = Start-Process $exe -PassThru
           $ende = (Get-Date).AddSeconds(60)
@@ -62,12 +79,23 @@ jobs:
           if (-not (Select-String -Path $protokoll -Pattern "Server bereit" -Quiet)) { throw "Startprotokoll ohne 'Server bereit'" }
           Write-Host "Starttest bestanden (Port $port)"
 
+      - name: Deinstallieren (Daten muessen bleiben)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA "Programs\Mieterverwaltung"
+          $p = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path (Join-Path $dir "Mieterverwaltung.exe")) { throw "Programm nach Deinstallation noch da" }
+          if (-not (Test-Path (Join-Path $env:APPDATA "Mieterverwaltung\mietverwaltung.db"))) { throw "Deinstallation hat die Daten geloescht" }
+          Write-Host "Deinstallation sauber, Daten erhalten"
+
       - uses: actions/upload-artifact@v4
         with:
           name: Mieterverwaltung-windows-x64
           path: |
             desktop/dist/*.zip
-            desktop/dist/*.zip.sha256
+            desktop/dist/*.exe
+            desktop/dist/*.sha256
 
       - name: An das Release haengen
         shell: bash
@@ -89,4 +117,4 @@ jobs:
             TAG="$VERSION"
             gh release view "$TAG" >/dev/null 2>&1 || { echo "Kein Release $TAG, nur Artefakt."; exit 0; }
           fi
-          gh release upload "$TAG" desktop/dist/*.zip desktop/dist/*.zip.sha256 --clobber
+          gh release upload "$TAG" desktop/dist/*.zip desktop/dist/*-setup.exe desktop/dist/*.sha256 --clobber

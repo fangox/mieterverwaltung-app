@@ -18,8 +18,12 @@ Apple-Chip (M1 und neuer), `…-x86_64.dmg` für Intel-Macs. DMG öffnen, die Ap
 „Programme“ ziehen, starten. Die Verwaltung öffnet sich im Browser; ein Klick auf das
 Dock-Symbol bringt sie jederzeit zurück.
 
-**Windows** (Vorschau, 64 Bit): `…-windows-x64.zip` entpacken und
-`Mieterverwaltung.exe` im entpackten Ordner starten. Die Verwaltung öffnet sich im Browser,
+**Windows** (Vorschau, 64 Bit): `…-windows-x64-setup.exe` herunterladen und starten. Der
+Installer braucht keine Administratorrechte, legt einen Startmenü-Eintrag an und startet die
+App am Ende. Ohne Installation geht es mit `…-windows-x64.zip`: erst „Alle extrahieren“, dann
+`Mieterverwaltung.exe` im entpackten Ordner starten (nicht direkt aus der ZIP heraus). Auf
+Windows-Rechnern mit ARM-Prozessor läuft die App über die x64-Emulation; der erste Start
+dauert dort bis zu einer Minute. Die Verwaltung öffnet sich im Browser,
 das Symbol im Infobereich der Taskleiste öffnet sie wieder oder beendet sie. Die
 Windows-Version ist noch nicht signiert: Beim ersten Start zeigt Windows „Der Computer
 wurde durch Windows geschützt“. Über „Weitere Informationen“ → „Trotzdem ausführen“ startest
@@ -56,7 +60,9 @@ cd desktop
 ```
 
 Die Windows-Version baut GitHub Actions (`.github/workflows/windows.yml`, Skript
-`desktop/build_windows.sh`) bei jedem Release und startet sie dabei einmal zur Probe.
+`desktop/build_windows.sh`) bei jedem Release. Der Lauf installiert sie still, startet sie zur Probe, deinstalliert sie
+wieder und prüft, dass die Daten dabei erhalten bleiben. Der Installer entsteht mit Inno Setup
+(`desktop/installer.iss`).
 
 Tests: `python3 verify.py` (arbeitet nur auf Wegwerf-Datenbanken).
 
