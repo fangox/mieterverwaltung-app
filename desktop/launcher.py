@@ -1,10 +1,12 @@
-"""Desktop-Launcher fuer die Mieterverwaltung (macOS).
+"""Desktop-Launcher fuer die Mieterverwaltung (macOS und Windows).
 
 Startet den lokalen Flask-Server (nur 127.0.0.1) im Hintergrund und oeffnet die
 Verwaltung im Standardbrowser. Die App hat ein Dock-Symbol: ein Klick darauf (oder
 ein erneuter Doppelklick auf die App) oeffnet die Verwaltung wieder, Beenden ueber
 das Dock-Menue oder Cmd+Q. Alles laeuft lokal, keine Anmeldung, keine Werbung.
-Daten: ~/Library/Application Support/Mieterverwaltung/
+Windows: Symbol im Infobereich (Oeffnen, Datenordner, Beenden).
+Daten: ~/Library/Application Support/Mieterverwaltung/ bzw. %APPDATA%\\Mieterverwaltung\\
+Laeuft die App schon, oeffnet ein zweiter Start nur den Browser (Datei laufend.port).
 """
 import os
 import sys
@@ -15,7 +17,11 @@ import webbrowser
 from pathlib import Path
 
 # ---- Schreibbarer Datenordner im Benutzerverzeichnis -----------------------
-DATA = Path.home() / "Library" / "Application Support" / "Mieterverwaltung"
+IST_WINDOWS = sys.platform.startswith("win")
+if IST_WINDOWS:
+    DATA = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Mieterverwaltung"
+else:
+    DATA = Path.home() / "Library" / "Application Support" / "Mieterverwaltung"
 DATA.mkdir(parents=True, exist_ok=True)
 
 os.environ["MIETVERWALTUNG_LOCAL_ONLY"] = "1"
@@ -27,6 +33,27 @@ if getattr(sys, "frozen", False):
 else:
     BASE = Path(__file__).resolve().parent.parent / "live"
 sys.path.insert(0, str(BASE))
+
+PORT_DATEI = DATA / "laufend.port"
+
+
+def _laeuft_schon():
+    """Port einer schon laufenden Instanz, sonst None."""
+    try:
+        port = int(PORT_DATEI.read_text().strip())
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return port
+    except (OSError, ValueError):
+        return None
+
+
+if __name__ == "__main__":
+    _vorhanden = _laeuft_schon()
+    if _vorhanden:
+        # Zweiter Start: nur die laufende Verwaltung im Browser zeigen.
+        if not os.environ.get("MIETVERWALTUNG_KEIN_BROWSER"):
+            webbrowser.open(f"http://127.0.0.1:{_vorhanden}/dashboard")
+        sys.exit(0)
 
 import db  # noqa: E402
 import app as appmod  # noqa: E402
@@ -83,12 +110,53 @@ def _warten_bis_bereit(timeout=10.0):
 
 
 def oeffnen():
+    if os.environ.get("MIETVERWALTUNG_KEIN_BROWSER"):  # automatischer Starttest
+        return
     webbrowser.open(URL)
+
+
+def datenordner_zeigen():
+    if IST_WINDOWS:
+        os.startfile(str(DATA))  # noqa: S606 (nur Windows)
+    else:
+        import subprocess
+        subprocess.run(["open", str(DATA)], check=False)
+
+
+def _windows_infobereich():
+    """Symbol im Infobereich der Taskleiste; blockiert bis 'Beenden'."""
+    import pystray
+    from PIL import Image
+    bild_pfad = BASE / "icon.png"
+    bild = Image.open(bild_pfad) if bild_pfad.exists() else Image.new("RGB", (64, 64), (74, 115, 150))
+    menue = pystray.Menu(
+        pystray.MenuItem("Mieterverwaltung öffnen", lambda: oeffnen(), default=True),
+        pystray.MenuItem("Datenordner zeigen", lambda: datenordner_zeigen()),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("Beenden", lambda icon: icon.stop()),
+    )
+    pystray.Icon("Mieterverwaltung", bild, "Mieterverwaltung", menue).run()
 
 
 def main():
     threading.Thread(target=_serve, daemon=True).start()
     _warten_bis_bereit()
+    PORT_DATEI.write_text(str(PORT))
+    try:
+        _main_oberflaeche()
+    finally:
+        try:
+            if PORT_DATEI.read_text().strip() == str(PORT):
+                PORT_DATEI.unlink()
+        except OSError:
+            pass
+
+
+def _main_oberflaeche():
+    if IST_WINDOWS and not os.environ.get("MIETVERWALTUNG_OHNE_INFOBEREICH"):
+        oeffnen()
+        _windows_infobereich()
+        return
     try:
         from AppKit import NSApplication, NSApp, NSObject, NSMenu, NSMenuItem
         from PyObjCTools import AppHelper
@@ -120,8 +188,7 @@ def main():
             oeffnen()
 
         def datenordner_(self, _sender):
-            import subprocess
-            subprocess.run(["open", str(DATA)], check=False)
+            datenordner_zeigen()
 
     nsapp = NSApplication.sharedApplication()
     delegate = Delegate.alloc().init()

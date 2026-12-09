@@ -1,0 +1,70 @@
+# Baut die Windows-Version, startet sie zur Probe und haengt sie an das Release.
+# Ausloeser: ein veroeffentlichtes Release (die Mac-DMGs kommen von Hand dazu)
+# oder von Hand ueber "Run workflow" (dann nur als Artefakt zum Herunterladen).
+name: Windows-Build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Bauen
+        shell: bash
+        run: desktop/build_windows.sh
+
+      - name: Starttest (App startet, Verwaltung antwortet, zweiter Start erkennt die erste)
+        shell: pwsh
+        env:
+          MIETVERWALTUNG_KEIN_BROWSER: "1"
+          MIETVERWALTUNG_OHNE_INFOBEREICH: "1"
+        run: |
+          $exe = "desktop/dist/Mieterverwaltung/Mieterverwaltung.exe"
+          $portDatei = Join-Path $env:APPDATA "Mieterverwaltung\laufend.port"
+          $p = Start-Process $exe -PassThru
+          $ende = (Get-Date).AddSeconds(60)
+          while (-not (Test-Path $portDatei) -and (Get-Date) -lt $ende) { Start-Sleep -Seconds 1 }
+          if (-not (Test-Path $portDatei)) { Stop-Process $p -Force; throw "App hat nicht gestartet (keine laufend.port)" }
+          $port = (Get-Content $portDatei).Trim()
+          $r = Invoke-WebRequest "http://127.0.0.1:$port/dashboard" -UseBasicParsing
+          if ($r.StatusCode -ne 200 -or $r.Content -notmatch "Mieterverwaltung") { Stop-Process $p -Force; throw "Dashboard antwortet nicht richtig" }
+          foreach ($seite in "/mieter", "/wohneinheiten", "/vorgaenge", "/zaehler", "/ueber") {
+            $s = Invoke-WebRequest "http://127.0.0.1:$port$seite" -UseBasicParsing
+            if ($s.StatusCode -ne 200) { Stop-Process $p -Force; throw "$seite antwortet mit $($s.StatusCode)" }
+          }
+          $zweiter = Start-Process $exe -PassThru
+          if (-not $zweiter.WaitForExit(20000)) { Stop-Process $zweiter -Force; Stop-Process $p -Force; throw "Zweiter Start beendet sich nicht" }
+          if (-not (Test-Path (Join-Path $env:APPDATA "Mieterverwaltung\mietverwaltung.db"))) { Stop-Process $p -Force; throw "Keine Datenbank im Datenordner" }
+          Stop-Process $p -Force
+          Write-Host "Starttest bestanden (Port $port)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mieterverwaltung-windows-x64
+          path: |
+            desktop/dist/*.zip
+            desktop/dist/*.zip.sha256
+
+      - name: An das Release haengen
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(head -1 live/VERSION.txt | tr -d '[:space:]')
+          TAG="${{ github.event.release.tag_name }}"
+          [ "$VERSION" = "$TAG" ] || { echo "Version $VERSION passt nicht zum Release $TAG" >&2; exit 1; }
+          gh release upload "$TAG" desktop/dist/*.zip desktop/dist/*.zip.sha256 --clobber

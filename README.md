@@ -11,20 +11,29 @@ Konto, kein Abo und keine Werbung.
 
 ## Herunterladen
 
-Die fertige Mac-App (signiert und von Apple notarisiert) findest du unter
-[Releases](../../releases/latest). DMG öffnen, die App in den Ordner „Programme“ ziehen,
-starten. Die Verwaltung öffnet sich im Browser; ein Klick auf das Dock-Symbol bringt sie
-jederzeit zurück.
+Alle Versionen findest du unter [Releases](../../releases/latest).
 
-- Aktuell für Macs mit Apple-Chip (M1 und neuer), ab macOS 12.
-- Windows und Intel-Macs folgen.
-- Beim ersten Start ist alles leer. Zum Ausprobieren kannst du Beispieldaten laden.
+**Mac** (signiert und von Apple notarisiert, ab macOS 12): `…-arm64.dmg` für Macs mit
+Apple-Chip (M1 und neuer), `…-x86_64.dmg` für Intel-Macs. DMG öffnen, die App in den Ordner
+„Programme“ ziehen, starten. Die Verwaltung öffnet sich im Browser; ein Klick auf das
+Dock-Symbol bringt sie jederzeit zurück.
+
+**Windows** (Vorschau, 64 Bit): `…-windows-x64.zip` entpacken und
+`Mieterverwaltung.exe` im entpackten Ordner starten. Die Verwaltung öffnet sich im Browser,
+das Symbol im Infobereich der Taskleiste öffnet sie wieder oder beendet sie. Die
+Windows-Version ist noch nicht signiert: Beim ersten Start zeigt Windows „Der Computer
+wurde durch Windows geschützt“. Über „Weitere Informationen“ → „Trotzdem ausführen“ startest
+du sie.
+
+Beim ersten Start ist alles leer. Zum Ausprobieren kannst du Beispieldaten laden.
 
 ## Deine Daten
 
-Alles liegt in `~/Library/Application Support/Mieterverwaltung/`. Zur Datensicherung
-kopierst du diesen Ordner (Time Machine reicht). Bei einem Update ersetzt du nur die App,
-die Daten bleiben erhalten.
+Alles liegt auf dem Mac in `~/Library/Application Support/Mieterverwaltung/`, unter
+Windows in `%APPDATA%\Mieterverwaltung\`. Zur Datensicherung kopierst du diesen Ordner
+(auf dem Mac reicht Time Machine). Bei einem Update ersetzt du nur die App, die Daten
+bleiben erhalten; vor dem ersten Start einer neuen Version sichert die App die Datenbank
+zusätzlich im Unterordner `sicherungen/`.
 
 Die App nimmt nur einmal am Tag Kontakt zu GitHub auf, um nach einer neuen Version zu
 schauen. Dabei wird nichts von dir übertragen.
@@ -45,6 +54,9 @@ MIETVERWALTUNG_LOCAL_ONLY=1 python3 -m flask --app app.py run --port 5055
 cd desktop
 ./build.sh --unsigniert
 ```
+
+Die Windows-Version baut GitHub Actions (`.github/workflows/windows.yml`, Skript
+`desktop/build_windows.sh`) bei jedem Release und startet sie dabei einmal zur Probe.
 
 Tests: `python3 verify.py` (arbeitet nur auf Wegwerf-Datenbanken).
 
@@ -81,6 +93,17 @@ Fehler und Wünsche gerne als [Issue](../../issues). Pull Requests sind willkomm
 Die App ist kostenlos. Wenn sie dir Arbeit abnimmt, freue ich mich über eine Unterstützung.
 Wie das geht, steht in der App unter „Über die App“ und auf
 [mieterverwaltung.org](https://mieterverwaltung.org).
+
+## Code-Signatur
+
+- **Mac:** Die DMGs sind mit einem Developer-ID-Zertifikat des Entwicklers signiert und von
+  Apple notarisiert.
+- **Windows:** Die Signatur über die [SignPath Foundation](https://signpath.org) (kostenlos
+  für Open-Source-Projekte) ist vorgesehen. Signiert werden dann nur Dateien, die GitHub
+  Actions aus diesem Repository baut. Bis dahin sind die Windows-Dateien unsigniert; die
+  SHA-256-Prüfsumme liegt jedem Release bei.
+- **Netzverbindungen der App:** nur die tägliche Abfrage der neuesten Version bei
+  `api.github.com` und, falls du den Miet-Report einrichtest, dein eigenes E-Mail-Postfach.
 
 ## Lizenz
 

@@ -860,6 +860,16 @@ def stufe_u_update_sicherung(mv, tmp):
     launcher = (HIER / "desktop" / "launcher.py").read_text(encoding="utf-8")
     pruef(launcher.index("_sicherung_vor_update(") < launcher.index("db.init()"),
           "Launcher sichert VOR db.init()")
+    pruef("APPDATA" in launcher and "laufend.port" in launcher and "pystray" in launcher,
+          "Launcher: Windows-Datenordner, Einzelinstanz, Infobereich")
+    bw = (HIER / "desktop" / "build_windows.sh").read_text(encoding="utf-8")
+    pruef("Datenschutz-Sperre" in bw and "ls-files" in bw and "pystray._win32" in bw,
+          "Windows-Build: nur Git-Dateien, Datensperre, Infobereich-Modul")
+    wf = HIER / "oeffentlich" / "github" / "workflows" / "windows.yml"
+    if wf.exists():  # nur im Entwicklungs-Repo; im oeffentlichen liegt sie unter .github
+        w = wf.read_text(encoding="utf-8")
+        pruef("build_windows.sh" in w and "Starttest" in w and "gh release upload" in w,
+              "Windows-Workflow: bauen, Starttest, ans Release haengen")
 
 
 def stufe_v_schema_migration(db, tmp):
