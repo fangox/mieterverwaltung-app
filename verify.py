@@ -860,6 +860,8 @@ def stufe_u_update_sicherung(mv, tmp):
     launcher = (HIER / "desktop" / "launcher.py").read_text(encoding="utf-8")
     pruef(launcher.index("_sicherung_vor_update(") < launcher.index("db.init()"),
           "Launcher sichert VOR db.init()")
+    pruef("protokoll.txt" in launcher and "excepthook" in launcher and "MessageBoxW" in launcher,
+          "Launcher: Startprotokoll und Fehlerfenster (Windows startet ohne Konsole)")
     pruef("APPDATA" in launcher and "laufend.port" in launcher and "pystray" in launcher,
           "Launcher: Windows-Datenordner, Einzelinstanz, Infobereich")
     bw = (HIER / "desktop" / "build_windows.sh").read_text(encoding="utf-8")
@@ -868,7 +870,7 @@ def stufe_u_update_sicherung(mv, tmp):
     wf = HIER / "oeffentlich" / "github" / "workflows" / "windows.yml"
     if wf.exists():  # nur im Entwicklungs-Repo; im oeffentlichen liegt sie unter .github
         w = wf.read_text(encoding="utf-8")
-        pruef("build_windows.sh" in w and "Starttest" in w and "gh release upload" in w,
+        pruef("build_windows.sh" in w and "Starttest" in w and "gh release upload" in w and "Server bereit" in w and "windows-vorschau" in w,
               "Windows-Workflow: bauen, Starttest, ans Release haengen")
 
 

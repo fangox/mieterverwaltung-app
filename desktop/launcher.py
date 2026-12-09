@@ -24,6 +24,45 @@ else:
     DATA = Path.home() / "Library" / "Application Support" / "Mieterverwaltung"
 DATA.mkdir(parents=True, exist_ok=True)
 
+# ---- Startprotokoll: ohne Konsole (Windows-exe, Mac-App) gingen Fehler sonst verloren
+PROTOKOLL = DATA / "protokoll.txt"
+if getattr(sys, "frozen", False) or sys.stdout is None or sys.stderr is None:
+    try:
+        if PROTOKOLL.exists() and PROTOKOLL.stat().st_size > 1_000_000:
+            PROTOKOLL.replace(DATA / "protokoll-alt.txt")
+        _log = open(PROTOKOLL, "a", encoding="utf-8", buffering=1)
+        sys.stdout = _log
+        sys.stderr = _log
+    except OSError:
+        pass
+_T0 = time.time()
+
+
+def schritt(text):
+    """Eine Zeile ins Startprotokoll (mit Sekunden seit Start)."""
+    try:
+        print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} +{time.time() - _T0:5.1f}s {text}", flush=True)
+    except Exception:  # noqa: BLE001 (Protokoll darf den Start nie verhindern)
+        pass
+
+
+def _fehler_melden(art, wert, tb):
+    import traceback
+    schritt("FEHLER:\n" + "".join(traceback.format_exception(art, wert, tb)))
+    text = (f"Die Mieterverwaltung konnte nicht starten:\n\n{art.__name__}: {wert}\n\n"
+            f"Details stehen in:\n{PROTOKOLL}")
+    if IST_WINDOWS:
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(None, text, "Mieterverwaltung", 0x10)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+sys.excepthook = _fehler_melden
+threading.excepthook = lambda a: _fehler_melden(a.exc_type, a.exc_value, a.exc_traceback)
+schritt(f"Start ({sys.platform}, Python {sys.version.split()[0]}, Daten: {DATA})")
+
 os.environ["MIETVERWALTUNG_LOCAL_ONLY"] = "1"
 os.environ["MIETVERWALTUNG_DB_DATEI"] = str(DATA / "mietverwaltung.db")
 
@@ -55,6 +94,7 @@ if __name__ == "__main__":
             webbrowser.open(f"http://127.0.0.1:{_vorhanden}/dashboard")
         sys.exit(0)
 
+schritt("lade Programm")
 import db  # noqa: E402
 import app as appmod  # noqa: E402
 import jinja2  # noqa: E402
@@ -75,6 +115,7 @@ appmod._sicherung_vor_update(DATA, db.DB_PATH, appmod._app_version())
 # Leerer Start: nur das Schema anlegen bzw. auf den aktuellen Stand bringen.
 # Beispieldaten laedt der Nutzer bei Bedarf selbst (Knopf auf dem Dashboard).
 db.init()
+schritt("Datenbank bereit")
 
 
 def _free_port(preferred=5099):
@@ -112,7 +153,8 @@ def _warten_bis_bereit(timeout=10.0):
 def oeffnen():
     if os.environ.get("MIETVERWALTUNG_KEIN_BROWSER"):  # automatischer Starttest
         return
-    webbrowser.open(URL)
+    ok = webbrowser.open(URL)
+    schritt(f"Browser geoeffnet: {ok}")
 
 
 def datenordner_zeigen():
@@ -135,12 +177,15 @@ def _windows_infobereich():
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Beenden", lambda icon: icon.stop()),
     )
+    schritt("Symbol im Infobereich")
     pystray.Icon("Mieterverwaltung", bild, "Mieterverwaltung", menue).run()
+    schritt("beendet")
 
 
 def main():
     threading.Thread(target=_serve, daemon=True).start()
-    _warten_bis_bereit()
+    bereit = _warten_bis_bereit(60.0)
+    schritt(f"Server {'bereit' if bereit else 'NICHT bereit'} auf {URL}")
     PORT_DATEI.write_text(str(PORT))
     try:
         _main_oberflaeche()

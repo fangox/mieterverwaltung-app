@@ -1,13 +1,19 @@
 # Baut die Windows-Version, startet sie zur Probe und haengt sie an das Release.
 # Ausloeser: ein veroeffentlichtes Release (die Mac-DMGs kommen von Hand dazu)
 # oder von Hand ueber "Run workflow" (haengt an, falls es das Release zur Version
-# schon gibt, sonst nur Artefakt zum Herunterladen).
+# schon gibt, sonst nur Artefakt zum Herunterladen). Mit vorschau=true landet der Build
+# stattdessen in der Vorabversion "windows-vorschau" (zum Testen, nicht "Latest").
 name: Windows-Build
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      vorschau:
+        description: "In die Vorabversion windows-vorschau laden statt ans Release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -50,6 +56,10 @@ jobs:
           if (-not $zweiter.WaitForExit(20000)) { Stop-Process $zweiter -Force; Stop-Process $p -Force; throw "Zweiter Start beendet sich nicht" }
           if (-not (Test-Path (Join-Path $env:APPDATA "Mieterverwaltung\mietverwaltung.db"))) { Stop-Process $p -Force; throw "Keine Datenbank im Datenordner" }
           Stop-Process $p -Force
+          $protokoll = Join-Path $env:APPDATA "Mieterverwaltung\protokoll.txt"
+          if (-not (Test-Path $protokoll)) { throw "Kein Startprotokoll im Datenordner" }
+          Get-Content $protokoll
+          if (-not (Select-String -Path $protokoll -Pattern "Server bereit" -Quiet)) { throw "Startprotokoll ohne 'Server bereit'" }
           Write-Host "Starttest bestanden (Port $port)"
 
       - uses: actions/upload-artifact@v4
@@ -68,6 +78,12 @@ jobs:
           if [ "${{ github.event_name }}" = "release" ]; then
             TAG="${{ github.event.release.tag_name }}"
             [ "$VERSION" = "$TAG" ] || { echo "Version $VERSION passt nicht zum Release $TAG" >&2; exit 1; }
+          elif [ "${{ inputs.vorschau }}" = "true" ]; then
+            TAG="windows-vorschau"
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "Windows-Vorschau (Testbuild)" \
+              --notes "Testbuild der Windows-Version, wird bei jedem Test ueberschrieben. Fuer den normalen Gebrauch das neueste Release nehmen."
+            gh release view "$TAG" --json assets -q '.assets[].name' | while read -r alt; do gh release delete-asset "$TAG" "$alt" -y; done
           else
             # Von Hand gestartet: nur anhaengen, wenn es das Release zur Version schon gibt
             TAG="$VERSION"
