@@ -1,5 +1,5 @@
 # Mieterverwaltung.org
-> Kostenlose Open-Source-Software (GNU AGPL 3.0) für private Vermieter und kleine Hausverwaltungen: Mietzahlungen, Nebenkostenabrechnung, Belege, Mieterhöhungen, Kautionen und Anlage V. Läuft als Mac-App lokal auf dem eigenen Rechner.
+> Kostenlose Open-Source-Software (GNU AGPL 3.0) für private Vermieter und kleine Hausverwaltungen: Mietzahlungen, Nebenkostenabrechnung, Belege, Mieterhöhungen, Kautionen und Anlage V. Läuft als App für Mac und Windows lokal auf dem eigenen Rechner.
 
 ## Hauptseiten
 - [Startseite](https://mieterverwaltung.org/): Funktionen, Download und häufige Fragen
@@ -10,13 +10,13 @@
 ## Wichtige Fakten
 - Preis: kostenlos, ohne Abo, ohne Stufen und ohne Einheiten-Grenze. Anpassungen und Erweiterungen sind als Auftrag beim Entwickler möglich.
 - Lizenz: GNU AGPL 3.0, Quellcode: https://github.com/fangox/mieterverwaltung-app
-- Download: https://mieterverwaltung.org/download (neuestes Release auf GitHub), ohne Anmeldung
-- Plattform: macOS 12 oder neuer, Apple-Chip und Intel; signiert und von Apple notarisiert
+- Download: https://mieterverwaltung.org/download (neuestes Release auf GitHub), direkt: /download/mac, /download/mac-intel, /download/windows; ohne Anmeldung
+- Plattform: macOS 12 oder neuer, Apple-Chip und Intel, signiert und von Apple notarisiert; Windows 10/11 (64 Bit) als Vorschau mit Installer, noch nicht signiert
 - Daten: lokal auf dem eigenen Rechner in einer SQLite-Datei, kein Server, keine Cloud, kein Kundenkonto. Die App fragt höchstens einmal täglich bei GitHub nach einer neuen Version.
 - Sprache: Deutsch
 - Gedacht für: private Vermieter und kleine Hausverwaltungen, mehrere Eigentümer getrennt
 - Entwickler: Ralf Fangmeier, fangox, software & web services (https://fangox.com)
-- Letzte Aktualisierung: 09.12.2026
+- Letzte Aktualisierung: 10.12.2026
 
 ## Häufige Fragen (Auswahl)
 - Was kostet die Software? → nichts; Open Source.

@@ -588,6 +588,55 @@ APP_SEITEN = ["/dashboard", "/mieter", "/mieter/drucken", "/zahlungen", "/zahlun
 def stufe_d_smoke(mv):
     stufe("D. Route-Smoke")
     c = mv.app.test_client()
+    # Download-Knoepfe: direkte Datei des neuesten Releases (Tag ohne Netz vorgegeben)
+    echt = mv._neuester_tag
+    mv._neuester_tag = lambda: "v2026.01.01-01"
+    try:
+        for ziel, datei in (("mac", "arm64.dmg"), ("mac-intel", "x86_64.dmg"),
+                            ("windows", "windows-x64-setup.exe"), ("windows-zip", "windows-x64.zip")):
+            r = c.get(f"/download/{ziel}", base_url="https://mieterverwaltung.org")
+            pruef(r.status_code == 302 and r.headers.get("Location", "").endswith(
+                  f"/releases/download/v2026.01.01-01/Mieterverwaltung-v2026.01.01-01-{datei}"),
+                  f"/download/{ziel} -> {datei}")
+        pruef(c.get("/download/linux", base_url="https://mieterverwaltung.org").status_code == 404,
+              "/download/<unbekannt> -> 404")
+        mv._neuester_tag = lambda: None
+        r = c.get("/download/windows", base_url="https://mieterverwaltung.org")
+        pruef(r.status_code == 302 and r.headers.get("Location", "").endswith("/releases/latest"),
+              "/download/windows ohne GitHub-Antwort -> Release-Seite")
+    finally:
+        mv._neuester_tag = echt
+    start = (HIER / "live" / "templates" / "homepage.html").read_text(encoding="utf-8")
+    pruef('href="/download/mac"' in start and 'href="/download/windows"' in start
+          and 'href="/download/mac-intel"' in start, "Startseite: Download-Knoepfe Mac, Intel, Windows")
+    pruef("Welche Datei passt?" in start and "getHighEntropyValues" in start and "/download/mac-intel" in start
+          and "Über diesen Mac" in start, "Startseite: Systemerkennung und Hilfe zur passenden Datei")
+    # "Projekt unterstuetzen": nur PayPal-Adressen, ohne Link nirgends sichtbar, mit Link auf Startseite + Datenschutz
+    pruef(mv._unterstuetzen_url("https://paypal.me/beispiel") == "https://paypal.me/beispiel"
+          and mv._unterstuetzen_url("https://example.com/paypal.me/x") == ""
+          and mv._unterstuetzen_url("javascript:alert(1)") == "", "Unterstuetzen-Link: nur PayPal-Adressen")
+    alt_u = mv.UNTERSTUETZEN_URL
+    try:
+        mv.UNTERSTUETZEN_URL = ""
+        leer = c.get("/", base_url="https://mieterverwaltung.org").data.decode()
+        mv.UNTERSTUETZEN_URL = "https://paypal.me/beispiel"
+        mit = c.get("/", base_url="https://mieterverwaltung.org").data.decode()
+        ds_mit = c.get("/datenschutz", base_url="https://mieterverwaltung.org").data.decode()
+        pruef("Projekt unterstützen" not in leer and "Projekt unterstützen" in mit
+              and "https://paypal.me/beispiel" in mit and "Spendenquittung" in mit
+              and "Projekt unterstützen über PayPal" in ds_mit,
+              "Unterstuetzen-Knopf: nur mit Link, dann Startseite und Datenschutz")
+    finally:
+        mv.UNTERSTUETZEN_URL = alt_u
+    # Die herunterladbare App hat keinen Techem-PDF-Import (nicht aus der privaten Fassung uebernommen):
+    # keine Seite darf ihn versprechen.
+    tpl = HIER / "live" / "templates"
+    verboten = ("Techem-PDF eingelesen", "Techem ohne Abtippen", "automatisch je Mieter einlesen",
+                "Techem-Gesamtabrechnung als PDF hoch", "Texterkennung läuft lokal auf deinem Rechner. Techem",
+                "Nachweisseite ausgeschnitten", "liest sich von selbst ein")
+    treffer = [f"{f.name}: {v}" for f in tpl.glob("*.html") for v in verboten
+               if v in f.read_text(encoding="utf-8")]
+    pruef(not treffer, "Website verspricht keinen Techem-PDF-Import", "; ".join(treffer[:3]))
     for u in OEFFENTLICH:
         r = c.get(u, base_url="https://mieterverwaltung.org")
         pruef(r.status_code == 200, f"oeffentlich {u}", f"HTTP {r.status_code}")
@@ -1142,7 +1191,7 @@ def stufe_f_texte(mv):
           "Homepage verlinkt den Techem-Highlight/-Artikel")
     tech = c.get("/techem-heizkostenabrechnung-einlesen",
                  base_url="https://mieterverwaltung.org").data.decode()
-    pruef("Techem" in tech and "Nutzer-Nummer" in tech and "Marke der Techem GmbH" in tech,
+    pruef("Techem" in tech and "Spalte „Techem“" in tech and "Marke der Techem GmbH" in tech,
           "Techem-Artikel rendert inkl. Marken-Disclaimer")
     pruef("API" not in tech or "keine offene" in tech,
           "Techem-Artikel behauptet keine Techem-API als Fakt")
@@ -1186,7 +1235,7 @@ def stufe_f_texte(mv):
         pruef(("Föhren" + "kamp") not in ds, "Datenschutz-Vorlage ohne Anschrift des Entwicklers")
     else:
         pruef(all(x in ds for x in ("api.github.com", "Download über GitHub", "7 Tagen", "Matomo", "keine echten Unterlagen"))
-              and not any(x in ds for x in ("Lizenzabgleich", "Partnerhinweis", "konto.mieterverwaltung", "PayPal")),
+              and not any(x in ds for x in ("Lizenzabgleich", "Partnerhinweis", "konto.mieterverwaltung", "PayPal-Abo", "Abonnement")),
               "Datenschutz: GitHub-Download und Update-Abfrage, Demo-Ablauf; kein Lizenzabgleich, kein Kundenkonto mehr")
     pruef("Webspace" not in faq or "weder Server noch Webspace" in faq,
           "FAQ: kein Hosting-Angebot mehr")

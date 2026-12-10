@@ -231,6 +231,9 @@
       <div class="nav-group">
         <span class="nav-group-title">App</span>
         {{ navlink(url_for('ueber_seite'), 'Über die App', ep == 'ueber_seite', 'info') }}
+        {% if unterstuetzen_url %}
+        <a href="{{ unterstuetzen_url }}" target="_blank" rel="noopener"><span>♥&nbsp;Projekt unterstützen</span></a>
+        {% endif %}
       </div>
     </nav>
 

@@ -46,7 +46,7 @@ LOCAL_ONLY = os.environ.get("MIETVERWALTUNG_LOCAL_ONLY") == "1"
 DEMO_ACCOUNT_LIFETIME_DAYS = 7
 # Im gehosteten Demo max. so viele Buchungen pro CSV-Import (Missbrauchsschutz).
 DEMO_MAX_IMPORT = 10
-ALWAYS_PUBLIC_PREFIXES = ("/static/", "/manifest.json", "/apple-touch-icon", "/favicon.ico")
+ALWAYS_PUBLIC_PREFIXES = ("/static/", "/manifest.json", "/apple-touch-icon", "/favicon.ico", "/download/")
 DEMO_PUBLIC_PATHS = {"/login", "/logout", "/demo/login", "/demo/logout", "/live", "/hilfe",
                     "/impressum", "/impressum/", "/datenschutz", "/datenschutz/", "/abo-bedingungen", "/abo-bedingungen/",
                     "/anfrage", "/anfrage/", "/download", "/beispiel-kontoauszug.csv", "/cron/reset-demo",
@@ -1125,7 +1125,17 @@ def _inject_liegenschaft_kontext():
 GITHUB_REPO = "fangox/mieterverwaltung-app"  # oeffentliches Repo (NICHT fangox/mieterverwaltung = privat)
 QUELLCODE_URL = f"https://github.com/{GITHUB_REPO}"
 RELEASES_URL = f"{QUELLCODE_URL}/releases/latest"
-UNTERSTUETZEN_URL = os.environ.get("MIETVERWALTUNG_UNTERSTUETZEN_URL", "")
+# Freiwillige Unterstuetzung per PayPal ("Projekt unterstuetzen", keine Spende im steuerlichen Sinn).
+# Leer = Knopf erscheint nirgends. Nur PayPal-Adressen werden angenommen.
+UNTERSTUETZEN_STANDARD = "https://paypal.me/mieterverwaltung"
+
+
+def _unterstuetzen_url(wert):
+    wert = (wert or "").strip()
+    return wert if re.match(r"^https://(paypal\.me|www\.paypal\.com|www\.paypal\.me)/[\w./?=&%-]+$", wert) else ""
+
+
+UNTERSTUETZEN_URL = _unterstuetzen_url(os.environ.get("MIETVERWALTUNG_UNTERSTUETZEN_URL") or UNTERSTUETZEN_STANDARD)
 
 
 def _app_version():
@@ -1309,10 +1319,56 @@ def _inject_app_info():
             "quellcode_url": QUELLCODE_URL}
 
 
+DOWNLOAD_DATEIEN = {   # /download/<ziel> -> Datei im neuesten Release
+    "mac": "arm64.dmg",
+    "mac-intel": "x86_64.dmg",
+    "windows": "windows-x64-setup.exe",
+    "windows-zip": "windows-x64.zip",
+}
+_TAG_MUSTER = re.compile(r"^v\d{4}\.\d{2}\.\d{2}-\d+$")
+
+
+def _neuester_tag():
+    """Tag des neuesten Releases ueber die Weiterleitung von .../releases/latest
+    (keine API, also kein Ratenlimit). 15 Minuten im Datenordner gemerkt; None bei Fehler."""
+    merker = DATA_DIR / "download_tag.json"
+    try:
+        d = json.loads(merker.read_text(encoding="utf-8"))
+        if time.time() - d["zeit"] < 900 and _TAG_MUSTER.match(d["tag"]):
+            return d["tag"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    import http.client
+    try:
+        verb = http.client.HTTPSConnection("github.com", timeout=5)
+        verb.request("HEAD", f"/{GITHUB_REPO}/releases/latest", headers={"User-Agent": "mieterverwaltung.org"})
+        ort = verb.getresponse().getheader("Location") or ""
+        verb.close()
+    except (OSError, http.client.HTTPException):
+        return None
+    tag = ort.rstrip("/").rsplit("/tag/", 1)[-1] if "/tag/" in ort else ""
+    if not _TAG_MUSTER.match(tag):
+        return None
+    try:
+        merker.write_text(json.dumps({"tag": tag, "zeit": time.time()}), encoding="utf-8")
+    except OSError:
+        pass
+    return tag
+
+
 @app.route("/download")
-def download():
-    """Website-Knopf "Für Mac herunterladen": immer das neueste GitHub-Release."""
-    return redirect(RELEASES_URL)
+@app.route("/download/<ziel>")
+def download(ziel=None):
+    """Website-Knoepfe: direkt die passende Datei des neuesten Releases, ohne Ziel
+    (oder wenn GitHub nicht antwortet) die Release-Seite mit allen Dateien."""
+    if ziel is None:
+        return redirect(RELEASES_URL)
+    if ziel not in DOWNLOAD_DATEIEN:
+        abort(404)
+    tag = _neuester_tag()
+    if not tag:
+        return redirect(RELEASES_URL)
+    return redirect(f"{QUELLCODE_URL}/releases/download/{tag}/Mieterverwaltung-{tag}-{DOWNLOAD_DATEIEN[ziel]}")
 
 
 def _datenbank_leer(c):

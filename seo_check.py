@@ -37,7 +37,8 @@ OEFFENTLICH = [
     "vermieter_software.html", "notion_mieterverwaltung.html",
 ]
 # /live richtet die Sandbox-Session ein und leitet dabei absichtlich um.
-ERLAUBTE_UMLEITUNGEN = {"/download", "/live"}
+ERLAUBTE_UMLEITUNGEN = {"/download", "/download/mac", "/download/mac-intel", "/download/windows",
+                        "/download/windows-zip", "/live"}
 
 
 def main():

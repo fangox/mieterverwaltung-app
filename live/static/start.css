@@ -4,14 +4,23 @@
 /* ── Hero ── */
 .hero { padding: 76px 0 92px; overflow: hidden; }
 .hero .wrap { display: grid; grid-template-columns: 1.08fr .92fr; gap: 60px; align-items: center; }
-.eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--steel-d); }
+.eyebrow { font-size: clamp(16px, 1.55vw, 21px); line-height: 1.35; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--steel-d); }
 .hero h1 {
     margin-top: 18px;
-    font-size: clamp(38px, 5.2vw, 70px); font-weight: 800; line-height: 1.02; letter-spacing: -.04em;
+    font-size: clamp(36px, 4.7vw, 62px); font-weight: 800; line-height: 1.02; letter-spacing: -.04em;
 }
 .beat { display: inline-block; opacity: .22; transition: opacity .35s var(--ease), color .35s; }
 .beat.on { opacity: 1; }
 .hero h1 .all { display: block; margin-top: 12px; }
+.unterstuetzen { margin-top: 28px; display: flex; gap: 24px; align-items: center; justify-content: space-between;
+    padding: 24px 28px; border: 1px solid var(--line, #E2E8F0); border-radius: 14px; background: #fff; }
+.unterstuetzen h3 { font-size: 19px; letter-spacing: -.01em; }
+.unterstuetzen p { margin-top: 6px; color: var(--ink-2); max-width: 640px; }
+@media (max-width: 720px) { .unterstuetzen { flex-direction: column; align-items: flex-start; } }
+.dl-wahl { margin-top: 14px; max-width: 560px; }
+.ctas + .dl-wahl + .proof { margin-top: 18px; }
+.dl-wahl p + p { margin-top: 6px; }
+.dl-erkannt { color: var(--steel-d); font-weight: 700; }
 .lead { margin-top: 24px; font-size: clamp(18px, 1.5vw, 20px); line-height: 1.55; color: var(--ink-2); max-width: 560px; }
 .ctas { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 32px; }
 .proof { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 28px; font-size: 14px; color: var(--ink-2); list-style: none; }

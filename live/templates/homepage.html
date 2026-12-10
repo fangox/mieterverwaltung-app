@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vermieter-Software mit Anlage V | Mieterverwaltung.org</title>
-<meta name="description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für den Mac, deine Daten bleiben auf deinem Rechner.">
+<meta name="description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für Mac und Windows, deine Daten bleiben auf deinem Rechner.">
 <meta property="og:title" content="Vermieter-Software mit Anlage V | Mieterverwaltung.org">
-<meta property="og:description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für den Mac, deine Daten bleiben auf deinem Rechner.">
+<meta property="og:description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für Mac und Windows, deine Daten bleiben auf deinem Rechner.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mieterverwaltung.org/">
 <meta property="og:image" content="https://mieterverwaltung.org/static/icon-512.png">
@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="Mieterverwaltung.org">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Vermieter-Software mit Anlage V | Mieterverwaltung.org">
-<meta name="twitter:description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für den Mac, deine Daten bleiben auf deinem Rechner.">
+<meta name="twitter:description" content="Mietzahlungen, Nebenkosten, Belege und Anlage V (§ 21 EStG) an einem Ort. Kostenlose Open-Source-App für Mac und Windows, deine Daten bleiben auf deinem Rechner.">
 <meta name="twitter:image" content="https://mieterverwaltung.org/static/icon-512.png">
 <link rel="icon" href="/static/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
@@ -40,7 +40,7 @@
   "@type": "SoftwareApplication",
   "name": "Mieterverwaltung.org",
   "applicationCategory": "BusinessApplication",
-  "operatingSystem": "macOS 12 oder neuer (Apple-Chip)",
+  "operatingSystem": "macOS 12 oder neuer (Apple-Chip und Intel), Windows 10/11 (64 Bit)",
   "license": "https://www.gnu.org/licenses/agpl-3.0.html",
   "isAccessibleForFree": true,
   "browserRequirements": "Aktueller Chrome, Firefox, Safari oder Edge",
@@ -53,7 +53,7 @@
     "Belegarchiv mit Prüfsumme und DATEV-Export",
     "Nebenkostenabrechnung mit tagegenauer Verteilung und §35a-Ausweis",
     "Heizkostenabrechnung als eigenes Dokument",
-    "Techem-Gesamtabrechnung (PDF) automatisch je Mieter einlesen und zuordnen",
+    "Ergebnis der Techem-Heizkostenabrechnung je Mieter übernehmen und mit den Betriebskosten verrechnen",
     "Mehrere Eigentümer (Mandanten) getrennt je Steuernummer verwalten",
     "Mieterhöhung mit automatischer Dokumenterstellung",
     "Kautionskonten-Verwaltung",
@@ -105,7 +105,7 @@
           "name": "Kann die Software die Techem-Heizkostenabrechnung übernehmen?",
           "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Ja. Du lädst die Techem-Gesamtabrechnung als PDF hoch; die Software erkennt je Techem-Nutzer-Nummer das Ergebnis (Nachzahlung oder Guthaben), ordnet es automatisch dem richtigen Mieter zu und schneidet die passende Seite als Nachweis für den Mieterbrief aus. Die Texterkennung läuft lokal auf deinem Rechner; die erkannten Beträge bestätigst du vor der Übernahme. Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem. So funktioniert die Techem-Übernahme."
+              "text": "Ja, als Eintrag je Mieter: Du überträgst das Ergebnis aus der Techem-Abrechnung (Nachzahlung oder Guthaben) in die Spalte Techem der Nebenkostenabrechnung. Die Software verrechnet es mit den Betriebskosten zu einem Saldo und weist es im Mieterbrief als eigene Zeile aus. Das Techem-PDF selbst liest die App nicht automatisch ein. Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem."
           }
       },
       {
@@ -169,7 +169,7 @@
           "name": "Wie komme ich an die App?",
           "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Über den Knopf Für Mac herunterladen. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Aktuell gibt es die fertige App für Macs mit Apple-Chip."
+              "text": "Über die Knöpfe Für Mac herunterladen oder Für Windows herunterladen. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Für Macs gibt es die App mit Apple-Chip und mit Intel-Prozessor, für Windows als Installer (Vorschau, noch ohne Signatur)."
           }
       },
       {
@@ -211,7 +211,7 @@
 }
 </script>
 <link rel="stylesheet" href="/static/basis.css?v=2">
-<link rel="stylesheet" href="/static/start.css?v=4">
+<link rel="stylesheet" href="/static/start.css?v=6">
 {% include "_matomo.html" %}
 </head>
 <body>
@@ -230,7 +230,7 @@
             <li class="opt"><a href="/ratgeber">Ratgeber</a></li>
             <li class="opt"><a href="/hilfe/">Hilfe</a></li>
             <li><a href="/live">Live-Demo</a></li>
-            <li><a class="btn btn-ink btn-small" href="/download">Herunterladen</a></li>
+            <li><a class="btn btn-ink btn-small" href="/#preise">Herunterladen</a></li>
         </ul>
     </div>
 </nav>
@@ -239,7 +239,7 @@
 <section class="hero" id="hero">
     <div class="wrap">
         <div>
-            <p class="eyebrow">Open Source · kostenlos · läuft auf deinem Rechner</p>
+            <p class="eyebrow">Open&nbsp;Source · kostenlos · läuft&nbsp;auf&nbsp;deinem&nbsp;Rechner</p>
             <h1 id="beats">
                 <span class="beat">Miete.</span>
                 <span class="beat">Nebenkosten.</span>
@@ -249,15 +249,20 @@
             </h1>
             <p class="lead">Mieterverwaltung.org begleitet private Vermieter durch das ganze Jahr: Du siehst jeden Monat, wer bezahlt hat, rechnest die Nebenkosten ab und bereitest die Überschussrechnung für die Anlage&nbsp;V vor. Die App ist kostenlos, ohne Abo und ohne Konto, und deine Daten liegen auf deinem eigenen Rechner.</p>
             <div class="ctas">
-                <a class="btn btn-ink" href="/download">Für Mac herunterladen <span class="arr" aria-hidden="true">→</span></a>
+                <a class="btn btn-ink" href="/download/mac">Für Mac herunterladen <span class="arr" aria-hidden="true">→</span></a>
+                <a class="btn btn-ink" href="/download/windows">Für Windows herunterladen <span class="arr" aria-hidden="true">→</span></a>
                 <a class="btn btn-line" href="/live">Live-Demo ansehen</a>
+            </div>
+            <div class="dl-wahl small">
+                <p class="dl-erkannt" hidden></p>
+                <p><strong>Welche Datei passt?</strong> Mac mit Apple-Chip (M1 und neuer): „Für Mac“. Mac mit Intel-Prozessor: die <a href="/download/mac-intel">Intel-Fassung</a>. Welchen Mac du hast, steht im Apple-Menü oben links unter „Über diesen Mac“: „Chip Apple&nbsp;M…“ oder „Prozessor … Intel“. Voraussetzung ist macOS&nbsp;12 oder neuer. Windows&nbsp;10/11 (64&nbsp;Bit, auch mit ARM-Prozessor): „Für Windows“, als Vorschau noch ohne Signatur, darum warnt Windows beim Download und beim ersten Start.</p>
+                <p><a href="/download">Alle Dateien</a> · <a href="{{ quellcode_url }}" rel="noopener">Quellcode auf GitHub</a></p>
             </div>
             <ul class="proof">
                 <li>Alle Funktionen, ohne Einheiten-Grenze</li>
                 <li>Quellcode offen (AGPL&nbsp;3.0)</li>
                 <li>Kein Konto, keine Werbung</li>
             </ul>
-            <p class="small" style="margin-top:14px">Aktuell als App für Macs mit Apple-Chip (macOS&nbsp;12 oder neuer). <a href="{{ quellcode_url }}" rel="noopener">Quellcode auf GitHub</a></p>
         </div>
 
         <div class="day" id="year" aria-label="Beispiel: ein Vermieterjahr mit Mieterverwaltung.org">
@@ -270,7 +275,7 @@
                 <li data-t="Jan"><time>Jan</time><span>Kontoauszug eingelesen, 3 von 4 Mieten zugeordnet</span><span class="tag auto">automatisch</span></li>
                 <li data-t="Jan"><time>Jan</time><span>Rückstand DG: Miete seit 18 Tagen offen</span><span class="tag auto">automatisch</span></li>
                 <li data-t="Mär"><time>Mär</time><span>Malerrechnung als Beleg archiviert und verknüpft</span><span class="tag">du</span></li>
-                <li data-t="Mai"><time>Mai</time><span>Techem-PDF eingelesen, Beträge je Mieter erkannt</span><span class="tag auto">automatisch</span></li>
+                <li data-t="Mai"><time>Mai</time><span>Techem-Ergebnis je Mieter eingetragen und verrechnet</span><span class="tag">du</span></li>
                 <li data-t="Jun"><time>Jun</time><span>Nebenkostenabrechnung als PDF für jeden Mieter</span><span class="tag">du</span></li>
                 <li data-t="Sep"><time>Sep</time><span>Mieterhöhung als Word-Dokument erstellt</span><span class="tag">du</span></li>
                 <li data-t="Dez"><time>Dez</time><span>Überschussrechnung steht: 6.170&nbsp;€ aus V+V</span><span class="tag auto">automatisch</span></li>
@@ -342,15 +347,15 @@
         <div class="copy">
             <p class="kicker">Nebenkosten und Heizkosten</p>
             <h2>Die Abrechnung, jedes Jahr nach denselben Regeln.</h2>
-            <p class="intro">Vorauszahlungen gegen echte Kosten, tagegenau nach Mietzeit verteilt, auch beim Mieterwechsel. Die Techem-Gesamtabrechnung liest die Software direkt aus dem PDF.</p>
+            <p class="intro">Vorauszahlungen gegen echte Kosten, tagegenau nach Mietzeit verteilt, auch beim Mieterwechsel. Das Ergebnis der Techem-Abrechnung verrechnet sie gleich mit.</p>
             <ul class="feats">
                 <li><span><b>Umlageschlüssel je Kostenposition:</b> nach Wohnfläche, Personen, je Wohneinheit oder mit eigenem Wert.</span></li>
                 <li><span><b>Heizkosten als eigenes Dokument,</b> der Lohnanteil nach §&nbsp;35a steht ausgewiesen auf der Abrechnung.</span></li>
-                <li><span><b>Techem ohne Abtippen:</b> Je Nutzer-Nummer erkennt die Software Nachzahlung oder Guthaben, ordnet es dem Mieter zu und hängt die passende Seite als Nachweis an. Du bestätigst vor der Übernahme.</span></li>
+                <li><span><b>Techem-Ergebnis je Mieter:</b> Nachzahlung oder Guthaben aus der Techem-Abrechnung eintragen, die Software verrechnet es zu einem Saldo und weist es im Brief als eigene Zeile aus.</span></li>
                 <li><span><b>Neue Vorauszahlung:</b> Die Software schlägt sie vor, du gibst sie frei.</span></li>
             </ul>
-            <a class="more" href="/techem-heizkostenabrechnung-einlesen">So funktioniert die Techem-Übernahme →</a>
-            <p class="small" style="margin-top:14px">Texterkennung läuft lokal auf deinem Rechner. Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem.</p>
+            <a class="more" href="/techem-heizkostenabrechnung-einlesen">So übernimmst du die Techem-Abrechnung →</a>
+            <p class="small" style="margin-top:14px">Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem.</p>
         </div>
         <div class="bill" aria-hidden="true">
             <div class="bill-top">
@@ -367,7 +372,7 @@
                 <tr><td>Geleistete Vorauszahlungen</td><td>− 1.080,00 €</td></tr>
                 <tr class="res"><td>Nachzahlung</td><td>66,90 €</td></tr>
             </table>
-            <div class="stamp-row"><span class="stamp">Techem-Seite anbei</span></div>
+            <div class="stamp-row"><span class="stamp">Techem-Ergebnis verrechnet</span></div>
         </div>
     </div>
 </section>
@@ -462,9 +467,15 @@
                     <li>Alle Funktionen, ohne Einheiten-Grenze</li>
                     <li>Kontoauszug-Import, Nebenkosten, Anlage&nbsp;V, Belege, DATEV-Export</li>
                     <li>Keine Werbung, keine Anmeldung</li>
-                    <li>Mac mit Apple-Chip, signiert und von Apple notarisiert</li>
+                    <li>Mac (Apple-Chip und Intel), signiert und von Apple notarisiert</li>
+                    <li>Windows 10/11 als Vorschau, noch ohne Signatur</li>
                 </ul>
-                <a class="btn btn-ink" href="/download">Für Mac herunterladen</a>
+                <a class="btn btn-ink" href="/download/mac">Für Mac herunterladen</a>
+                <a class="btn btn-line" href="/download/windows" style="margin-top:8px">Für Windows herunterladen</a>
+                <div class="dl-wahl small">
+                    <p class="dl-erkannt" hidden></p>
+                    <p>Mac mit Intel-Prozessor? Dann die <a href="/download/mac-intel">Intel-Fassung</a>. Nachsehen: Apple-Menü → „Über diesen Mac“.</p>
+                </div>
             </article>
             <article class="tarif">
                 <h3>Open Source</h3>
@@ -490,6 +501,15 @@
                 <a class="btn btn-white" href="#kontakt">Anpassung anfragen</a>
             </article>
         </div>
+        {% if unterstuetzen_url %}
+        <div class="unterstuetzen">
+            <div>
+                <h3>Dir hilft die Mieterverwaltung?</h3>
+                <p>Die App bleibt kostenlos. Wenn du die Weiterentwicklung unterstützen möchtest, geht das freiwillig über PayPal, mit einem Betrag deiner Wahl. Eine Spendenquittung gibt es dafür nicht.</p>
+            </div>
+            <a class="btn btn-ink" href="{{ unterstuetzen_url }}" target="_blank" rel="noopener">Projekt unterstützen</a>
+        </div>
+        {% endif %}
 
         <h3 style="margin-top:56px;font-size:22px;letter-spacing:-.02em">Was Open Source hier bedeutet</h3>
         <div class="grid" style="margin-top:20px">
@@ -507,12 +527,13 @@
         <p class="intro">In der Live-Demo siehst du die Funktionen im Browser. Die App lädst du direkt herunter, ohne Formular.</p>
         <div class="grid four">
             <article><span class="step">01</span><h3>Live-Demo ansehen</h3><p>Im Browser ausprobieren, ohne Anmeldung.</p></article>
-            <article><span class="step">02</span><h3>App herunterladen</h3><p>Die Datei kommt direkt von GitHub. Öffnen und die App in den Ordner „Programme“ ziehen.</p></article>
-            <article><span class="step">03</span><h3>Starten</h3><p>Die Verwaltung öffnet sich im Browser, läuft aber auf deinem Rechner. Ein Klick auf das Dock-Symbol bringt sie zurück.</p></article>
+            <article><span class="step">02</span><h3>App herunterladen</h3><p>Die Datei kommt direkt von GitHub. Mac: öffnen und die App in den Ordner „Programme“ ziehen. Windows: den Installer starten.</p></article>
+            <article><span class="step">03</span><h3>Starten</h3><p>Die Verwaltung öffnet sich im Browser, läuft aber auf deinem Rechner. Das Symbol im Dock (Mac) oder im Infobereich unten rechts (Windows) bringt sie zurück.</p></article>
             <article><span class="step">04</span><h3>Loslegen</h3><p>Erst mit Beispieldaten ausprobieren oder gleich Liegenschaft und Mieter anlegen.</p></article>
         </div>
         <div class="ctas">
-            <a class="btn btn-ink" href="/download">Für Mac herunterladen <span class="arr" aria-hidden="true">→</span></a>
+            <a class="btn btn-ink" href="/download/mac">Für Mac herunterladen <span class="arr" aria-hidden="true">→</span></a>
+            <a class="btn btn-ink" href="/download/windows">Für Windows herunterladen <span class="arr" aria-hidden="true">→</span></a>
             <a class="btn btn-line" href="/live">Live-Demo ansehen</a>
         </div>
     </div>
@@ -562,7 +583,7 @@
             </details>
             <details>
                 <summary>Kann die Software die Techem-Heizkostenabrechnung übernehmen?</summary>
-                <p>Ja. Du lädst die Techem-Gesamtabrechnung als PDF hoch; die Software erkennt je Techem-Nutzer-Nummer das Ergebnis (Nachzahlung oder Guthaben), ordnet es automatisch dem richtigen Mieter zu und schneidet die passende Seite als Nachweis für den Mieterbrief aus. Die Texterkennung läuft lokal auf deinem Rechner; die erkannten Beträge bestätigst du vor der Übernahme. Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem. <a href="/techem-heizkostenabrechnung-einlesen">So funktioniert die Techem-Übernahme.</a></p>
+                <p>Ja, als Eintrag je Mieter: Du überträgst das Ergebnis aus der Techem-Abrechnung (Nachzahlung oder Guthaben) in die Spalte Techem der Nebenkostenabrechnung. Die Software verrechnet es mit den Betriebskosten zu einem Saldo und weist es im Mieterbrief als eigene Zeile aus. Das Techem-PDF selbst liest die App nicht automatisch ein. Techem ist eine Marke der Techem GmbH; keine Verbindung zu Techem. <a href="/techem-heizkostenabrechnung-einlesen">So übernimmst du die Techem-Abrechnung.</a></p>
             </details>
             <details>
                 <summary>Was kostet die Software?</summary>
@@ -594,7 +615,7 @@
             </details>
             <details>
                 <summary>Wie komme ich an die App?</summary>
-                <p>Über den Knopf <a href="/download">Für Mac herunterladen</a>. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Aktuell gibt es die fertige App für Macs mit Apple-Chip.</p>
+                <p>Über die Knöpfe <a href="/download/mac">Für Mac herunterladen</a> oder <a href="/download/windows">Für Windows herunterladen</a>. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Für Macs mit Intel-Prozessor gibt es eine <a href="/download/mac-intel">eigene Fassung</a>, <a href="/download">alle Dateien</a> stehen auf GitHub. Die Windows-Fassung ist eine Vorschau und noch nicht signiert: Edge warnt beim Download, Windows beim ersten Start („Weitere Informationen“, dann „Trotzdem ausführen“).</p>
             </details>
             <details>
                 <summary>Wie bekomme ich Updates?</summary>
@@ -685,7 +706,7 @@
                     <li><a href="/vermieter-software">Vermieter-Software</a></li>
                     <li><a href="/mietzahlungen-verwalten">Mietzahlungen verwalten</a></li>
                     <li><a href="/nebenkostenabrechnung-software">Nebenkostenabrechnung</a></li>
-                    <li><a href="/techem-heizkostenabrechnung-einlesen">Techem-Abrechnung einlesen</a></li>
+                    <li><a href="/techem-heizkostenabrechnung-einlesen">Techem-Abrechnung übernehmen</a></li>
                     <li><a href="#vv">Anlage V / V+V</a></li>
                     <li><a href="/excel-alternative-fuer-vermieter">Excel-Alternative</a></li>
                 </ul>
@@ -722,6 +743,49 @@
 </footer>
 
 <script>
+/* Download: System erkennen, soweit der Browser es verraet. Intel-Mac -> Intel-Fassung.
+   Safari und Firefox verraten den Mac-Prozessor oft nicht; dann bleibt der Hinweistext. */
+(function () {
+    var ua = navigator.userAgent, mac = /Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua),
+        win = /Windows NT/.test(ua);
+    function melde(text) {
+        document.querySelectorAll('.dl-erkannt').forEach(function (p) { p.textContent = text; p.hidden = false; });
+    }
+    function anwenden(arch) {
+        if (mac && arch === 'x86') {
+            document.querySelectorAll('a[href="/download/mac"]').forEach(function (a) {
+                a.href = '/download/mac-intel';
+                if (a.firstChild && a.firstChild.nodeType === 3) a.firstChild.textContent = 'Für Mac (Intel) herunterladen ';
+            });
+            melde('Erkannt: Mac mit Intel-Prozessor. Die Mac-Knöpfe laden darum die Intel-Fassung.');
+        } else if (mac && arch === 'arm') {
+            melde('Erkannt: Mac mit Apple-Chip. „Für Mac“ ist die richtige Datei.');
+        } else if (win) {
+            melde(arch === 'arm' ? 'Erkannt: Windows mit ARM-Prozessor. „Für Windows“ läuft dort über die x64-Emulation, der erste Start dauert etwas länger.'
+                                 : 'Erkannt: Windows. „Für Windows“ ist die richtige Datei.');
+        }
+    }
+    function perGrafik() {
+        try {
+            var gl = document.createElement('canvas').getContext('webgl');
+            var ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+            var r = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+            if (/Apple M\d/.test(r)) return 'arm';
+            if (/Intel|AMD|Radeon|NVIDIA/.test(r)) return 'x86';
+        } catch (e) {}
+        return null;
+    }
+    if (!mac && !win) return;
+    var uad = navigator.userAgentData;
+    if (uad && uad.getHighEntropyValues) {
+        uad.getHighEntropyValues(['architecture']).then(function (v) {
+            anwenden(v.architecture === 'arm' ? 'arm' : v.architecture === 'x86' ? 'x86' : (mac ? perGrafik() : null));
+        }, function () { anwenden(mac ? perGrafik() : null); });
+    } else {
+        anwenden(mac ? perGrafik() : null);
+    }
+})();
+
 (function () {
     var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
