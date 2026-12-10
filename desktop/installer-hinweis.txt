@@ -1,0 +1,14 @@
+﻿Mieterverwaltung: freie Software unter der GNU AGPL 3.0
+Quellcode: https://github.com/fangox/mieterverwaltung-app
+
+Datenschutz
+
+Deine Daten bleiben auf diesem Rechner, im Ordner %APPDATA%\Mieterverwaltung. Die App hat kein Konto, keine Cloud und keine Nutzungsstatistik.
+
+Von sich aus baut die App nur eine einzige Verbindung ins Internet auf: Höchstens einmal am Tag fragt sie bei GitHub nach, ob es eine neue Version gibt. Dabei werden keine Daten aus deiner Verwaltung übertragen; GitHub sieht wie bei jedem Abruf deine IP-Adresse. Abschalten kannst du das in der App unter „Über die App“ › „Nicht mehr nach Updates fragen“.
+
+Alle anderen Verbindungen startest du selbst, zum Beispiel den Versand des Miet-Reports über dein eigenes E-Mail-Postfach.
+
+Die Deinstallation entfernt das Programm. Deine Daten im Ordner oben bleiben erhalten, bis du ihn selbst löschst.
+
+Datenschutzerklärung: https://mieterverwaltung.org/datenschutz

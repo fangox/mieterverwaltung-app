@@ -36,11 +36,34 @@ echo "== Abhaengigkeiten =="
 "$PY" -m pip install -q flask==3.1.3 python-docx==1.2.0 lxml pyinstaller pillow pystray
 "$PY" -c "from PIL import Image; Image.open('icon-256.png').save('$NAME.ico', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
 
+echo "== Versionsangaben fuer die exe (Produktname/Version, Pflicht fuer SignPath) =="
+NUMVERSION=$(echo "$VERSION" | sed -E 's/^v//; s/-/./' | awk -F. '{printf "%d.%d.%d.%d", $1, $2, $3, $4}')
+NUMTUPEL=$(echo "$NUMVERSION" | tr '.' ',')
+cat > version_info.txt <<VINFO
+VSVersionInfo(
+  ffi=FixedFileInfo(filevers=($NUMTUPEL), prodvers=($NUMTUPEL), mask=0x3f, flags=0x0, OS=0x40004,
+                    fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040704b0', [
+      StringStruct('CompanyName', 'Mieterverwaltung (Open Source)'),
+      StringStruct('FileDescription', 'Mieterverwaltung'),
+      StringStruct('FileVersion', '$VERSION'),
+      StringStruct('InternalName', '$NAME'),
+      StringStruct('LegalCopyright', 'AGPL-3.0, https://github.com/fangox/mieterverwaltung-app'),
+      StringStruct('OriginalFilename', '$NAME.exe'),
+      StringStruct('ProductName', 'Mieterverwaltung'),
+      StringStruct('ProductVersion', '$VERSION')])]),
+    VarFileInfo([VarStruct('Translation', [0x0407, 1200])])
+  ]
+)
+VINFO
+
 echo "== PyInstaller =="
 HIDDEN=()
 for f in appsrc/*.py; do HIDDEN+=(--hidden-import "$(basename "$f" .py)"); done
 "$PY" -m PyInstaller --noconfirm --clean --windowed --name "$NAME" \
   --icon "$NAME.ico" \
+  --version-file version_info.txt \
   --paths appsrc \
   --add-data "appsrc/templates;templates" \
   --add-data "appsrc/static;static" \
@@ -79,7 +102,6 @@ for k in "$ISCC" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program File
 done
 [ -f "$ISCC" ] || { echo "Abbruch: Inno Setup (ISCC.exe) nicht gefunden." >&2; exit 1; }
 # v2026.12.09-19 -> 2026.12.9.19 (Windows-Dateiversion, nur Zahlen)
-NUMVERSION=$(echo "$VERSION" | sed -E 's/^v//; s/-/./' | awk -F. '{printf "%d.%d.%d.%d", $1, $2, $3, $4}')
 "$ISCC" //Q "//DAppVersion=$VERSION" "//DNumVersion=$NUMVERSION" installer.iss
 SETUP="${NAME}-${VERSION}-windows-x64-setup.exe"
 [ -f "dist/$SETUP" ] || { echo "Abbruch: dist/$SETUP fehlt." >&2; exit 1; }

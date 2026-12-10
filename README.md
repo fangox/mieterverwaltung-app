@@ -47,8 +47,9 @@ Windows in `%APPDATA%\Mieterverwaltung\`. Zur Datensicherung kopierst du diesen 
 bleiben erhalten; vor dem ersten Start einer neuen Version sichert die App die Datenbank
 zusätzlich im Unterordner `sicherungen/`.
 
-Die App nimmt nur einmal am Tag Kontakt zu GitHub auf, um nach einer neuen Version zu
-schauen. Dabei wird nichts von dir übertragen.
+Die App nimmt von sich aus nur einmal am Tag Kontakt zu GitHub auf, um nach einer neuen
+Version zu schauen. Dabei wird nichts aus deiner Verwaltung übertragen. Abschalten kannst du
+das unter „Über die App“ › „Nicht mehr nach Updates fragen“ (siehe [Datenschutz](#datenschutz)).
 
 ## Selbst bauen oder starten
 
@@ -104,20 +105,41 @@ Fehler und Wünsche gerne als [Issue](../../issues). Pull Requests sind willkomm
 
 ## Unterstützen
 
-Die App ist kostenlos. Wenn sie dir Arbeit abnimmt, freue ich mich über eine Unterstützung.
-Wie das geht, steht in der App unter „Über die App“ und auf
-[mieterverwaltung.org](https://mieterverwaltung.org).
+Die App ist kostenlos. Wenn sie dir Arbeit abnimmt, freue ich mich über eine freiwillige
+Unterstützung per [PayPal](https://paypal.me/mieterverwaltung), mit einem Betrag deiner Wahl.
+Eine Spendenquittung gibt es dafür nicht.
 
-## Code-Signatur
+## Code signing policy
 
 - **Mac:** Die DMGs sind mit einem Developer-ID-Zertifikat des Entwicklers signiert und von
   Apple notarisiert.
 - **Windows:** Die Signatur über die [SignPath Foundation](https://signpath.org) (kostenlos
-  für Open-Source-Projekte) ist vorgesehen. Signiert werden dann nur Dateien, die GitHub
-  Actions aus diesem Repository baut. Bis dahin sind die Windows-Dateien unsigniert; die
-  SHA-256-Prüfsumme liegt jedem Release bei.
-- **Netzverbindungen der App:** nur die tägliche Abfrage der neuesten Version bei
-  `api.github.com` und, falls du den Miet-Report einrichtest, dein eigenes E-Mail-Postfach.
+  für Open-Source-Projekte) ist beantragt. Bis zur Freigabe sind die Windows-Dateien
+  unsigniert; die SHA-256-Prüfsumme liegt jedem Release bei.
+- **Was signiert wird:** ausschließlich Dateien, die GitHub Actions in diesem Repository
+  aus dem veröffentlichten Quellcode baut (`.github/workflows/windows.yml`). Lokal gebaute
+  Dateien werden nicht signiert. Jede Signatur wird einzeln von Hand freigegeben.
+- **Team und Rollen:** Autor, Reviewer und Freigabe:
+  [@fangox](https://github.com/fangox) (Inhaber des Repositorys). Beiträge von außen
+  werden vor dem Zusammenführen geprüft. Für GitHub und SignPath ist die
+  Zwei-Faktor-Anmeldung eingeschaltet.
+
+## Datenschutz
+
+Die App speichert alle Daten nur auf deinem Rechner und hat weder Konto noch Cloud noch
+Nutzungsstatistik. Sie überträgt keine Informationen an andere Systeme im Netz, außer:
+
+- **Update-Abfrage:** höchstens einmal am Tag eine Anfrage an `api.github.com` nach der
+  neuesten Version. Inhalt: keiner aus deiner Verwaltung; GitHub sieht wie bei jedem Abruf
+  deine IP-Adresse ([Datenschutzerklärung von GitHub](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement)).
+  Abschaltbar unter „Über die App“.
+- **Miet-Report:** nur wenn du ihn einrichtest, über dein eigenes E-Mail-Postfach an die
+  Adressen, die du einträgst.
+- **Links**, die du selbst anklickst (Download, Quellcode, PayPal), öffnen sich in deinem
+  Browser.
+
+Der Windows-Installer zeigt diesen Hinweis vor der Installation. Ausführlich:
+[mieterverwaltung.org/datenschutz](https://mieterverwaltung.org/datenschutz).
 
 ## Lizenz
 

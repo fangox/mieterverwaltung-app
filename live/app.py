@@ -1225,6 +1225,8 @@ def _desktop_hintergrund():
         return
     _mietbericht_waechter_starten()
     d = _update_lesen()
+    if d.get("aus"):
+        return  # vom Nutzer abgeschaltet (Ueber die App)
     if time.time() - float(d.get("geprueft") or 0) > 86400:
         _update_schreiben({**d, "geprueft": time.time()})
         import threading
@@ -1381,7 +1383,24 @@ def ueber_seite():
     with db.conn() as c:
         leer = _datenbank_leer(c)
     return render_template("ueber.html", version=_app_version(), datenordner=str(DATA_DIR),
-                           quellcode_url=QUELLCODE_URL, leer=leer)
+                           quellcode_url=QUELLCODE_URL, leer=leer,
+                           update_aus=bool(_update_lesen().get("aus")))
+
+
+@app.route("/ueber/update-pruefung", methods=["POST"])
+def update_pruefung_schalten():
+    """Desktop-App: taegliche Nachfrage bei GitHub nach neuen Versionen an- oder abschalten."""
+    if not LOCAL_ONLY:
+        abort(404)
+    aus = request.form.get("aus") == "1"
+    d = _update_lesen()
+    d["aus"] = aus
+    if aus:
+        d.pop("neueste", None)
+    _update_schreiben(d)
+    flash("Die App fragt nicht mehr nach neuen Versionen." if aus
+          else "Die App schaut wieder einmal am Tag nach neuen Versionen.", "ok")
+    return redirect(url_for("ueber_seite"))
 
 
 @app.route("/beispieldaten", methods=["POST"])

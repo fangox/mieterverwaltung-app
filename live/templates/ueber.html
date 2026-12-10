@@ -15,10 +15,21 @@
       <p class="hint" style="margin:10px 0 0">Neue Version <strong>{{ neuere_version }}</strong> verfügbar:
         <a href="{{ releases_url }}" target="_blank" rel="noopener">herunterladen</a>.
         Beim Update bleiben deine Daten erhalten, sie liegen getrennt von der App.</p>
-    {% else %}
-      <p class="hint" style="margin:10px 0 0">Die App schaut einmal am Tag nach, ob es eine neue Version gibt,
-        und zeigt dann oben einen Hinweis. Dabei werden keine Daten von dir übertragen.</p>
+    {% elif not update_aus %}
+      <p class="hint" style="margin:10px 0 0">Die App schaut einmal am Tag bei GitHub nach, ob es eine neue Version gibt,
+        und zeigt dann oben einen Hinweis. Daten aus deiner Verwaltung werden dabei nicht übertragen;
+        GitHub sieht wie bei jedem Abruf deine IP-Adresse.</p>
     {% endif %}
+    <form method="post" action="{{ url_for('update_pruefung_schalten') }}" style="margin-top:12px">
+      {% if update_aus %}
+        <input type="hidden" name="aus" value="0">
+        <span class="hint">Die Nachfrage nach neuen Versionen ist abgeschaltet. Die App baut von sich aus keine Verbindung ins Internet auf.</span>
+        <button class="btn" style="margin-left:8px">Wieder einschalten</button>
+      {% else %}
+        <input type="hidden" name="aus" value="1">
+        <button class="btn">Nicht mehr nach Updates fragen</button>
+      {% endif %}
+    </form>
   {% endif %}
 </div>
 

@@ -16,3 +16,5 @@ desktop/build/
 desktop/dist/
 desktop/appsrc/
 desktop/*.spec
+desktop/version_info.txt
+desktop/*.ico

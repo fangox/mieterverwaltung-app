@@ -250,6 +250,14 @@ h = c.get('/dashboard').get_data(as_text=True)
 r['update'] = 'v2999.01.01-01' in h and 'releases/latest' in h
 (Path(TMP) / 'update.json').write_text(json.dumps({'neueste': 'v2000.01.01-01', 'geprueft': 9e12}))
 r['kein_update'] = 'Neue Version' not in c.get('/dashboard').get_data(as_text=True)
+# Update-Abfrage abschaltbar (SignPath: Netzverbindung nur mit Abschaltmoeglichkeit)
+(Path(TMP) / 'update.json').write_text(json.dumps({'neueste': 'v2999.01.01-01', 'geprueft': 9e12}))
+r['aus_post'] = c.post('/ueber/update-pruefung', data={'aus': '1'}).status_code
+u = json.loads((Path(TMP) / 'update.json').read_text())
+r['aus'] = u.get('aus') is True and 'neueste' not in u and 'Neue Version' not in c.get('/dashboard').get_data(as_text=True)
+r['aus_text'] = 'Wieder einschalten' in c.get('/ueber').get_data(as_text=True)
+c.post('/ueber/update-pruefung', data={'aus': '0'})
+r['an'] = json.loads((Path(TMP) / 'update.json').read_text()).get('aus') is False
 print('ERG', r)
 """
     r = subprocess.run([sys.executable, "-c", f"LIVE={str(LIVE)!r}; TMP={str(stmp)!r}\n" + code],
@@ -272,6 +280,8 @@ print('ERG', r)
           "Beispieldaten ueberschreiben keine vorhandenen Daten")
     pruef(erg.get("we_nach_reset") == 8, "Demo-Reset kann Desktop-Daten nicht loeschen")
     pruef((erg.get("bsp_leer") or 0) > 0, "Beispieldaten in leere DB laden geht")
+    pruef(erg.get("aus_post") == 302 and erg.get("aus") is True and erg.get("aus_text") is True and erg.get("an") is True,
+          "Update-Abfrage in Ueber die App ab- und wieder einschaltbar", str(erg))
     pruef(erg.get("update") is True and erg.get("kein_update") is True,
           "Update-Hinweis nur bei neuerer Version")
 
@@ -924,6 +934,19 @@ def stufe_u_update_sicherung(mv, tmp):
     pruef("PrivilegesRequired=lowest" in iss and "taskkill" in iss and "{app}\\_internal" in iss
           and "ISCC" in bw and "-setup.exe" in bw,
           "Windows-Installer: ohne Adminrechte, beendet laufende App, raeumt Vorversion")
+    hinweis = HIER / "desktop" / "installer-hinweis.txt"
+    pruef("--version-file version_info.txt" in bw and "ProductName" in bw and "ProductVersion" in bw
+          and "VersionInfoProductName=" in iss and "InfoBeforeFile=installer-hinweis.txt" in iss
+          and hinweis.exists() and hinweis.read_bytes().startswith(b"\xef\xbb\xbf")
+          and "Nicht mehr nach Updates fragen" in hinweis.read_text(encoding="utf-8-sig"),
+          "Windows (SignPath): Produktname/Version in exe und Setup, Datenschutzhinweis im Installer")
+    readme = (HIER / "oeffentlich" / "README.md")
+    if readme.exists():
+        rd = readme.read_text(encoding="utf-8")
+        pruef("## Code signing policy" in rd and "## Datenschutz" in rd and "Rollen" in rd
+              and "#code-signing-policy" in (HIER / "live" / "templates" / "homepage.html").read_text(encoding="utf-8")
+              and "#code-signing-policy" in (HIER / "oeffentlich" / "release-notes.md").read_text(encoding="utf-8"),
+              "SignPath: Code signing policy + Datenschutz im README, verlinkt von Startseite und Release")
     wf = HIER / "oeffentlich" / "github" / "workflows" / "windows.yml"
     if wf.exists():  # nur im Entwicklungs-Repo; im oeffentlichen liegt sie unter .github
         w = wf.read_text(encoding="utf-8")
