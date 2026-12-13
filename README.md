@@ -113,15 +113,15 @@ Eine Spendenquittung gibt es dafür nicht.
 
 - **Mac:** Die DMGs sind mit einem Developer-ID-Zertifikat des Entwicklers signiert und von
   Apple notarisiert.
-- **Windows:** Die Signatur über die [SignPath Foundation](https://signpath.org) (kostenlos
-  für Open-Source-Projekte) ist beantragt. Bis zur Freigabe sind die Windows-Dateien
-  unsigniert; die SHA-256-Prüfsumme liegt jedem Release bei.
+- **Windows:** Die Windows-Dateien sind derzeit nicht signiert. Windows zeigt deshalb beim
+  ersten Start eine SmartScreen-Warnung („Weitere Informationen“ → „Trotzdem ausführen“).
+  Die SHA-256-Prüfsumme liegt jedem Release bei.
 - **Was signiert wird:** ausschließlich Dateien, die GitHub Actions in diesem Repository
   aus dem veröffentlichten Quellcode baut (`.github/workflows/windows.yml`). Lokal gebaute
   Dateien werden nicht signiert. Jede Signatur wird einzeln von Hand freigegeben.
 - **Team und Rollen:** Autor, Reviewer und Freigabe:
   [@fangox](https://github.com/fangox) (Inhaber des Repositorys). Beiträge von außen
-  werden vor dem Zusammenführen geprüft. Für GitHub und SignPath ist die
+  werden vor dem Zusammenführen geprüft. Für GitHub ist die
   Zwei-Faktor-Anmeldung eingeschaltet.
 
 ## Datenschutz

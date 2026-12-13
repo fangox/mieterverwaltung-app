@@ -9,6 +9,15 @@ AGPL-3.0, Entscheidung 2026-12-09).
 - **Daten:** `~/Library/Application Support/Mieterverwaltung/` (`mietverwaltung.db`,
   `belege/lokal/`, `briefe/`, `uploads/`, `update.json`). Das App-Paket wird nie beschrieben,
   Updates ersetzen nur die App.
+- **Datenordner wählbar (seit v2026.12.13-01, `live/datenordner.py`):** Unter „Über die App“ lässt
+  sich ein anderer Ordner eintragen, z. B. in iCloud Drive für iMac + MacBook. Der Standardordner
+  bleibt immer der des Rechners und hält Zeiger (`datenordner.txt`), Protokoll, Startsperre und alle
+  Sicherungen (`sicherungen/taeglich/`, 14 Tage; `sicherungen/` vor Updates). Im Datenordner liegt
+  `in_benutzung.json` (Rechner, seit, zuletzt; Herzschlag alle 5 Min.). Start auf einem zweiten
+  Rechner, solange die Sperre steht: Rückfrage; übernimmt ein anderer Rechner, sperrt sich die App
+  hier (HTTP 423). Umzug kopiert DB (SQLite-Backup-API), Belege usw. und hinterlässt im alten Ordner
+  `umgezogen.json`; wer den alten Ordner noch nutzt, wird beim Start auf den neuen umgestellt.
+  Ordner nicht erreichbar: Rückfrage, nie stilles Ausweichen auf einen leeren Stand.
 - **Leerer Start:** Beim ersten Start nur das Schema. Beispieldaten per Knopf auf dem
   Dashboard bzw. unter „Über die App“, nur solange die Datenbank leer ist.
 - **Netz:** Einziger Zugriff ist einmal täglich `api.github.com/repos/<GITHUB_REPO>/releases/latest`
@@ -60,7 +69,8 @@ Erster notarisierter Build: v2026.12.09-02 (arm64).
 ## Testen
 
 `verify.py` Stufe L prüft den Desktop-Modus (ohne Lizenz, keine Grenzen, leerer Start,
-Beispieldaten nur bei leerer DB, Demo-Reset gesperrt, Update-Hinweis). Die gebaute App
+Beispieldaten nur bei leerer DB, Demo-Reset gesperrt, Update-Hinweis). Stufe N prüft Datenordner,
+Sperre, Tagessicherung und Umzug. Die gebaute App
 lässt sich mit einem Wegwerf-Home starten, ohne echte Daten zu berühren:
 
 ```bash

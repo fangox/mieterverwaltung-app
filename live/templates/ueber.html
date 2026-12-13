@@ -36,10 +36,50 @@
 {% if local_only %}
 <div class="card" style="max-width:860px">
   <h3 style="margin-top:0">Deine Daten</h3>
+  {% if konflikte %}
+  <p class="flash flash-err" style="margin:0 0 12px">Im Datenordner liegen Doppel der Datenbank ({{ konflikte|join(", ") }}).
+    So etwas legt ein Cloud-Dienst an, wenn auf zwei Rechnern gleichzeitig gespeichert wurde. Benutzt wird nur
+    <code>mietverwaltung.db</code>; prüfe, ob in dem Doppel Änderungen stecken, die dir fehlen.</p>
+  {% endif %}
+  {% if ordner_waehlbar and not ist_standard %}
+  <p style="margin:0 0 8px">Deine Daten liegen in diesem selbst gewählten Ordner:</p>
+  {% else %}
   <p style="margin:0 0 8px">Alles liegt nur auf diesem Rechner, in diesem Ordner:</p>
+  {% endif %}
   <p><code style="word-break:break-all">{{ datenordner }}</code></p>
   <p class="hint" style="margin:0">Zur Datensicherung kopierst du diesen Ordner, zum Beispiel per Time Machine
-    oder auf einen USB-Stick. Im Finder erreichst du ihn über „Gehe zu“ › „Gehe zum Ordner …“.</p>
+    oder auf einen USB-Stick. Im Finder erreichst du ihn über „Gehe zu“ › „Gehe zum Ordner …“.
+    {% if ordner_waehlbar %}Zusätzlich legt die App jeden Tag eine Sicherung der Datenbank auf diesem Rechner ab
+    (die letzten 14 Tage, im Standardordner unter <code>sicherungen</code>).{% endif %}</p>
+  {% if ordner_waehlbar %}
+  <details style="margin-top:14px">
+    <summary style="cursor:pointer;font-weight:600">Datenordner ändern, z. B. für zwei Rechner über iCloud Drive</summary>
+    <p style="margin:10px 0 8px">Liegt der Datenordner in iCloud Drive, Dropbox oder OneDrive, arbeiten mehrere Rechner
+      mit denselben Daten. <strong>Immer nur auf einem Rechner zur selben Zeit:</strong> Cloud-Dienste gleichen die ganze
+      Datenbank als eine Datei ab. Ist die App auf dem anderen Rechner noch offen, warnt sie beim Start.</p>
+    <ol class="hint" style="margin:0 0 10px;padding-left:20px">
+      <li>Auf dem ersten Rechner hier den neuen Ordner eintragen: Deine Daten werden dorthin kopiert.</li>
+      <li>App beenden und wieder öffnen.</li>
+      <li>Auf dem zweiten Rechner denselben Ordner eintragen, sobald die Cloud ihn dort zeigt: Die App nimmt
+        dann die vorhandenen Daten und kopiert nichts.</li>
+    </ol>
+    <form method="post" action="{{ url_for('datenordner_wechseln') }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="text" name="ziel" required style="flex:1;min-width:320px"
+             value="{{ icloud_vorschlag or '' }}" placeholder="vollständiger Pfad zum Ordner"
+             aria-label="Neuer Datenordner">
+      <button class="btn btn-primary">Datenordner umstellen</button>
+    </form>
+    {% if icloud_vorschlag %}<p class="hint" style="margin:6px 0 0">Vorgeschlagen ist ein Ordner
+      „Mieterverwaltung“ in deinem iCloud Drive.</p>{% endif %}
+    {% if not ist_standard %}
+    <form method="post" action="{{ url_for('datenordner_wechseln') }}" style="margin-top:12px">
+      <input type="hidden" name="standard" value="1">
+      <button class="btn">Zurück in den Standardordner</button>
+      <span class="hint">kopiert den aktuellen Stand nach <code>{{ standardordner }}</code></span>
+    </form>
+    {% endif %}
+  </details>
+  {% endif %}
   {% if leer %}
   <form method="post" action="{{ url_for('beispieldaten_laden') }}" style="margin-top:14px">
     <button class="btn">Beispieldaten laden</button>

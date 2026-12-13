@@ -30,6 +30,21 @@ Allow: /
 Disallow: /data/
 Disallow: /uploads/
 
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /data/
+Disallow: /uploads/
+
 User-agent: PerplexityBot
 Allow: /
 Disallow: /data/

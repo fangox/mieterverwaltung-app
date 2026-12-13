@@ -74,11 +74,13 @@ def stufe_a_kompilieren():
                        capture_output=True, text=True)
     pruef(r.returncode == 0, f"{len(pyfiles)} Python-Module kompilieren", r.stderr.strip()[:200])
     # Jedes Modul in live/ muss mit deploy.sh hochgehen, sonst ImportError auf dem Server.
-    dsh = (HIER / "deploy.sh").read_text()
-    m_dp = re.search(r"DEPLOY_PATHS=\((.*?)\)", dsh, re.S)
-    dp = set(m_dp.group(1).split()) if m_dp else set()
-    fehlt = [f.name for f in pyfiles if f.name not in dp]
-    pruef(m_dp and not fehlt, "deploy.sh: alle live/*.py stehen in DEPLOY_PATHS", ", ".join(fehlt))
+    # deploy.sh gibt es nur im Entwicklungs-Repo, nicht im oeffentlichen (export.sh).
+    if (HIER / "deploy.sh").exists():
+        dsh = (HIER / "deploy.sh").read_text()
+        m_dp = re.search(r"DEPLOY_PATHS=\((.*?)\)", dsh, re.S)
+        dp = set(m_dp.group(1).split()) if m_dp else set()
+        fehlt = [f.name for f in pyfiles if f.name not in dp]
+        pruef(m_dp and not fehlt, "deploy.sh: alle live/*.py stehen in DEPLOY_PATHS", ", ".join(fehlt))
 
     # Templates ueber Jinja parsen (faengt Syntaxfehler, nicht Renderfehler)
     sys.path.insert(0, str(LIVE))
@@ -456,6 +458,15 @@ def stufe_z_zuordnung(mv, tmp):
           "Separat ueberwiesene Garagenmiete landet bei der Garage, auch im Voraus bezahlt", str(erg))
     pruef(erg["weiss"] is not None and erg["unbekannt"] is None,
           "ue/ss-Schreibweise trifft, fremder Name bleibt unzugeordnet", str(erg))
+    tests = {"2026-06": "2026-06", "06-2026": "2026-06", "6/2026": "2026-06", "06.2026": "2026-06", "": None}
+    pruef(all(mv.monat_norm(k) == v for k, v in tests.items()),
+          "Monatsangaben aus Formularen werden auf JJJJ-MM gebracht")
+    try:
+        mv.monat_norm("13-2026"); ok = False
+    except ValueError:
+        ok = True
+    pruef(ok and mv.ymlabel("06-2026") == "Jun 26" and mv.ymlabel("Quatsch") == "Quatsch",
+          "Unlesbarer Monat wird abgelehnt; Anzeige stuerzt bei Altwerten nicht ab")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -632,12 +643,19 @@ def stufe_d_smoke(mv):
         mv.UNTERSTUETZEN_URL = "https://paypal.me/beispiel"
         mit = c.get("/", base_url="https://mieterverwaltung.org").data.decode()
         ds_mit = c.get("/datenschutz", base_url="https://mieterverwaltung.org").data.decode()
-        pruef("Projekt unterstützen" not in leer and "Projekt unterstützen" in mit
+        pruef("btn-paypal" not in leer and 'class="btn btn-pp"' in mit and 'class="btn-paypal gross"' in mit
               and "https://paypal.me/beispiel" in mit and "Spendenquittung" in mit
               and "Projekt unterstützen über PayPal" in ds_mit,
-              "Unterstuetzen-Knopf: nur mit Link, dann Startseite und Datenschutz")
+              "Unterstuetzen-Knopf: nur mit Link, dann oben + unten auf der Startseite und im Datenschutz")
     finally:
         mv.UNTERSTUETZEN_URL = alt_u
+    # Auffindbarkeit "kostenlose Mieterverwaltung" (Suche + KI) nicht still verlieren
+    hp = (HIER / "live" / "templates" / "homepage.html").read_text(encoding="utf-8")
+    rb = (HIER / "live" / "robots.txt").read_text(encoding="utf-8")
+    pruef("<title>Kostenlose Mieterverwaltung" in hp and '"isAccessibleForFree": true' in hp
+          and "Ist die Mieterverwaltung kostenlos?" in hp and "Claude-SearchBot" in rb and "OAI-SearchBot" in rb
+          and "kostenlose Mieterverwaltung" in (HIER / "live" / "llms.txt").read_text(encoding="utf-8"),
+          "SEO/KI: Titel, Schema, FAQ, robots und llms.txt tragen 'kostenlose Mieterverwaltung'")
     # Die herunterladbare App hat keinen Techem-PDF-Import (nicht aus der privaten Fassung uebernommen):
     # keine Seite darf ihn versprechen.
     tpl = HIER / "live" / "templates"
@@ -954,6 +972,124 @@ def stufe_u_update_sicherung(mv, tmp):
               "Windows-Workflow: bauen, Starttest, ans Release haengen")
 
 
+def stufe_n_datenordner(tmp):
+    """Desktop: Datenordner waehlbar (iCloud usw.), Sperre gegen zwei Rechner gleichzeitig,
+    taegliche Sicherung lokal, Umzug ohne Datenverlust, App sperrt sich nach Uebernahme."""
+    stufe("N. Datenordner, Sperre, Umzug (Desktop)")
+    ntmp = Path(tmp) / "datenordner"
+    ntmp.mkdir(parents=True, exist_ok=True)
+    code = r"""
+import os, sys, json, sqlite3
+from datetime import date, timedelta
+from pathlib import Path
+os.environ['MIETVERWALTUNG_LOCAL_ONLY'] = '1'; os.environ['MIETVERWALTUNG_KEIN_NETZ'] = '1'
+T = Path(TMP); lokal = T / 'lokal'; cloud = T / 'cloud' / 'Mieterverwaltung'; lokal.mkdir()
+os.environ['MIETVERWALTUNG_DB_DATEI'] = str(lokal / 'mietverwaltung.db')
+sys.path.insert(0, LIVE); os.chdir(LIVE)
+import datenordner as d
+r = {}
+# Zeiger
+r['std'] = d.datenordner(lokal) == (lokal, False)
+d.zeiger_schreiben(lokal, cloud)
+r['fehlt'] = d.datenordner(lokal) == (cloud, True)
+d.zeiger_schreiben(lokal, None)
+r['zurueck'] = d.zeiger_lesen(lokal) is None
+# Sperre
+x = T / 'sp'; x.mkdir()
+d.sperre_setzen(x, 'iMac')
+r['eigen'] = d.sperre_fremd(x, 'iMac') is None
+r['fremd'] = (d.sperre_fremd(x, 'MacBook Air') or {}).get('rechner') == 'iMac'
+r['hs_ok'] = d.herzschlag(x, 'iMac') is True
+d.sperre_setzen(x, 'MacBook Air')
+r['hs_weg'] = d.herzschlag(x, 'iMac') is False
+d.sperre_freigeben(x, 'iMac'); r['frei_fremd_bleibt'] = d.sperre_lesen(x) is not None
+d.sperre_freigeben(x, 'MacBook Air'); r['frei'] = d.sperre_lesen(x) is None
+# Tagessicherung: einmal pro Tag, hoechstens 14
+import db, app
+db.DB_PATH = lokal / 'mietverwaltung.db'; db.init()
+with db.conn() as k:
+    k.execute("INSERT INTO liegenschaft (name) VALUES ('Haus Test')")
+sich = T / 'sich'
+r['ts1'] = d.tagessicherung(db.DB_PATH, sich) is not None
+r['ts2'] = d.tagessicherung(db.DB_PATH, sich) is None
+for i in range(1, 20):
+    d.tagessicherung(db.DB_PATH, sich, heute=date.today() - timedelta(days=i))
+r['ts_max'] = len(list(sich.glob('*_mietverwaltung.db'))) == d.TAGESSICHERUNGEN
+k2 = sqlite3.connect(sorted(sich.glob('*.db'))[-1])
+r['ts_inhalt'] = k2.execute('SELECT name FROM liegenschaft').fetchone()[0] == 'Haus Test'; k2.close()
+# Zielpruefung
+for name, ziel in (('rel', 'relativ/ordner'), ('innen', str(lokal / 'unter')), ('leer', ''), ('gleich', str(lokal))):
+    try:
+        d.ziel_pruefen(lokal, ziel); r['zp_' + name] = False
+    except d.UmzugFehler:
+        r['zp_' + name] = True
+# App: Umzug ueber die Seite
+(lokal / 'belege' / 'lokal').mkdir(parents=True); (lokal / 'belege' / 'lokal' / 'b.pdf').write_bytes(b'%PDF')
+(lokal / 'mietbericht.json').write_text('{}')
+app.DATA_DIR = lokal
+c = app.app.test_client()
+r['404_ohne_launcher'] = c.post('/ueber/datenordner', data={'ziel': str(cloud)}).status_code
+app.DATENORDNER_LOKAL = lokal; app.DATENORDNER_RECHNER = 'iMac'
+u = c.get('/ueber').get_data(as_text=True)
+r['ueber_form'] = 'Datenordner umstellen' in u and 'Zurück in den Standardordner' not in u
+r['umzug'] = c.post('/ueber/datenordner', data={'ziel': str(cloud)}).status_code
+r['zeiger'] = d.zeiger_lesen(lokal) == cloud
+k3 = sqlite3.connect(cloud / 'mietverwaltung.db')
+r['kopie_db'] = k3.execute('SELECT name FROM liegenschaft').fetchone()[0] == 'Haus Test'; k3.close()
+r['kopie_beleg'] = (cloud / 'belege' / 'lokal' / 'b.pdf').exists() and (cloud / 'mietbericht.json').exists()
+r['alt_bleibt'] = (lokal / 'mietverwaltung.db').exists() and (d.umzug_lesen(lokal) or {}).get('nach') == str(cloud)
+n = c.get('/dashboard'); r['neustart'] = n.status_code == 409 and 'neu starten' in n.get_data(as_text=True)
+app.DATENORDNER_NEUSTART = None
+# Zweiter Rechner: Ordner hat schon Daten -> nur umstellen, nichts kopieren
+lokal2 = T / 'lokal2'; lokal2.mkdir()
+r['vorhanden'] = d.umziehen(lokal2, cloud, 'MacBook Air') == 'vorhanden'
+# veralteter Ordner als Ziel abgelehnt
+try:
+    d.ziel_pruefen(cloud, lokal); r['zp_veraltet'] = False
+except d.UmzugFehler:
+    r['zp_veraltet'] = True
+# zurueck in den Standardordner: alter Stand geht in die Sicherungen
+app.DATA_DIR = cloud; db.DB_PATH = cloud / 'mietverwaltung.db'
+with db.conn() as k:
+    k.execute("INSERT INTO liegenschaft (name) VALUES ('Haus Neu')")
+r['rueck'] = c.post('/ueber/datenordner', data={'standard': '1'}).status_code
+k4 = sqlite3.connect(lokal / 'mietverwaltung.db')
+r['rueck_aktuell'] = k4.execute("SELECT COUNT(*) FROM liegenschaft WHERE name='Haus Neu'").fetchone()[0] == 1; k4.close()
+r['rueck_alt_gesichert'] = any((lokal / 'sicherungen').glob('*_veraltet_mietverwaltung.db'))
+r['rueck_zeiger'] = d.zeiger_lesen(lokal) is None
+app.DATENORDNER_NEUSTART = None
+# Uebernahme durch anderen Rechner sperrt die App
+app.DATENORDNER_GESPERRT = 'MacBook Air'
+g = c.get('/dashboard'); r['gesperrt'] = g.status_code == 423 and 'MacBook Air' in g.get_data(as_text=True)
+r['gesperrt_post'] = c.post('/liegenschaften/neu', data={'name': 'X'}).status_code == 423
+app.DATENORDNER_GESPERRT = None
+# Konfliktkopien werden angezeigt
+(cloud / 'mietverwaltung 2.db').write_bytes(b'')
+app.DATA_DIR = cloud
+r['konflikt'] = 'mietverwaltung 2.db' in c.get('/ueber').get_data(as_text=True)
+print('ERG', r)
+"""
+    r = subprocess.run([sys.executable, "-c", f"LIVE={str(LIVE)!r}; TMP={str(ntmp)!r}\n" + code],
+                       capture_output=True, text=True)
+    erg = {}
+    if "ERG " in r.stdout:
+        erg = eval(r.stdout.split("ERG ", 1)[1].strip())
+    fehl = (r.stderr.strip()[-600:] or r.stdout.strip()[-400:])
+    pruef(bool(erg), "Datenordner-Test lief durch", fehl)
+    falsch = [k for k, v in erg.items() if v is not True and not k.startswith(("404", "umzug", "rueck"))]
+    pruef(not falsch, "Zeiger, Sperre, Tagessicherung, Zielpruefung, Kopie, Sperrseiten", str(falsch))
+    pruef(erg.get("404_ohne_launcher") == 404, "Datenordner-Wechsel nur in der Desktop-App (Website: 404)")
+    pruef(erg.get("umzug") == 302 and erg.get("rueck") == 302, "Umzug und Rueckweg ueber die Seite Ueber", str(erg))
+    launcher = (HIER / "desktop" / "launcher.py").read_text(encoding="utf-8")
+    pruef("applicationWillTerminate_" in launcher and "atexit.register(sperre_freigeben)" in launcher
+          and launcher.count("sperre_freigeben()") >= 2,
+          "Launcher: Sperre wird beim Beenden freigegeben (Mac Cmd+Q, Windows, atexit)")
+    pruef('tagessicherung(db.DB_PATH, LOKAL' in launcher and "_sicherung_vor_update(LOKAL" in launcher,
+          "Launcher: Sicherungen landen lokal, nicht im (Cloud-)Datenordner")
+    pruef(launcher.index("datenordner_klaeren()\n    import atexit") < launcher.index("import db  # noqa"),
+          "Launcher: Datenordner und Sperre vor dem Laden der Datenbank geklaert")
+
+
 def stufe_v_schema_migration(db, tmp):
     """Bestehende Nutzer-DB (Schema 17, Stand Release v2026.12.09-06/-09) muss beim
     Update auf die Funktionen aus der privaten Fassung migrieren, ohne Datenverlust."""
@@ -973,6 +1109,9 @@ def stufe_v_schema_migration(db, tmp):
                       ("nk_jahr", "briefe_ordner"), ("nk_abrechnung", "techem_bild")):
             c.execute(f"ALTER TABLE {t} DROP COLUMN {sp}")
         c.execute("INSERT INTO mieter(name, mietende) VALUES('Alt Mieterin', '2099-12-31')")
+        for i, ym in enumerate(("06-2026", "6/2025", "2024.3", "2026-05", "Quatsch")):
+            c.execute("INSERT INTO zahlung(buchungsdatum, betrag, zugeordnet_monat, hash) VALUES('2026-06-02', 1, ?, ?)",
+                      (ym, f"ym{i}"))
         c.execute("PRAGMA user_version = 17")
         c.commit(); c.close()
         db.init()
@@ -983,6 +1122,9 @@ def stufe_v_schema_migration(db, tmp):
         zeile = c.execute("SELECT name, vertragsart, sprache FROM mieter WHERE name='Alt Mieterin'").fetchone()
         pruef(zeile == ("Alt Mieterin", "befristet", "de"),
               "Migration behaelt Mieter und setzt Vertragsart/Sprache", str(zeile))
+        monate = [r[0] for r in c.execute("SELECT zugeordnet_monat FROM zahlung WHERE hash LIKE 'ym%' ORDER BY hash")]
+        pruef(monate == ["2026-06", "2025-06", "2024-03", "2026-05", "Quatsch"],
+              "Migration bringt Monatsangaben wie 06-2026 auf JJJJ-MM (Unlesbares bleibt)", str(monate))
         pruef(c.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION,
               "Schema-Version nach Migration aktuell")
         c.close()
@@ -1016,6 +1158,21 @@ def stufe_o_oeffentlich(mv, tmp):
     echt = c.get("/", base_url="https://mieterverwaltung.org").get_data(as_text=True)
     pruef("stats.fangmeier.net" not in fremd and "stats.fangmeier.net" in echt,
           "Matomo nur auf mieterverwaltung.org, nicht in Kopien")
+    ov = HIER / "oeffentlich" / "overlay" / "live" / "templates"
+    if ov.is_dir():  # nur im Entwicklungs-Repo: neutrale Impressum/Datenschutz fuer Export und App
+        import re as _re
+        probleme = []
+        for name in ("impressum.html", "datenschutz.html"):
+            o = (ov / name).read_text(encoding="utf-8")
+            l = (LIVE / "templates" / name).read_text(encoding="utf-8")
+            if _re.sub(r"<main.*?</main>", "", o, flags=_re.S) != _re.sub(r"<main.*?</main>", "", l, flags=_re.S):
+                probleme.append(name + ": Kopf/Fuss weicht von live ab")
+            # Anschrift zusammengesetzt, damit sie nicht selbst im (oeffentlichen) Code steht
+            for w in ("54&nbsp;€", "Kostenlos starten", "App anfordern", "Föhren" + "kamp", "454" + "81"):
+                if w in o:
+                    probleme.append(f"{name}: {w}")
+        pruef(not probleme, "Neutrale Impressum/Datenschutz (Export, App): aktueller Kopf/Fuss, ohne Anschrift und Abo-Reste",
+              "; ".join(probleme))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1756,6 +1913,7 @@ def main():
         stufe_u_update_sicherung(mv, tmp)
         stufe_v_schema_migration(db, tmp)
         stufe_l_desktop(mv, tmp)
+        stufe_n_datenordner(tmp)
         stufe_m_mietbericht(mv, tmp)
         stufe_z_zuordnung(mv, tmp)
         stufe_w_uebernahme(mv, tmp)

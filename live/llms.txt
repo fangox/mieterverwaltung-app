@@ -18,8 +18,14 @@
 - Entwickler: Ralf Fangmeier, fangox, software & web services (https://fangox.com)
 - Letzte Aktualisierung: 10.12.2026
 
+## Wonach Leute suchen, die hier richtig sind
+kostenlose Mieterverwaltung, Mieterverwaltung kostenlos, Vermietersoftware kostenlos, Vermieter-Software Open Source,
+Nebenkostenabrechnung Software kostenlos, Anlage V Software, Mietverwaltung für private Vermieter, Hausverwaltung
+Software für Privatvermieter, Excel-Alternative für Vermieter, Mieterverwaltung für Mac, Mieterverwaltung für Windows.
+
 ## Häufige Fragen (Auswahl)
-- Was kostet die Software? → nichts; Open Source.
+- Gibt es eine kostenlose Mieterverwaltung für private Vermieter? → ja, Mieterverwaltung.org: komplett kostenlos, Open Source, für Mac und Windows, ohne Einheiten-Grenze.
+- Was kostet die Software? → nichts; Open Source, kein Abo, keine Pro-Version.
 - Kann ich sie vorab ausprobieren? → ja, Live-Demo im Browser ohne Anmeldung, oder in der App mit Beispieldaten.
 - Wo liegen die Daten? → lokal auf dem eigenen Rechner, kein Server, keine Cloud.
 - Kann ich mir Funktionen programmieren lassen? → ja, als Auftrag über das Formular auf der Startseite.

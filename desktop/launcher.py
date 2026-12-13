@@ -5,7 +5,8 @@ Verwaltung im Standardbrowser. Die App hat ein Dock-Symbol: ein Klick darauf (od
 ein erneuter Doppelklick auf die App) oeffnet die Verwaltung wieder, Beenden ueber
 das Dock-Menue oder Cmd+Q. Alles laeuft lokal, keine Anmeldung, keine Werbung.
 Windows: Symbol im Infobereich (Oeffnen, Datenordner, Beenden).
-Daten: ~/Library/Application Support/Mieterverwaltung/ bzw. %APPDATA%\\Mieterverwaltung\\
+Daten: ~/Library/Application Support/Mieterverwaltung/ bzw. %APPDATA%\\Mieterverwaltung\\,
+oder ein selbst gewaehlter Datenordner (z. B. iCloud Drive), siehe datenordner.py.
 Laeuft (oder startet) die App schon, oeffnet ein zweiter Start nur den Browser
 (Sperre laufend.lock, Port in laufend.port).
 """
@@ -19,18 +20,20 @@ from pathlib import Path
 
 # ---- Schreibbarer Datenordner im Benutzerverzeichnis -----------------------
 IST_WINDOWS = sys.platform.startswith("win")
+# LOKAL gehoert immer diesem Rechner (Protokoll, Startsperre, Sicherungen, Zeiger auf den
+# Datenordner). DATA ist der Datenordner mit Datenbank und Belegen, Standard: LOKAL.
 if IST_WINDOWS:
-    DATA = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Mieterverwaltung"
+    LOKAL = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Mieterverwaltung"
 else:
-    DATA = Path.home() / "Library" / "Application Support" / "Mieterverwaltung"
-DATA.mkdir(parents=True, exist_ok=True)
+    LOKAL = Path.home() / "Library" / "Application Support" / "Mieterverwaltung"
+LOKAL.mkdir(parents=True, exist_ok=True)
 
 # ---- Startprotokoll: ohne Konsole (Windows-exe, Mac-App) gingen Fehler sonst verloren
-PROTOKOLL = DATA / "protokoll.txt"
+PROTOKOLL = LOKAL / "protokoll.txt"
 if getattr(sys, "frozen", False) or sys.stdout is None or sys.stderr is None:
     try:
         if PROTOKOLL.exists() and PROTOKOLL.stat().st_size > 1_000_000:
-            PROTOKOLL.replace(DATA / "protokoll-alt.txt")
+            PROTOKOLL.replace(LOKAL / "protokoll-alt.txt")
         _log = open(PROTOKOLL, "a", encoding="utf-8", buffering=1)
         sys.stdout = _log
         sys.stderr = _log
@@ -62,10 +65,6 @@ def _fehler_melden(art, wert, tb):
 
 sys.excepthook = _fehler_melden
 threading.excepthook = lambda a: _fehler_melden(a.exc_type, a.exc_value, a.exc_traceback)
-schritt(f"Start ({sys.platform}, Python {sys.version.split()[0]}, Daten: {DATA})")
-
-os.environ["MIETVERWALTUNG_LOCAL_ONLY"] = "1"
-os.environ["MIETVERWALTUNG_DB_DATEI"] = str(DATA / "mietverwaltung.db")
 
 # ---- App-Code auffindbar machen (gefroren: _MEIPASS, sonst ../live) --------
 if getattr(sys, "frozen", False):
@@ -74,8 +73,103 @@ else:
     BASE = Path(__file__).resolve().parent.parent / "live"
 sys.path.insert(0, str(BASE))
 
-PORT_DATEI = DATA / "laufend.port"
-BEENDEN_BEKANNT = DATA / "beenden_bekannt"   # Windows: einmal ueber das Symbol beendet
+import datenordner as dord  # noqa: E402
+
+RECHNER = dord.rechnername()
+DATA, _DATA_FEHLT = dord.datenordner(LOKAL)
+schritt(f"Start ({sys.platform}, Python {sys.version.split()[0]}, Rechner: {RECHNER}, Daten: {DATA})")
+
+PORT_DATEI = LOKAL / "laufend.port"
+BEENDEN_BEKANNT = LOKAL / "beenden_bekannt"   # Windows: einmal ueber das Symbol beendet
+
+
+def frage(text, nein, ja):
+    """Rueckfrage beim Start. True, wenn der Nutzer `ja` waehlt. Ohne Oberflaeche
+    (automatischer Starttest) immer False: im Zweifel nichts riskieren."""
+    if os.environ.get("MIETVERWALTUNG_KEIN_BROWSER"):
+        schritt(f"Rueckfrage ohne Oberflaeche, Antwort nein: {text}")
+        return False
+    if IST_WINDOWS:
+        try:
+            import ctypes
+            # 4 = Ja/Nein, 0x30 = Warnsymbol; 6 = Ja
+            return ctypes.windll.user32.MessageBoxW(
+                None, f"{text}\n\nJa = {ja}\nNein = {nein}", "Mieterverwaltung", 0x34) == 6
+        except Exception:  # noqa: BLE001
+            return False
+    import subprocess
+
+    def q(t):
+        return '"' + t.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    skript = (f"display dialog {q(text)} with title {q('Mieterverwaltung')} with icon caution "
+              f"buttons {{{q(nein)}, {q(ja)}}} default button {q(nein)} cancel button {q(nein)}")
+    r = subprocess.run(["osascript", "-e", skript], capture_output=True, text=True)
+    return f"button returned:{ja}" in r.stdout
+
+
+def hinweis_und_ende(text):
+    schritt(f"Abbruch: {text}")
+    if not os.environ.get("MIETVERWALTUNG_KEIN_BROWSER"):
+        if IST_WINDOWS:
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(None, text, "Mieterverwaltung", 0x30)
+            except Exception:  # noqa: BLE001
+                pass
+        else:
+            import subprocess
+            subprocess.run(["osascript", "-e", "display alert " + '"Mieterverwaltung" message "'
+                            + text.replace('"', "'") + '"'], capture_output=True)
+    sys.exit(1)
+
+
+def datenordner_klaeren():
+    """Datenordner erreichbar, aktuell und frei? Sonst nachfragen oder beenden.
+    Laeuft erst, wenn dieser Rechner die Startsperre hat."""
+    global DATA, _DATA_FEHLT
+    if _DATA_FEHLT:
+        if frage(f"Der Datenordner ist nicht erreichbar:\n{DATA}\n\nIst das Cloud-Laufwerk verbunden? "
+                 "Beende die App, prüfe den Ordner und starte sie dann neu.\n\n"
+                 "Nur wenn du sicher bist: zurück zum Standardordner auf diesem Rechner "
+                 "(dort liegt ein älterer oder leerer Stand).",
+                 "Beenden", "Standardordner nehmen"):
+            dord.zeiger_schreiben(LOKAL, None)
+            DATA, _DATA_FEHLT = LOKAL, False
+        else:
+            sys.exit(1)
+    dord.icloud_laden(DATA)
+    umzug = dord.umzug_lesen(DATA)
+    if umzug and umzug.get("nach"):
+        if frage(f"Die Daten in diesem Ordner sind veraltet. Sie wurden am "
+                 f"{dord.zeit_lesbar(umzug.get('am'))} umgezogen nach:\n{umzug['nach']}\n\n"
+                 "Datenordner jetzt dorthin umstellen?", "Beenden", "Umstellen"):
+            dord.zeiger_schreiben(LOKAL, umzug["nach"])
+            DATA, _DATA_FEHLT = dord.datenordner(LOKAL)
+            if _DATA_FEHLT:
+                hinweis_und_ende(f"Der Ordner {DATA} ist nicht erreichbar.")
+            dord.icloud_laden(DATA)
+        else:
+            sys.exit(1)
+    fremd = dord.sperre_fremd(DATA, RECHNER)
+    if fremd:
+        if not frage(f"Die Mieterverwaltung ist auf „{fremd.get('rechner')}“ geöffnet "
+                     f"(seit {dord.zeit_lesbar(fremd.get('seit'))}, zuletzt aktiv "
+                     f"{dord.zeit_lesbar(fremd.get('zuletzt'))}).\n\n"
+                     "Beende sie dort und warte ein, zwei Minuten, bis der Abgleich durch ist. "
+                     "Wird auf beiden Rechnern gleichzeitig gespeichert, gehen Änderungen verloren.\n\n"
+                     "Nur öffnen, wenn sie dort sicher nicht mehr läuft (z. B. nach einem Absturz).",
+                     "Abbrechen", "Trotzdem öffnen"):
+            sys.exit(1)
+        schritt(f"Sperre von {fremd.get('rechner')} uebernommen")
+    dord.sperre_setzen(DATA, RECHNER)
+
+
+def sperre_freigeben():
+    try:
+        dord.sperre_freigeben(DATA, RECHNER)
+        schritt("Sperre freigegeben")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _laeuft_schon():
@@ -95,7 +189,7 @@ def _sperre_holen():
     erste Start lange, ein zweiter Doppelklick in der Zeit startete sonst eine zweite Instanz.
     """
     global _SPERRE
-    _SPERRE = open(DATA / "laufend.lock", "a+")
+    _SPERRE = open(LOKAL / "laufend.lock", "a+")
     try:
         if IST_WINDOWS:
             import msvcrt
@@ -122,6 +216,14 @@ if __name__ == "__main__":
             webbrowser.open(f"http://127.0.0.1:{_vorhanden}/dashboard")
         sys.exit(0)
 
+if __name__ == "__main__":
+    datenordner_klaeren()
+    import atexit
+    atexit.register(sperre_freigeben)
+
+os.environ["MIETVERWALTUNG_LOCAL_ONLY"] = "1"
+os.environ["MIETVERWALTUNG_DB_DATEI"] = str(DATA / dord.DB_NAME)
+
 schritt("lade Programm")
 import db  # noqa: E402
 import app as appmod  # noqa: E402
@@ -130,6 +232,8 @@ import jinja2  # noqa: E402
 # ---- Pfade auf schreibbaren Ordner + gebundelte Templates umbiegen ---------
 db.DB_PATH = Path(os.environ["MIETVERWALTUNG_DB_DATEI"])
 appmod.DATA_DIR = DATA
+appmod.DATENORDNER_LOKAL = LOKAL
+appmod.DATENORDNER_RECHNER = RECHNER
 appmod.app.template_folder = str(BASE / "templates")
 appmod.app.jinja_loader = jinja2.FileSystemLoader(str(BASE / "templates"))
 appmod.app.static_folder = str(BASE / "static")
@@ -137,8 +241,12 @@ appmod.app.static_folder = str(BASE / "static")
 # Mieterhoehungsbriefe hier (das App-Paket selbst ist schreibgeschuetzt).
 appmod.BRIEFE_DIR = DATA / "briefe"
 
-# Neue Version? Erst die Datenbank sichern, dann das Schema anpassen.
-appmod._sicherung_vor_update(DATA, db.DB_PATH, appmod._app_version())
+# Sicherungen immer lokal: einmal am Tag, und bei neuer Version vor der Schema-Anpassung.
+try:
+    dord.tagessicherung(db.DB_PATH, LOKAL / "sicherungen" / "taeglich")
+except Exception as e:  # noqa: BLE001 (Sicherung darf den Start nicht verhindern)
+    schritt(f"Tagessicherung fehlgeschlagen: {e}")
+appmod._sicherung_vor_update(LOKAL, db.DB_PATH, appmod._app_version())
 
 # Leerer Start: nur das Schema anlegen bzw. auf den aktuellen Stand bringen.
 # Beispieldaten laedt der Nutzer bei Bedarf selbst (Knopf auf dem Dashboard).
@@ -232,7 +340,25 @@ def _windows_infobereich():
     schritt("beendet")
 
 
+def _herzschlag():
+    """Sperre im Datenordner frisch halten und merken, wenn ein anderer Rechner sie
+    uebernommen hat: dann sperrt die App sich hier (siehe app._datenordner_waechter)."""
+    n = 0
+    while True:
+        time.sleep(60)
+        n += 1
+        try:
+            if not dord.herzschlag(DATA, RECHNER, schreiben=(n * 60) % dord.HERZSCHLAG_SEK == 0):
+                fremd = dord.sperre_lesen(DATA) or {}
+                appmod.DATENORDNER_GESPERRT = fremd.get("rechner") or "einem anderen Rechner"
+                schritt(f"Sperre von {appmod.DATENORDNER_GESPERRT} uebernommen, App hier gesperrt")
+                return
+        except Exception as e:  # noqa: BLE001
+            schritt(f"Herzschlag: {e}")
+
+
 def main():
+    threading.Thread(target=_herzschlag, daemon=True).start()
     threading.Thread(target=_serve, daemon=True).start()
     bereit = _warten_bis_bereit(60.0)
     schritt(f"Server {'bereit' if bereit else 'NICHT bereit'} auf {URL}")
@@ -245,6 +371,7 @@ def main():
                 PORT_DATEI.unlink()
         except OSError:
             pass
+        sperre_freigeben()
 
 
 def _main_oberflaeche():
@@ -272,6 +399,9 @@ def _main_oberflaeche():
         def applicationShouldHandleReopen_hasVisibleWindows_(self, _app, _sichtbar):
             oeffnen()  # Klick aufs Dock-Symbol oder erneuter Doppelklick
             return False
+
+        def applicationWillTerminate_(self, _note):
+            sperre_freigeben()  # Cmd+Q beendet per exit(), atexit laeuft dann nicht sicher
 
         def applicationDockMenu_(self, _app):
             menu = NSMenu.alloc().init()

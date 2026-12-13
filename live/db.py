@@ -7,7 +7,7 @@ DB_PATH = Path(__file__).parent / "data" / "demo.db"
 # Bei jeder Schema-Aenderung hochzaehlen. init() laeuft nur durch, wenn die
 # Datenbank noch auf einem aelteren Stand steht — so kann init() bei jedem
 # Request guenstig gegen die jeweilige Nutzer-DB aufgerufen werden.
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mieter (
@@ -834,6 +834,22 @@ def init(force: bool = False):
             # unbefristet, sonst waere die Historie im Nachhinein umgedeutet.
             c.execute("UPDATE mieter SET vertragsart = 'befristet' "
                       "WHERE mietende IS NOT NULL AND mietende <> '' AND mietende >= date('now')")
+        # Migration v2026.12.13-02: Monatsangaben wie "06-2026" (Freitext aus Browsern ohne
+        # Monatsfeld) auf JJJJ-MM bringen. Sonst zaehlt die Zahlung in keinem Monat.
+        import re as _re
+        for (alt,) in c.execute("SELECT DISTINCT zugeordnet_monat FROM zahlung WHERE zugeordnet_monat "
+                                "IS NOT NULL AND zugeordnet_monat NOT GLOB '[12][0-9][0-9][0-9]-[01][0-9]'").fetchall():
+            m = _re.fullmatch(r"\s*(\d{1,2})[-/.](\d{4})\s*", alt or "") or None
+            j = mo = None
+            if m:
+                mo, j = int(m[1]), int(m[2])
+            else:
+                m = _re.fullmatch(r"\s*(\d{4})[-/.](\d{1,2})\s*", alt or "")
+                if m:
+                    j, mo = int(m[1]), int(m[2])
+            if j and mo and 1 <= mo <= 12:
+                c.execute("UPDATE zahlung SET zugeordnet_monat=? WHERE zugeordnet_monat=?",
+                          (f"{j:04d}-{mo:02d}", alt))
         c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 

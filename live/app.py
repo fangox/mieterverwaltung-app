@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from functools import wraps
 from pathlib import Path
 
-from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
+from flask import (Flask, Response, abort, flash, g, jsonify, redirect, render_template_string,
                    render_template, request, send_from_directory, session,
                    url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -56,6 +56,13 @@ DEMO_PUBLIC_PATHS = {"/login", "/logout", "/demo/login", "/demo/logout", "/live"
 
 DATA_DIR = Path(__file__).parent / "data"
 BACKUP_KEEP = 30
+# Desktop-App (vom Launcher gesetzt, siehe datenordner.py): Standardordner dieses Rechners,
+# Rechnername, und ob die App hier gesperrt ist (anderer Rechner hat uebernommen) bzw.
+# nach einem Umzug neu gestartet werden muss. Ohne Launcher (Website) bleibt alles None.
+DATENORDNER_LOKAL = None
+DATENORDNER_RECHNER = None
+DATENORDNER_GESPERRT = None
+DATENORDNER_NEUSTART = None
 
 
 def backup_db(grund: str = "auto"):
@@ -1218,6 +1225,33 @@ def _update_pruefen():
     _update_schreiben({**_update_lesen(), "neueste": tag})
 
 
+_DATENORDNER_SEITE = """<!doctype html><html lang="de"><head><meta charset="utf-8">
+<title>Mieterverwaltung</title><link rel="stylesheet" href="/static/style.css"></head>
+<body style="max-width:640px;margin:60px auto;padding:0 20px;font-family:system-ui,sans-serif">
+<h2>{{ titel }}</h2><p style="line-height:1.5">{{ text }}</p>
+<p class="hint">Beenden: Mac mit Cmd+Q bzw. im Dock-Menü, Windows über das Hausicon unten rechts.</p>
+</body></html>"""
+
+
+@app.before_request
+def _datenordner_waechter():
+    """Desktop-App: nach einem Umzug des Datenordners oder wenn ein anderer Rechner die
+    Daten uebernommen hat, nichts mehr anzeigen oder speichern, nur noch erklaeren."""
+    if not LOCAL_ONLY or request.path.startswith("/static/"):
+        return
+    if DATENORDNER_NEUSTART:
+        return render_template_string(
+            _DATENORDNER_SEITE, titel="Bitte neu starten",
+            text=f"Der Datenordner ist jetzt {DATENORDNER_NEUSTART}. Beende die Mieterverwaltung "
+                 "und öffne sie wieder, dann arbeitet sie mit diesem Ordner."), 409
+    if DATENORDNER_GESPERRT:
+        return render_template_string(
+            _DATENORDNER_SEITE, titel="Hier gesperrt",
+            text=f"Die Mieterverwaltung wurde inzwischen auf „{DATENORDNER_GESPERRT}“ geöffnet. "
+                 "Damit nicht auf zwei Rechnern gleichzeitig gespeichert wird und Änderungen "
+                 "verloren gehen, ist sie hier gesperrt. Bitte beende sie auf diesem Rechner."), 423
+
+
 @app.before_request
 def _desktop_hintergrund():
     """Desktop-App: Miet-Report-Waechter starten, hoechstens taeglich nach Updates schauen."""
@@ -1259,6 +1293,8 @@ def _mietbericht_waechter_starten():
     def schleife():
         while True:
             try:
+                if DATENORDNER_GESPERRT or DATENORDNER_NEUSTART:
+                    return  # Daten gehoeren jetzt einem anderen Rechner bzw. Ordner
                 mietbericht.pruefen_und_senden(_mietbericht_einst(), _mietbericht_berechnen)
             except Exception as e:  # Postfach falsch, Netz weg: merken, beim naechsten Mal neu
                 try:
@@ -1382,9 +1418,45 @@ def _datenbank_leer(c):
 def ueber_seite():
     with db.conn() as c:
         leer = _datenbank_leer(c)
+    import datenordner as dord
     return render_template("ueber.html", version=_app_version(), datenordner=str(DATA_DIR),
                            quellcode_url=QUELLCODE_URL, leer=leer,
-                           update_aus=bool(_update_lesen().get("aus")))
+                           update_aus=bool(_update_lesen().get("aus")),
+                           ordner_waehlbar=DATENORDNER_LOKAL is not None,
+                           ist_standard=(DATENORDNER_LOKAL is not None
+                                         and Path(DATA_DIR).resolve() == Path(DATENORDNER_LOKAL).resolve()),
+                           standardordner=str(DATENORDNER_LOKAL or ""),
+                           icloud_vorschlag=dord.icloud_vorschlag(),
+                           konflikte=dord.konfliktkopien(DATA_DIR) if LOCAL_ONLY else [])
+
+
+@app.route("/ueber/datenordner", methods=["POST"])
+def datenordner_wechseln():
+    """Desktop-App: Datenordner umziehen (z. B. nach iCloud Drive) oder auf einen Ordner
+    umstellen, in dem schon Daten liegen (zweiter Rechner). Danach Neustart."""
+    global DATENORDNER_NEUSTART
+    if not LOCAL_ONLY or DATENORDNER_LOKAL is None:
+        abort(404)
+    import datenordner as dord
+    ziel = DATENORDNER_LOKAL if request.form.get("standard") == "1" else request.form.get("ziel")
+    if request.form.get("standard") == "1":
+        # Zurueck in den Standardordner: der alte Stand von vor dem Umzug kommt aus dem Weg
+        # (in die lokalen Sicherungen), dann wird der aktuelle Stand hineinkopiert.
+        dord.alten_stand_beiseite(DATENORDNER_LOKAL, Path(DATENORDNER_LOKAL) / "sicherungen")
+    try:
+        ergebnis = dord.umziehen(DATA_DIR, ziel, DATENORDNER_RECHNER or "?")
+    except dord.UmzugFehler as e:
+        flash(str(e), "err")
+        return redirect(url_for("ueber_seite"))
+    except OSError as e:
+        flash(f"Der Ordner ließ sich nicht anlegen oder beschreiben: {e}", "err")
+        return redirect(url_for("ueber_seite"))
+    neu = Path(os.path.expanduser(str(ziel).strip().strip('"')))
+    dord.zeiger_schreiben(DATENORDNER_LOKAL, neu)
+    DATENORDNER_NEUSTART = (f"{neu} (dort lagen schon Daten, die werden jetzt benutzt; "
+                            f"der bisherige Stand bleibt in {DATA_DIR})"
+                            if ergebnis == "vorhanden" else str(neu))
+    return redirect(url_for("ueber_seite"))
 
 
 @app.route("/ueber/update-pruefung", methods=["POST"])
@@ -4442,13 +4514,37 @@ def zahlungen():
                            offen_n=offen_n, today=date.today().isoformat())
 
 
+def monat_norm(wert):
+    """Monatsangabe aus Formularen auf JJJJ-MM bringen. Browser ohne Monatsfeld (aeltere
+    Safari) liefern Freitext: "06-2026", "6/2026", "06.2026" wurden frueher ungeprueft
+    gespeichert, die Zahlung zaehlte dann in keinem Monat. Leer -> None, unlesbar -> ValueError."""
+    s = (wert or "").strip()
+    if not s:
+        return None
+    m = re.fullmatch(r"(\d{4})[-/.](\d{1,2})", s) or None
+    if m:
+        j, mo = int(m[1]), int(m[2])
+    else:
+        m = re.fullmatch(r"(\d{1,2})[-/.](\d{4})", s)
+        if not m:
+            raise ValueError(s)
+        mo, j = int(m[1]), int(m[2])
+    if not (1 <= mo <= 12 and 1990 <= j <= 2100):
+        raise ValueError(s)
+    return f"{j:04d}-{mo:02d}"
+
+
 @app.route("/zahlung/manuell", methods=["POST"])
 def zahlung_manuell():
     f = request.form
     buchungsdatum = f.get("buchungsdatum") or None
     betrag = f.get("betrag", "").replace(",", ".").strip()
     mieter_id = f.get("mieter_id") or None
-    monat = f.get("monat") or None
+    try:
+        monat = monat_norm(f.get("monat"))
+    except ValueError:
+        flash("Monat bitte als JJJJ-MM angeben, zum Beispiel 2026-06.", "err")
+        return redirect(url_for("zahlungen"))
     zweck = clean_str(f.get("zweck"))
     ist_kaution = 1 if f.get("ist_kaution") else 0
     ist_nk = 1 if f.get("ist_nk_abrechnung") else 0
@@ -4505,7 +4601,11 @@ def _nk_auto_abhaken(c, mieter_id):
 def zahlung_zuordnen(zid):
     f = request.form
     mieter_id = f.get("mieter_id") or None
-    monat = f.get("monat") or None
+    try:
+        monat = monat_norm(f.get("monat"))
+    except ValueError:
+        flash("Monat bitte als JJJJ-MM angeben, zum Beispiel 2026-06.", "err")
+        return redirect(request.referrer or url_for("zahlungen"))
     with db.conn() as c:
         if mieter_id:
             # Mieter gewaehlt -> zugeordnet UND bestaetigt (ein Schritt).
@@ -7696,8 +7796,11 @@ def parse_de_number(s: str) -> float:
 def ymlabel(ym: str):
     monate = ["", "Jan", "Feb", "Mär", "Apr", "Mai", "Jun",
               "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]
-    y, m = ym.split("-")
-    return f"{monate[int(m)]} {y[2:]}"
+    try:
+        y, m = monat_norm(ym).split("-")
+        return f"{monate[int(m)]} {y[2:]}"
+    except (ValueError, AttributeError):
+        return ym or ""  # kaputter Altwert: anzeigen statt die ganze Seite abstuerzen lassen
 
 
 @app.template_filter("nnvn")

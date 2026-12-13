@@ -25,11 +25,11 @@
         <ul class="nav-links">
             <li><a href="/#features">Funktionen</a></li>
             <li><a href="/#vv">Anlage V</a></li>
-            <li><a href="/#preise">Preise</a></li>
+            <li><a href="/#preise">Open Source</a></li>
             <li class="opt"><a href="/ratgeber">Ratgeber</a></li>
             <li class="opt"><a href="/hilfe/">Hilfe</a></li>
             <li><a href="/live">Live-Demo</a></li>
-            <li><a class="btn btn-ink btn-small" href="/#kontakt">Kostenlos starten</a></li>
+            <li><a class="btn btn-ink btn-small" href="/#preise">Herunterladen</a></li>
         </ul>
     </div>
 </nav>
@@ -46,9 +46,21 @@
 
   <h2 style="margin-top:32px">Hinweis zur Desktop-App</h2>
   <p>
-    Die Mac-App speichert alle Daten ausschließlich auf dem eigenen Rechner. Sie fragt höchstens
-    einmal am Tag bei GitHub nach einer neuen Version; dabei werden keine Nutzerdaten übertragen.
+    Die Desktop-App (Mac und Windows) speichert alle Daten auf dem eigenen Rechner oder in
+    einem selbst gewählten Ordner, zum Beispiel in iCloud Drive. Sie fragt höchstens einmal am Tag bei
+    GitHub nach einer neuen Version; dabei werden keine Nutzerdaten übertragen. Die Nachfrage lässt sich
+    unter „Über die App“ abschalten.
   </p>
+  {% if unterstuetzen_url %}
+  <p>
+    <strong>Projekt unterstützen über PayPal:</strong> Der Knopf „Projekt unterstützen“ führt zu PayPal
+    (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg). Beim Aufruf verarbeitet PayPal deine Daten nach der
+    <a href="https://www.paypal.com/de/legalhub/paypal/privacy-full" rel="noopener" target="_blank">Datenschutzerklärung von PayPal</a>.
+    Zahlst du dort etwas, erhalten wir von PayPal deinen Namen, deine E-Mail-Adresse und den Betrag und bewahren sie
+    nach den steuerlichen Aufbewahrungspflichten auf.<br>
+    <strong>Rechtsgrundlage:</strong> Art. 6 Abs. 1 lit. b DSGVO (Abwicklung deiner Zahlung) und lit. c (Aufbewahrungspflichten).
+  </p>
+  {% endif %}
 </section>
 </main>
 
@@ -60,7 +72,7 @@
                     <svg viewBox="0 0 26 24" aria-hidden="true"><path d="M13 1 1 10.5h3.5V23h17V10.5H25Z" fill="none" stroke="#2C5373" stroke-width="2.4" stroke-linejoin="round"/><rect x="9" y="12" width="3" height="7" rx="1.5" fill="#4A7396"/><rect x="14" y="9" width="3" height="10" rx="1.5" fill="#2C5373"/></svg>
                     <span>Mieterverwaltung<b>.org</b></span>
                 </a>
-                <p>Vermieter-Software für private Vermieter und kleine Hausverwaltungen, von der Miete bis zur Anlage&nbsp;V. Kostenlos für eine Liegenschaft, Pro ab 54&nbsp;€ im Jahr.</p>
+                <p>Vermieter-Software für private Vermieter und kleine Hausverwaltungen, von der Miete bis zur Anlage&nbsp;V. Kostenlos und Open Source.</p>
             </div>
             <div>
                 <h3>Software</h3>
@@ -68,7 +80,7 @@
                     <li><a href="/vermieter-software">Vermieter-Software</a></li>
                     <li><a href="/mietzahlungen-verwalten">Mietzahlungen verwalten</a></li>
                     <li><a href="/nebenkostenabrechnung-software">Nebenkostenabrechnung</a></li>
-                    <li><a href="/techem-heizkostenabrechnung-einlesen">Techem-Abrechnung einlesen</a></li>
+                    <li><a href="/techem-heizkostenabrechnung-einlesen">Techem-Abrechnung übernehmen</a></li>
                     <li><a href="/#vv">Anlage V / V+V</a></li>
                     <li><a href="/excel-alternative-fuer-vermieter">Excel-Alternative</a></li>
                 </ul>
@@ -86,7 +98,8 @@
             <div>
                 <h3>Kontakt</h3>
                 <ul>
-                    <li><a href="/#kontakt">App anfordern</a></li>
+                    <li><a href="/download">App herunterladen</a></li>
+                    <li><a href="/#kontakt">Anpassung anfragen</a></li>
                     <li><a href="/live">Live-Demo</a></li>
                     <li><a href="mailto:info@mieterverwaltung.org">info@mieterverwaltung.org</a></li>
                     <li><a href="tel:+4915751737131">+49 157 5173 7131</a></li>
@@ -96,7 +109,6 @@
         <div class="legal-row">
             <span>© 2026 fangox · software &amp; web services</span>
             <ul>
-                <li><a href="/abo-bedingungen">Abo-Bedingungen</a></li>
                 <li><a href="/impressum">Impressum</a></li>
                 <li><a href="/datenschutz">Datenschutz</a></li>
             </ul>
