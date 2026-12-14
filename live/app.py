@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import tempfile
+import threading
 import time
 from datetime import date, datetime, timedelta
 from functools import wraps
@@ -63,6 +64,8 @@ DATENORDNER_LOKAL = None
 DATENORDNER_RECHNER = None
 DATENORDNER_GESPERRT = None
 DATENORDNER_NEUSTART = None
+# Desktop-App: vom Launcher gesetzt, beendet die App sauber (Sperre frei). None = kein Knopf.
+BEENDEN = None
 
 
 def backup_db(grund: str = "auto"):
@@ -1229,7 +1232,8 @@ _DATENORDNER_SEITE = """<!doctype html><html lang="de"><head><meta charset="utf-
 <title>Mieterverwaltung</title><link rel="stylesheet" href="/static/style.css"></head>
 <body style="max-width:640px;margin:60px auto;padding:0 20px;font-family:system-ui,sans-serif">
 <h2>{{ titel }}</h2><p style="line-height:1.5">{{ text }}</p>
-<p class="hint">Beenden: Mac mit Cmd+Q bzw. im Dock-Menü, Windows über das Hausicon unten rechts.</p>
+{% if beendbar %}<form method="post" action="/app/beenden"><button type="submit" class="btn">App beenden</button></form>
+{% else %}<p class="hint">Beenden: Mac mit Cmd+Q bzw. im Dock-Menü, Windows über das Hausicon unten rechts.</p>{% endif %}
 </body></html>"""
 
 
@@ -1237,16 +1241,16 @@ _DATENORDNER_SEITE = """<!doctype html><html lang="de"><head><meta charset="utf-
 def _datenordner_waechter():
     """Desktop-App: nach einem Umzug des Datenordners oder wenn ein anderer Rechner die
     Daten uebernommen hat, nichts mehr anzeigen oder speichern, nur noch erklaeren."""
-    if not LOCAL_ONLY or request.path.startswith("/static/"):
+    if not LOCAL_ONLY or request.path.startswith("/static/") or request.path == "/app/beenden":
         return
     if DATENORDNER_NEUSTART:
         return render_template_string(
-            _DATENORDNER_SEITE, titel="Bitte neu starten",
+            _DATENORDNER_SEITE, titel="Bitte neu starten", beendbar=BEENDEN is not None,
             text=f"Der Datenordner ist jetzt {DATENORDNER_NEUSTART}. Beende die Mieterverwaltung "
                  "und öffne sie wieder, dann arbeitet sie mit diesem Ordner."), 409
     if DATENORDNER_GESPERRT:
         return render_template_string(
-            _DATENORDNER_SEITE, titel="Hier gesperrt",
+            _DATENORDNER_SEITE, titel="Hier gesperrt", beendbar=BEENDEN is not None,
             text=f"Die Mieterverwaltung wurde inzwischen auf „{DATENORDNER_GESPERRT}“ geöffnet. "
                  "Damit nicht auf zwei Rechnern gleichzeitig gespeichert wird und Änderungen "
                  "verloren gehen, ist sie hier gesperrt. Bitte beende sie auf diesem Rechner."), 423
@@ -1351,7 +1355,7 @@ def mietbericht_seite():
 
 @app.context_processor
 def _inject_app_info():
-    return {"local_only": LOCAL_ONLY,
+    return {"local_only": LOCAL_ONLY, "app_beendbar": LOCAL_ONLY and BEENDEN is not None,
             "neuere_version": _neuere_version() if LOCAL_ONLY else None,
             "releases_url": RELEASES_URL, "unterstuetzen_url": UNTERSTUETZEN_URL,
             "quellcode_url": QUELLCODE_URL}
@@ -1428,6 +1432,30 @@ def ueber_seite():
                            standardordner=str(DATENORDNER_LOKAL or ""),
                            icloud_vorschlag=dord.icloud_vorschlag(),
                            konflikte=dord.konfliktkopien(DATA_DIR) if LOCAL_ONLY else [])
+
+
+_BEENDET_SEITE = """<!doctype html><html lang="de"><head><meta charset="utf-8">
+<title>Mieterverwaltung beendet</title><link rel="stylesheet" href="/static/style.css"></head>
+<body style="max-width:640px;margin:60px auto;padding:0 20px;font-family:system-ui,sans-serif">
+<h2>Mieterverwaltung beendet</h2>
+<p style="line-height:1.5">Alles ist gespeichert. Du kannst dieses Browserfenster jetzt schließen.
+Die Daten sind wieder frei, auch für deinen anderen Rechner.</p>
+</body></html>"""
+
+
+@app.route("/app/beenden", methods=["POST"])
+def app_beenden():
+    """Desktop-App: Knopf in der Seitenleiste. Das Schliessen des Browsers beendet die App
+    nicht; ohne diesen Knopf blieb die Sperre im Datenordner oft unbemerkt stehen."""
+    if not LOCAL_ONLY or BEENDEN is None:
+        abort(404)
+    ende = BEENDEN
+
+    def _spaeter():
+        time.sleep(0.8)   # erst die Abschiedsseite ausliefern
+        ende()
+    threading.Thread(target=_spaeter, daemon=True).start()
+    return render_template_string(_BEENDET_SEITE)
 
 
 @app.route("/ueber/datenordner", methods=["POST"])

@@ -1062,7 +1062,22 @@ app.DATENORDNER_NEUSTART = None
 app.DATENORDNER_GESPERRT = 'MacBook Air'
 g = c.get('/dashboard'); r['gesperrt'] = g.status_code == 423 and 'MacBook Air' in g.get_data(as_text=True)
 r['gesperrt_post'] = c.post('/liegenschaften/neu', data={'name': 'X'}).status_code == 423
+r['gesperrt_ohne_knopf'] = 'App beenden' not in g.get_data(as_text=True)
 app.DATENORDNER_GESPERRT = None
+# Knopf "App beenden": ohne Launcher-Haken 404 und unsichtbar, mit Haken Abschiedsseite + Ende
+import time as _t
+r['beenden_404'] = c.post('/app/beenden').status_code == 404
+r['beenden_unsichtbar'] = '/app/beenden' not in c.get('/dashboard').get_data(as_text=True)
+geklickt = []
+app.BEENDEN = lambda: geklickt.append(1)
+r['beenden_seitenleiste'] = 'App beenden' in c.get('/dashboard').get_data(as_text=True)
+app.DATENORDNER_GESPERRT = 'MacBook Air'
+r['gesperrt_mit_knopf'] = 'action="/app/beenden"' in c.get('/dashboard').get_data(as_text=True)
+b = c.post('/app/beenden')
+r['beenden_auch_gesperrt'] = b.status_code == 200 and 'beendet' in b.get_data(as_text=True)
+_t.sleep(1.5); r['beenden_ausgeloest'] = geklickt == [1]
+app.DATENORDNER_GESPERRT = None
+app.BEENDEN = None
 # Konfliktkopien werden angezeigt
 (cloud / 'mietverwaltung 2.db').write_bytes(b'')
 app.DATA_DIR = cloud
@@ -1084,6 +1099,8 @@ print('ERG', r)
     pruef("applicationWillTerminate_" in launcher and "atexit.register(sperre_freigeben)" in launcher
           and launcher.count("sperre_freigeben()") >= 2,
           "Launcher: Sperre wird beim Beenden freigegeben (Mac Cmd+Q, Windows, atexit)")
+    pruef(launcher.count("appmod.BEENDEN = ") == 3 and "AppHelper.callAfter(nsapp.terminate_" in launcher,
+          "Launcher: Knopf \"App beenden\" auf Mac, Windows und ohne Oberflaeche angebunden")
     pruef('tagessicherung(db.DB_PATH, LOKAL' in launcher and "_sicherung_vor_update(LOKAL" in launcher,
           "Launcher: Sicherungen landen lokal, nicht im (Cloud-)Datenordner")
     pruef(launcher.index("datenordner_klaeren()\n    import atexit") < launcher.index("import db  # noqa"),

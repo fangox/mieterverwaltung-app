@@ -237,6 +237,11 @@
       </div>
     </nav>
 
+    {% if app_beendbar %}
+    <form method="post" action="{{ url_for('app_beenden') }}" class="side-logout">
+      <button type="submit" title="Beendet die Mieterverwaltung. Den Browser zu schließen reicht dafür nicht.">{{ ic.i('logout', 16) }}<span>App beenden</span></button>
+    </form>
+    {% endif %}
     {% if session.demo_user %}
     <form method="post" action="{{ url_for('logout') }}" class="side-logout">
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px">{{ session.demo_user }}</div>

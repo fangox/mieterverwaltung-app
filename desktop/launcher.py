@@ -336,7 +336,9 @@ def _windows_infobereich():
             schritt(f"Start-Hinweis nicht moeglich: {e}")
 
     schritt("Symbol im Infobereich")
-    pystray.Icon("Mieterverwaltung", bild, "Mieterverwaltung", menue).run(setup=_bereit)
+    symbol = pystray.Icon("Mieterverwaltung", bild, "Mieterverwaltung", menue)
+    appmod.BEENDEN = lambda: (schritt("Beenden ueber die App"), _beenden(symbol))
+    symbol.run(setup=_bereit)
     schritt("beendet")
 
 
@@ -384,13 +386,17 @@ def _main_oberflaeche():
         from PyObjCTools import AppHelper
     except ImportError:
         # Ohne PyObjC (z. B. Entwicklung): Browser oeffnen und laufen lassen.
+        ende = threading.Event()
+        appmod.BEENDEN = ende.set
         oeffnen()
         print(f"Mieterverwaltung laeuft auf {URL} (Strg+C beendet)")
         try:
-            while True:
-                time.sleep(1)
+            while not ende.wait(1):
+                pass
+            schritt("Beenden ueber die App")
         except KeyboardInterrupt:
             return
+        return
 
     class Delegate(NSObject):
         def applicationDidFinishLaunching_(self, _note):
@@ -430,6 +436,11 @@ def _main_oberflaeche():
     app_menue.addItemWithTitle_action_keyEquivalent_("Mieterverwaltung beenden", "terminate:", "q")
     app_eintrag.setSubmenu_(app_menue)
     nsapp.setMainMenu_(hauptmenue)
+
+    def _mac_beenden():
+        schritt("Beenden ueber die App")
+        AppHelper.callAfter(nsapp.terminate_, None)
+    appmod.BEENDEN = _mac_beenden
 
     AppHelper.runEventLoop()
 
