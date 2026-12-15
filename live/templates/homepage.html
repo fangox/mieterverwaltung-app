@@ -175,7 +175,7 @@
           "name": "Wie komme ich an die App?",
           "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Über die Knöpfe Für Mac herunterladen oder Für Windows herunterladen. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Für Macs gibt es die App mit Apple-Chip und mit Intel-Prozessor, für Windows als Installer (Vorschau, noch ohne Signatur)."
+              "text": "Über die Knöpfe für Mac mit Apple-Chip, Mac mit Intel oder Windows. Welchen Mac du hast, steht im Apple-Menü unter „Über diesen Mac“. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Für Macs gibt es die App mit Apple-Chip und mit Intel-Prozessor, für Windows als Installer (Vorschau, noch ohne Signatur)."
           }
       },
       {
@@ -217,7 +217,7 @@
 }
 </script>
 <link rel="stylesheet" href="/static/basis.css?v=2">
-<link rel="stylesheet" href="/static/start.css?v=11">
+<link rel="stylesheet" href="/static/start.css?v=12">
 {% include "_matomo.html" %}
 </head>
 <body>
@@ -254,9 +254,11 @@
                 <span class="all beat"><mark>Ein Vermieterjahr.</mark></span>
             </h1>
             <p class="lead">Mieterverwaltung.org begleitet private Vermieter durch das ganze Jahr: Du siehst jeden Monat, wer bezahlt hat, rechnest die Nebenkosten ab und bereitest die Überschussrechnung für die Anlage&nbsp;V vor. Die App ist kostenlos, ohne Abo und ohne Konto, und deine Daten liegen auf deinem eigenen Rechner.</p>
+            <p class="small dl-fuer"><strong>Kostenlos herunterladen für:</strong></p>
             <div class="ctas">
-                <a class="btn btn-ink" href="/download/mac">Für Mac herunterladen <span class="arr" aria-hidden="true">→</span></a>
-                <a class="btn btn-ink" href="/download/windows">Für Windows herunterladen <span class="arr" aria-hidden="true">→</span></a>
+                <a class="btn btn-ink" href="/download/mac">Mac mit Apple-Chip <span class="arr" aria-hidden="true">→</span></a>
+                <a class="btn btn-ink" href="/download/mac-intel">Mac mit Intel <span class="arr" aria-hidden="true">→</span></a>
+                <a class="btn btn-ink" href="/download/windows">Windows <span class="arr" aria-hidden="true">→</span></a>
                 <a class="btn btn-line" href="/live">Live-Demo ansehen</a>
                 {% if unterstuetzen_url %}
                 <a class="btn btn-pp" href="{{ unterstuetzen_url }}" target="_blank" rel="noopener" title="Freiwilliger Geldbetrag nach Wahl, per PayPal">Mit <b>PayPal</b> danke sagen</a>
@@ -264,7 +266,7 @@
             </div>
             <div class="dl-wahl small">
                 <p class="dl-erkannt" hidden></p>
-                <p><strong>Welche Datei passt?</strong> Mac mit Apple-Chip (M1 und neuer): „Für Mac“. Mac mit Intel-Prozessor: die <a href="/download/mac-intel">Intel-Fassung</a>. Welchen Mac du hast, steht im Apple-Menü oben links unter „Über diesen Mac“: „Chip Apple&nbsp;M…“ oder „Prozessor … Intel“. Voraussetzung ist macOS&nbsp;12 oder neuer. Windows&nbsp;10/11 (64&nbsp;Bit, auch mit ARM-Prozessor): „Für Windows“, als Vorschau noch ohne Signatur, darum warnt Windows beim Download und beim ersten Start.</p>
+                <p><strong>Welche Datei passt?</strong> Welchen Mac du hast, steht im Apple-Menü oben links unter „Über diesen Mac“: „Chip Apple&nbsp;M…“ ist ein Mac mit Apple-Chip (M1 und neuer), „Prozessor … Intel“ ein Mac mit Intel. Voraussetzung ist macOS&nbsp;12 oder neuer. Windows&nbsp;10/11 (64&nbsp;Bit, auch mit ARM-Prozessor): als Vorschau noch ohne Signatur, darum warnt Windows beim Download und beim ersten Start.</p>
                 <p><a href="/download">Alle Dateien</a> · <a href="{{ quellcode_url }}" rel="noopener">Quellcode auf GitHub</a> · <a href="{{ quellcode_url }}#code-signing-policy" rel="noopener">Code signing policy</a></p>
             </div>
             <ul class="proof">
@@ -479,11 +481,13 @@
                     <li>Mac (Apple-Chip und Intel), signiert und von Apple notarisiert</li>
                     <li>Windows 10/11 als Vorschau, noch ohne Signatur</li>
                 </ul>
-                <a class="btn btn-ink" href="/download/mac">Für Mac herunterladen</a>
-                <a class="btn btn-line" href="/download/windows" style="margin-top:8px">Für Windows herunterladen</a>
+                <p class="small" style="margin:0 0 8px"><strong>Herunterladen für:</strong></p>
+                <a class="btn btn-ink" href="/download/mac">Mac mit Apple-Chip</a>
+                <a class="btn btn-ink" href="/download/mac-intel" style="margin-top:8px">Mac mit Intel</a>
+                <a class="btn btn-line" href="/download/windows" style="margin-top:8px">Windows</a>
                 <div class="dl-wahl small">
                     <p class="dl-erkannt" hidden></p>
-                    <p>Mac mit Intel-Prozessor? Dann die <a href="/download/mac-intel">Intel-Fassung</a>. Nachsehen: Apple-Menü → „Über diesen Mac“.</p>
+                    <p>Welchen Mac du hast, steht im Apple-Menü unter „Über diesen Mac“.</p>
                 </div>
             </article>
             <article class="tarif">
@@ -540,9 +544,11 @@
             <article><span class="step">03</span><h3>Starten</h3><p>Die Verwaltung öffnet sich im Browser, läuft aber auf deinem Rechner. Das Symbol im Dock (Mac) oder im Infobereich unten rechts (Windows) bringt sie zurück.</p></article>
             <article><span class="step">04</span><h3>Loslegen</h3><p>Erst mit Beispieldaten ausprobieren oder gleich Liegenschaft und Mieter anlegen.</p></article>
         </div>
+        <p class="small dl-fuer"><strong>Kostenlos herunterladen für:</strong></p>
         <div class="ctas">
-            <a class="btn btn-ink" href="/download/mac">Für Mac herunterladen <span class="arr" aria-hidden="true">→</span></a>
-            <a class="btn btn-ink" href="/download/windows">Für Windows herunterladen <span class="arr" aria-hidden="true">→</span></a>
+            <a class="btn btn-ink" href="/download/mac">Mac mit Apple-Chip <span class="arr" aria-hidden="true">→</span></a>
+            <a class="btn btn-ink" href="/download/mac-intel">Mac mit Intel <span class="arr" aria-hidden="true">→</span></a>
+            <a class="btn btn-ink" href="/download/windows">Windows <span class="arr" aria-hidden="true">→</span></a>
             <a class="btn btn-line" href="/live">Live-Demo ansehen</a>
         </div>
     </div>
@@ -624,7 +630,7 @@
             </details>
             <details>
                 <summary>Wie komme ich an die App?</summary>
-                <p>Über die Knöpfe <a href="/download/mac">Für Mac herunterladen</a> oder <a href="/download/windows">Für Windows herunterladen</a>. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. Für Macs mit Intel-Prozessor gibt es eine <a href="/download/mac-intel">eigene Fassung</a>, <a href="/download">alle Dateien</a> stehen auf GitHub. Die Windows-Fassung ist eine Vorschau und noch nicht signiert: Edge warnt beim Download, Windows beim ersten Start („Weitere Informationen“, dann „Trotzdem ausführen“).</p>
+                <p>Über die Knöpfe für <a href="/download/mac">Mac mit Apple-Chip</a>, <a href="/download/mac-intel">Mac mit Intel</a> oder <a href="/download/windows">Windows</a>. Welchen Mac du hast, steht im Apple-Menü unter „Über diesen Mac“. Die Datei kommt direkt von GitHub, eine Anmeldung brauchst du nicht. <a href="/download">Alle Dateien</a> stehen auf GitHub. Die Windows-Fassung ist eine Vorschau und noch nicht signiert: Edge warnt beim Download, Windows beim ersten Start („Weitere Informationen“, dann „Trotzdem ausführen“).</p>
             </details>
             <details>
                 <summary>Wie bekomme ich Updates?</summary>
@@ -752,8 +758,8 @@
 </footer>
 
 <script>
-/* Download: System erkennen, soweit der Browser es verraet. Intel-Mac -> Intel-Fassung.
-   Safari und Firefox verraten den Mac-Prozessor oft nicht; dann bleibt der Hinweistext. */
+/* Download: Beide Mac-Fassungen stehen immer da. Verraet der Browser das System, sagt ein Satz, welche passt.
+   Safari und Firefox verraten den Mac-Prozessor oft nicht; dann bleibt der Hilfetext. */
 (function () {
     var ua = navigator.userAgent, mac = /Macintosh|Mac OS X/.test(ua) && !/iPhone|iPad/.test(ua),
         win = /Windows NT/.test(ua);
@@ -762,16 +768,12 @@
     }
     function anwenden(arch) {
         if (mac && arch === 'x86') {
-            document.querySelectorAll('a[href="/download/mac"]').forEach(function (a) {
-                a.href = '/download/mac-intel';
-                if (a.firstChild && a.firstChild.nodeType === 3) a.firstChild.textContent = 'Für Mac (Intel) herunterladen ';
-            });
-            melde('Erkannt: Mac mit Intel-Prozessor. Die Mac-Knöpfe laden darum die Intel-Fassung.');
+            melde('Erkannt: Mac mit Intel. Nimm „Mac mit Intel“.');
         } else if (mac && arch === 'arm') {
-            melde('Erkannt: Mac mit Apple-Chip. „Für Mac“ ist die richtige Datei.');
+            melde('Erkannt: Mac mit Apple-Chip. Nimm „Mac mit Apple-Chip“.');
         } else if (win) {
-            melde(arch === 'arm' ? 'Erkannt: Windows mit ARM-Prozessor. „Für Windows“ läuft dort über die x64-Emulation, der erste Start dauert etwas länger.'
-                                 : 'Erkannt: Windows. „Für Windows“ ist die richtige Datei.');
+            melde(arch === 'arm' ? 'Erkannt: Windows mit ARM-Prozessor. Die Windows-Fassung läuft dort über die x64-Emulation, der erste Start dauert etwas länger.'
+                                 : 'Erkannt: Windows. Nimm „Windows“.');
         }
     }
     function perGrafik() {

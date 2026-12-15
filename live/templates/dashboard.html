@@ -25,7 +25,7 @@
   </div>
 {% else %}
 {% set j = mieten.jetzt %}
-{% set status_text = {'ok': '✓ Da', 'offen': '✕ Offen', 'wartet': 'steht aus', 'leer': '–'} %}
+{% set status_text = {'ok': '✓', 'offen': 'offen', 'wartet': 'steht aus', 'leer': '–'} %}
 <div class="dk">
   <a class="dk-k" href="{{ url_for('monatsuebersicht') }}">
     <span class="dk-l">Mieten im {{ monat }}<i>{{ ic.i('zahlungen') }}</i></span>
@@ -106,31 +106,31 @@
     </ul>
   </section>
 
-  <section class="dk-c w8">
+  <section class="dk-c w12">
     <div class="dk-h"><h3>Wer hat gezahlt?</h3><a href="{{ url_for('monatsuebersicht') }}">Alle Monate und Mieter</a></div>
     <div class="dk-scroll"><table class="dk-t">
-      <thead><tr><th>Mieter</th><th class="r">Miete</th>{% for v in mieten.verlauf[-5:] %}<th class="m">{{ v.ym|ymlabel }}</th>{% endfor %}</tr></thead>
+      <thead><tr><th>Mieter</th><th class="r">Nettomiete</th><th class="r" title="Monatliche Vorauszahlung für Betriebs- und Heizkosten">Nebenkosten</th><th class="r">Gesamt</th>
+        <th class="r">Kaution</th><th class="r" title="Ergebnis der Nebenkostenabrechnung: Nachzahlung oder Guthaben">NK-Abrechnung</th>
+        {% for v in mieten.verlauf[-5:] %}<th class="m">{{ v.ym|ymlabel }}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for z in mieten.liste[:10] %}
         <tr><td><a href="{{ url_for('mieter_edit', mieter_id=z.id) }}"><b>{{ z.name|nnvn }}</b></a><small>{{ z.wohnung if z.haus in z.wohnung else [z.wohnung, z.haus]|select|join(', ') }}</small></td>
-          <td class="r">{{ z.miete|eur }} €</td>
-          {% for q in z.zellen[-5:] %}<td class="m"><span class="dk-st {{ q.status }}" title="Miete {{ q.soll|eur }} €{% if q.offen %}, offen {{ q.offen|eur }} €{% endif %}">{{ status_text.get(q.status) or 'fehlt ' ~ (q.offen|eur) }}</span></td>{% endfor %}</tr>
+          <td class="r">{{ z.netto|eur }} €</td>
+          <td class="r"{% if z.hk %} title="Betriebskosten {{ z.nk|eur }} €, Heizkosten {{ z.hk|eur }} €"{% endif %}>{% if z.nk + z.hk %}{{ (z.nk + z.hk)|eur }} €{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td class="r"><b>{{ z.miete|eur }} €</b></td>
+          <td class="r">{% if z.kaution_soll %}{{ z.kaution_soll|eur }} €<small{% if z.kaution_offen %} class="dk-fehlt"{% endif %}>{{ 'es fehlen ' ~ (z.kaution_offen|eur) ~ ' €' if z.kaution_offen else 'bezahlt' }}</small>
+            {%- elif z.kaution_da > 0 %}{{ z.kaution_da|eur }} €<small>erhalten</small>{% else %}<span class="muted">–</span>{% endif %}</td>
+          <td class="r">{% for a in z.abrechnungen %}<a href="{{ url_for('nk_edit', nk_id=a.nk_id) }}" style="display:block;color:inherit">{{ a.saldo|abs|eur }} €
+            <small{% if not a.bezahlt %} class="dk-fehlt"{% endif %}>{{ 'Nachzahlung' if a.saldo < 0 else 'Guthaben' }} {{ a.jahr }}{{ ', erledigt' if a.bezahlt else ', offen' }}</small></a>{% else %}<span class="muted">–</span>{% endfor %}</td>
+          {% for q in z.zellen[-5:] %}<td class="m"><span class="dk-st {{ q.status }}{% if q.status in ('ok', 'leer', 'wartet') %} still{% endif %}" title="{% if q.status == 'ok' %}Bezahlt: {% endif %}Miete {{ q.soll|eur }} €{% if q.offen %}, offen {{ q.offen|eur }} €{% endif %}">{{ status_text.get(q.status) or 'fehlt ' ~ (q.offen|eur) }}{% if q.status == 'ok' %}<span class="dk-vl">bezahlt</span>{% endif %}</span>
+            {%- for art, b in q.extras.items() %}<small title="Zusätzlich eingegangen: {{ 'Kaution' if art == 'Kaution' else 'Nachzahlung aus der Nebenkostenabrechnung' }}">+ {{ b|eur }} € {{ art }}</small>{% endfor %}</td>{% endfor %}</tr>
         {% endfor %}
       </tbody></table></div>
     {% if mieten.liste|length > 10 %}<p class="dk-mehr"><a href="{{ url_for('monatsuebersicht') }}">{{ mieten.liste|length - 10 }} weitere Mieter ansehen</a></p>{% endif %}
   </section>
 
-  <section class="dk-c w4">
-    <div class="dk-h"><h3>Demnächst</h3></div>
-    <ul class="dk-liste">
-      {% for t in termine %}
-      <li><a href="{{ t.url }}"><span class="dk-datum">{{ t.tag }}<small>{{ t.monat }}</small></span><span><b>{{ t.titel }}</b><small>{{ t.text }}</small></span></a></li>
-      {% else %}<li class="dk-leer">In den nächsten vier Monaten steht nichts an.</li>{% endfor %}
-    </ul>
-  </section>
-
   {% if haeuser %}
-  <section class="dk-c w12">
+  <section class="dk-c w8">
     <div class="dk-h"><h3>Liegenschaften</h3><a href="{{ url_for('liegenschaften') }}">Alle ansehen</a></div>
     <div class="dk-scroll"><table class="dk-t">
       <thead><tr><th>Haus</th><th>Vermietet</th><th class="r">Miete im Monat</th><th class="r">Im {{ monat }} bezahlt</th><th class="r">Status</th></tr></thead>
@@ -143,6 +143,14 @@
       </tbody></table></div>
   </section>
   {% endif %}
+  <section class="dk-c w4">
+    <div class="dk-h"><h3>Demnächst</h3></div>
+    <ul class="dk-liste">
+      {% for t in termine %}
+      <li><a href="{{ t.url }}"><span class="dk-datum">{{ t.tag }}<small>{{ t.monat }}</small></span><span><b>{{ t.titel }}</b><small>{{ t.text }}</small></span></a></li>
+      {% else %}<li class="dk-leer">In den nächsten vier Monaten steht nichts an.</li>{% endfor %}
+    </ul>
+  </section>
 </div>
 <div id="nk-offen">{% include "_nk_offen.html" %}</div>
 {% endif %}

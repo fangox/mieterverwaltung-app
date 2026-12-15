@@ -2419,6 +2419,22 @@ def _dashboard_mieten(c, heute: date) -> dict:
                        "GROUP BY mieter_id, zugeordnet_monat", (monate[0],)):
         gezahlt[(z["mieter_id"], z["ym"])] = z["summe"] or 0
 
+    # Kaution und Nebenkosten-Nachzahlungen stehen getrennt von der Miete (Monat = Geldeingang)
+    kaution_da: dict[int, float] = {}
+    extras: dict[tuple, dict] = {}
+    for z in c.execute("SELECT mieter_id, betrag, buchungsdatum, ist_kaution FROM zahlung WHERE mieter_id IS NOT NULL "
+                       "AND (COALESCE(ist_kaution,0) = 1 OR COALESCE(ist_nk_abrechnung,0) = 1)"):
+        art = "Kaution" if z["ist_kaution"] else "NK"
+        if z["ist_kaution"]:
+            kaution_da[z["mieter_id"]] = kaution_da.get(z["mieter_id"], 0.0) + (z["betrag"] or 0)
+        e = extras.setdefault((z["mieter_id"], (z["buchungsdatum"] or "")[:7]), {})
+        e[art] = round(e.get(art, 0.0) + (z["betrag"] or 0), 2)
+    # Nebenkostenabrechnungen: alle offenen, sonst die letzte erledigte (Saldo < 0 = Nachzahlung)
+    abrechnungen: dict[int, list] = {}
+    for a in c.execute("SELECT a.mieter_id, a.saldo, a.bezahlt, a.bezahlt_am, j.jahr, j.id AS nk_id FROM nk_abrechnung a "
+                       "JOIN nk_jahr j ON j.id = a.nk_jahr_id WHERE ABS(a.saldo) > 0.01 ORDER BY j.jahr DESC, j.id DESC"):
+        abrechnungen.setdefault(a["mieter_id"], []).append(dict(a))
+
     frist_laeuft, auszug_fehlt = _monat_noch_offen(c, heute)
     zeilen = []
     for t in mieter:
@@ -2441,12 +2457,21 @@ def _dashboard_mieten(c, heute: date) -> dict:
                 status = "wartet"
             else:
                 status = "offen" if offen[i] >= soll[i] - 0.01 else "teil"
-            zellen.append({"ym": ym, "soll": soll[i], "offen": offen[i], "status": status})
+            zellen.append({"ym": ym, "soll": soll[i], "offen": offen[i], "status": status,
+                           "extras": extras.get((t["id"], ym), {})})
+        kond = kondition_fuer_monat(konds.get(t["id"], []), monate[-1]) if soll[-1] else None
+        k_da = (t["kaution_ist_manuell"] or 0) + kaution_da.get(t["id"], 0.0)
+        abr = abrechnungen.get(t["id"], [])
         laufend = bool(t["aktiv"]) and mieter_aktiv_im_monat(t, monate[-1])
         zeilen.append({
             "id": t["id"], "name": t["name"], "wohnung": t["we_bezeichnung"] or t["objekt"] or "",
             "haus": t["liegenschaft"] or "", "aktiv": bool(t["aktiv"]), "laufend": laufend,
             "miete": soll[-1], "zellen": zellen,
+            "netto": (kond["kaltmiete"] or 0) if kond else 0.0, "nk": (kond["nk_vorauszahlung"] or 0) if kond else 0.0,
+            "hk": (kond["hk_vorauszahlung"] or 0) if kond else 0.0,
+            "kaution_soll": t["kaution_soll"] or 0, "kaution_da": round(k_da, 2),
+            "kaution_offen": max(0.0, round((t["kaution_soll"] or 0) - k_da, 2)),
+            "abrechnungen": [a for a in abr if not a["bezahlt"]] or abr[:1],
             "rueckstand": round(sum(z["offen"] for z in zellen if z["status"] in ("offen", "teil")), 2),
             "monate_offen": [z["ym"] for z in zellen if z["status"] in ("offen", "teil")]})
 

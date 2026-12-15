@@ -614,6 +614,19 @@ def stufe_z_dashboard(mv):
                 d = mv._dashboard_mieten(c, _d(2026, 4, tag))
             z = next(z for z in d["liste"] if z["id"] == mid)
             erg[tag] = (z["zellen"][-1]["status"], [m for m in z["monate_offen"] if m.startswith("2026")])
+        # Aufteilung: Kaution und NK-Nachzahlung stehen getrennt, im Monat des Geldeingangs
+        c.execute("UPDATE mieter SET kaution_soll=1800, kaution_ist_manuell=600 WHERE id=?", (mid,))
+        c.execute("INSERT INTO zahlung (mieter_id, betrag, buchungsdatum, zugeordnet_monat, ist_nk_abrechnung) VALUES (?, 80, '2026-03-20', '2026-03', 1)", (mid,))
+        njs = [c.execute("INSERT INTO nk_jahr (jahr, liegenschaft) VALUES (?, 'Haus Aufteilung')", (j,)).lastrowid for j in (2023, 2024, 2025)]
+        for nj, saldo, bez in zip(njs, (-50, 30, -80), (1, 0, 1)):
+            c.execute("INSERT INTO nk_abrechnung (nk_jahr_id, mieter_id, saldo, bezahlt) VALUES (?,?,?,?)", (nj, mid, saldo, bez))
+        with mv.app.test_request_context("/"):
+            z = next(z for z in mv._dashboard_mieten(c, _d(2026, 4, 6))["liste"] if z["id"] == mid)
+        erg["aufteilung"] = (z["netto"], z["nk"], z["miete"], z["kaution_offen"], z["zellen"][-1]["extras"], z["zellen"][-2]["extras"],
+                             z["zellen"][-2]["status"], [(a["jahr"], a["saldo"]) for a in z["abrechnungen"]])
+        for nj in njs:
+            c.execute("DELETE FROM nk_abrechnung WHERE nk_jahr_id=?", (nj,)); c.execute("DELETE FROM nk_jahr WHERE id=?", (nj,))
+        c.execute("DELETE FROM zahlung WHERE mieter_id=? AND ist_nk_abrechnung=1", (mid,))
         with mv.app.test_request_context("/"):   # niemand hat im Mai gezahlt: Kontoauszug fehlt
             d = mv._dashboard_mieten(c, _d(2026, 5, 20))
         erg["auszug"] = (d["auszug_fehlt"], next(z for z in d["liste"] if z["id"] == mid)["zellen"][-1]["status"])
@@ -633,6 +646,8 @@ def stufe_z_dashboard(mv):
     pruef(erg[5] == ("wartet", []) and erg[6] == ("offen", ["2026-04"]) and erg["auszug"] == (True, "wartet") and erg["ohne_beginn"] == 700
           and erg["kein_guthaben"] == (700, ["2026-04"]),
           "Dashboard: laufende Miete erst ab dem 6. im Rueckstand, Kaution zaehlt nicht als Miete", str(erg))
+    pruef(erg["aufteilung"] == (600, 100, 700, 500, {"Kaution": 700}, {"NK": 80}, "ok", [(2024, 30)]),
+          "Dashboard: Nettomiete, Nebenkosten, Kaution und NK-Abrechnung getrennt, offene Abrechnung zuerst", str(erg["aufteilung"]))
 
 
 def stufe_z_nk_vorschlag(mv, tmp):
@@ -863,6 +878,8 @@ def stufe_d_smoke(mv):
           and 'href="/download/mac-intel"' in start, "Startseite: Download-Knoepfe Mac, Intel, Windows")
     pruef("Welche Datei passt?" in start and "getHighEntropyValues" in start and "/download/mac-intel" in start
           and "Über diesen Mac" in start, "Startseite: Systemerkennung und Hilfe zur passenden Datei")
+    pruef(start.count('class="btn btn-ink" href="/download/mac"') == start.count('class="btn btn-ink" href="/download/mac-intel"') == 3,
+          "Startseite: neben jedem Mac-Knopf steht der Intel-Knopf")
     # "Projekt unterstuetzen": nur PayPal-Adressen, ohne Link nirgends sichtbar, mit Link auf Startseite + Datenschutz
     pruef(mv._unterstuetzen_url("https://paypal.me/beispiel") == "https://paypal.me/beispiel"
           and mv._unterstuetzen_url("https://example.com/paypal.me/x") == ""

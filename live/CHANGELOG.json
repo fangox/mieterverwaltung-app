@@ -1,5 +1,11 @@
 [
   {
+    "version": "v2026.12.15-07",
+    "titel": "„Wer hat gezahlt?“ mit Nebenkosten und Kaution",
+    "text": "Das Dashboard zeigt je Mieter jetzt Nettomiete, Nebenkosten und Kaution getrennt, dazu Nachzahlung oder Guthaben aus der Nebenkostenabrechnung. Bezahlte Monate haben nur noch einen schlichten Haken, farbig ist nur, was fehlt.",
+    "popup": true
+  },
+  {
     "version": "v2026.12.15-06",
     "titel": "Private Buchungen löschen",
     "text": "Unter „Zahlungen“ löschst du mit „Kontoauszug abschließen“ private Buchungen, sobald alles zugeordnet ist. Du siehst vorher, was bleibt und was geht. Beim nächsten Einlesen kommt Gelöschtes nicht wieder, außer du lässt es ausdrücklich zu.",
