@@ -73,7 +73,7 @@ if [ "${1:-}" = "--nur-notarisieren" ]; then
     codesign --verify "$DMG" || { echo "Abbruch: $DMG ist nicht signiert." >&2; exit 1; }
     notary_pruefen
     notarisieren "$DMG"
-    shasum -a 256 "$DMG" | tee "$DMG.sha256"
+    (cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")") | tee "$DMG.sha256"   # ohne Ordner, sonst scheitert shasum -c beim Nutzer
     exit 0
 fi
 # Profil vor dem langen Build pruefen, nicht erst am Ende
@@ -104,7 +104,7 @@ rm -rf build dist appsrc
 mkdir appsrc
 # NUR in Git erfasste Dateien (Module, Templates, Static, Version). Nie Laufzeitdaten:
 # data/, uploads/, briefe/, vt*/ oder sonst herumliegende Dateien kommen so nicht mit.
-git -C "$SRC" ls-files -z -- '*.py' VERSION.txt templates static \
+git -C "$SRC" ls-files -z -- '*.py' VERSION.txt CHANGELOG.json templates static \
     | (cd "$SRC" && xargs -0 tar -cf -) | tar -xf - -C appsrc
 rm -rf appsrc/static/video   # Erklaervideo gehoert zur Website, nicht in die App
 # Oeffentlich nur die aktuelle Versionszeile, nicht das interne Aenderungsprotokoll
@@ -130,6 +130,7 @@ for f in appsrc/*.py; do HIDDEN+=(--hidden-import "$(basename "$f" .py)"); done
   --add-data "appsrc/templates:templates" \
   --add-data "appsrc/static:static" \
   --add-data "appsrc/VERSION.txt:." \
+  --add-data "appsrc/CHANGELOG.json:." \
   "${HIDDEN[@]}" \
   --collect-all docx \
   launcher.py
@@ -197,6 +198,6 @@ if ! $UNSIGNIERT; then
     fi
 fi
 
-shasum -a 256 "$DMG" | tee "$DMG.sha256"
+(cd "$(dirname "$DMG")" && shasum -a 256 "$(basename "$DMG")") | tee "$DMG.sha256"   # ohne Ordner, sonst scheitert shasum -c beim Nutzer
 echo ""
 echo "Fertig: desktop/$DMG"

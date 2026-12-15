@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_icons.html" as ic %}
 {% block title %}Zahlungen – Mietverwaltung{% endblock %}
+{% block main_class %}breit{% endblock %}
 {% block content %}
 
 <div class="toolbar">
@@ -57,7 +58,7 @@
     Haken entfernen, wenn etwas nicht passt.</p>
   {% for v in nk_vorschlaege %}
   <label><input type="checkbox" name="zid" value="{{ v.zid }}" checked>
-    <strong>{{ v.mieter_name }}</strong>: {{ v.betrag|eur }} € am {{ v.buchungsdatum|dedeu }}, Abrechnung {{ v.jahr }}
+    <strong>{{ v.mieter_name|nnvn }}</strong>: {{ v.betrag|eur }} € am {{ v.buchungsdatum|dedeu }}, Abrechnung {{ v.jahr }}
     {% if v.zweck %}<small>({{ v.zweck }})</small>{% endif %}</label>
   {% endfor %}
   <div class="actions"><button class="btn btn-primary">Als NK-Nachzahlung markieren</button></div>
@@ -132,7 +133,7 @@
       <td><small>{{ z.zweck }}</small></td>
       {% if z.bestaetigt %}
       <td colspan="2">
-        <span class="badge badge-ok">✓ {{ z.mieter_name or 'bestätigt (ohne Mieter)' }}</span>
+        <span class="badge badge-ok">✓ {{ z.mieter_name|nnvn if z.mieter_name else 'bestätigt (ohne Mieter)' }}</span>
         {% if z.zugeordnet_monat %}<small class="muted"> · {{ z.zugeordnet_monat }}</small>{% endif %}
       </td>
       <td class="nowrap">

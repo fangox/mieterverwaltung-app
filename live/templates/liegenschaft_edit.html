@@ -151,7 +151,7 @@
       {% for m in mieter %}
       <tr {% if not m.aktiv %}class="muted"{% endif %}>
         <td>
-          {{ m.name }}
+          {{ m.name|nnvn }}
           {% if not m.aktiv %}<span class="badge" style="font-size:10px">inaktiv</span>{% endif %}
         </td>
         <td>{{ m.objekt or '—' }}</td>

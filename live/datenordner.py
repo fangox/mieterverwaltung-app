@@ -26,7 +26,7 @@ ZEIGER_NAME = "datenordner.txt"
 SPERRE_NAME = "in_benutzung.json"
 UMZUG_NAME = "umgezogen.json"
 MITZIEHEN_ORDNER = ("belege", "briefe", "dokumente", "uploads")
-MITZIEHEN_DATEIEN = ("mietbericht.json",)
+MITZIEHEN_DATEIEN = ("mietbericht.json", "neuigkeiten.json")
 TAGESSICHERUNGEN = 14
 HERZSCHLAG_SEK = 300
 

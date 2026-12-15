@@ -26,14 +26,14 @@
 </p>
 
 {% if not mandant %}
-  <div class="karte" style="border-left:4px solid #b3261e">
+  <div class="card" style="border-left:4px solid #b3261e">
     <strong>Kein Mandant ausgewählt.</strong> Jeder Eigentümer hat in der Kanzlei eine
     eigene Mandantennummer und braucht einen eigenen Stapel. Wähle oben links einen
     Mandanten aus, sonst geht der Export ohne Berater-/Mandantennummer raus.
   </div>
 {% endif %}
 
-<div class="karte">
+<div class="card">
   <h3>Export</h3>
   {% if vorschau.probleme %}
     <ul style="color:#b3261e; font-size:13px;">
@@ -58,7 +58,7 @@
 </div>
 
 {% if mandant %}
-<form method="post" class="karte">
+<form method="post" class="card">
   <input type="hidden" name="action" value="mandant">
   <input type="hidden" name="mandant_id" value="{{ mandant.id }}">
   <h3>DATEV-Nummern für {{ mandant.name }}</h3>
@@ -74,7 +74,7 @@
 </form>
 {% endif %}
 
-<form method="post" class="karte">
+<form method="post" class="card">
   <h3>Kontenzuordnung</h3>
   <p class="hint">
     Welche Konten gelten, entscheidet die Kanzlei — für Vermietung gibt es eigene
@@ -82,7 +82,7 @@
     und ersetzt keine Abstimmung. Am einfachsten: diese Liste ausdrucken, vom
     Steuerberater ausfüllen lassen, hier eintragen. Leere Felder werden nicht exportiert.
   </p>
-  <table class="tabelle">
+  <table class="list">
     <thead><tr><th>V+V-Kategorie</th><th>Konto</th><th>Vorschlag SKR 03</th></tr></thead>
     <tbody>
       {% for k in kategorien %}
@@ -102,7 +102,7 @@
   </div>
 </form>
 
-<form method="post" class="karte">
+<form method="post" class="card">
   <h3>Einstellungen</h3>
   <div class="feldzeile">
     <label style="flex:1 1 320px">Eingangsordner des Scanners
@@ -137,10 +137,10 @@
 </form>
 
 {% if exporte %}
-<div class="karte">
+<div class="card">
   <h3>Bisherige Exporte</h3>
   <p class="hint">Damit kein Stapel versehentlich zweimal an die Kanzlei geht.</p>
-  <table class="tabelle">
+  <table class="list">
     <thead><tr><th>Erstellt</th><th>Art</th><th>Jahr</th><th>Zeilen</th><th>Datei</th></tr></thead>
     <tbody>
       {% for e in exporte %}

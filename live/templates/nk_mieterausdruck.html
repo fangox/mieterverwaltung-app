@@ -88,7 +88,7 @@
     {% for z in zeilen %}
     <tr{% if ns.letztes_objekt is not none and z.mieter.objekt != ns.letztes_objekt %} class="objekt-wechsel"{% endif %}>
       <td class="objekt">{{ z.mieter.objekt or '–' }}</td>
-      <td>{{ z.mieter.name }}</td>
+      <td>{{ z.mieter.name|nnvn }}</td>
       <td class="r">{{ z.kaltmiete_soll|eur }} €</td>
       <td class="r">{{ z.nk_soll|eur }} €</td>
       <td class="r">{{ z.hk_soll|eur }} €</td>

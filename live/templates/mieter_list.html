@@ -40,7 +40,7 @@
   <tbody>
     {% for m in mieter %}
     <tr {% if not m.aktiv %}class="muted"{% endif %}>
-      <td><a href="{{ url_for('mieter_edit', mieter_id=m.id) }}">{{ m.name }}</a>
+      <td><a href="{{ url_for('mieter_edit', mieter_id=m.id) }}">{{ m.name|nnvn }}</a>
         {% if not m.aktiv %}<span class="badge">inaktiv</span>{% endif %}
       </td>
       <td>
@@ -55,7 +55,7 @@
       <td>{{ ('Garage' if m.typ == 'garage' else 'Stellplatz') }}</td>
       <td>
         {% if m.parent_mieter_id %}
-          <a href="{{ url_for('mieter_edit', mieter_id=m.parent_mieter_id) }}">{{ m.parent_name }}</a>
+          <a href="{{ url_for('mieter_edit', mieter_id=m.parent_mieter_id) }}">{{ m.parent_name|nnvn }}</a>
         {% else %}
           <span class="muted">—</span>
         {% endif %}

@@ -1,0 +1,61 @@
+{% if offene.forderungen or offene.rueckzahlungen %}
+<style>
+  .op-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 4px 0 20px; }
+  @media (max-width: 720px) { .op-grid { grid-template-columns: 1fr; } }
+  .op-card { border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .op-card h3 { margin: 0 0 10px; font-size: 15px; }
+  .op-card h3 .muted { font-weight: 400; font-size: 12px; }
+  .op-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .op-row:last-of-type { border-bottom: 0; }
+  .op-row .nm { flex: 1; min-width: 0; }
+  .op-row .nm small { color: #888; }
+  .op-row .op-faellig { font-size: 11px; color: #777; white-space: nowrap; text-align: right; min-width: 84px; }
+  .op-row .op-faellig.spaet { color: #b23b2e; font-weight: 600; }
+  .op-row a.op-ziel { color: #aaa; text-decoration: none; }
+  .op-row a.op-ziel:hover { color: #1a4d8f; text-decoration: underline; }
+  .op-row .bt { font-weight: 700; white-space: nowrap; min-width: 76px; text-align: right; }
+  .op-sum { margin-top: 8px; padding-top: 8px; border-top: 2px solid #ccc; font-weight: 700; display: flex; justify-content: space-between; }
+  .op-done { border: 1px solid var(--border); background: #fff; border-radius: 5px; font-size: 11px; padding: 2px 7px; cursor: pointer; color: #1a7d4d; }
+  .op-done:hover { background: #eefaf2; }
+</style>
+<div class="op-grid no-print">
+  <div class="op-card">
+    <h3>Du bekommst noch <span class="muted">· NK-Nachzahlungen</span></h3>
+    {% if offene.forderungen %}
+      {% for i in offene.forderungen %}
+      <div class="op-row">
+        <span class="nm"><a href="{{ url_for('nk_edit', nk_id=i.nk_id) }}">{{ i.name|nnvn }}</a>
+          <small>· {{ i.jahr }}{% if i.wohnung %} · {{ i.wohnung }}{% endif %}</small></span>
+        {% if i.faellig %}<span class="op-faellig {% if i.ueberfaellig %}spaet{% endif %}"
+              title="Zahlungsziel{% if i.ueberfaellig %} – überfällig{% endif %}">fällig {{ i.faellig|dedeu }}</span>
+        {% else %}<a class="op-faellig op-ziel" href="{{ url_for('nk_edit', nk_id=i.nk_id) }}"
+              title="Zahlungsziel auf der NK-Seite setzen">Ziel setzen</a>{% endif %}
+        <span class="bt" style="color:#1a7d4d">{{ i.betrag|eur }} €</span>
+        <form method="post" action="{{ url_for('nk_abrechnung_erledigt', abr_id=i.abr_id) }}" class="inline"
+              title="Nachzahlung erhalten – abhaken"><button class="op-done">✓ erhalten</button></form>
+      </div>
+      {% endfor %}
+      <div class="op-sum"><span>Summe</span><span style="color:#1a7d4d">{{ offene.summe_forderungen|eur }} €</span></div>
+    {% else %}<p class="muted" style="margin:0">nichts offen</p>{% endif %}
+  </div>
+  <div class="op-card">
+    <h3>Du zahlst noch aus <span class="muted">· NK-Guthaben</span></h3>
+    {% if offene.rueckzahlungen %}
+      {% for i in offene.rueckzahlungen %}
+      <div class="op-row">
+        <span class="nm"><a href="{{ url_for('nk_edit', nk_id=i.nk_id) }}">{{ i.name|nnvn }}</a>
+          <small>· {{ i.jahr }}{% if i.wohnung %} · {{ i.wohnung }}{% endif %}</small></span>
+        {% if i.faellig %}<span class="op-faellig {% if i.ueberfaellig %}spaet{% endif %}"
+              title="Zahlungsziel{% if i.ueberfaellig %} – überfällig{% endif %}">fällig {{ i.faellig|dedeu }}</span>
+        {% else %}<a class="op-faellig op-ziel" href="{{ url_for('nk_edit', nk_id=i.nk_id) }}"
+              title="Zahlungsziel auf der NK-Seite setzen">Ziel setzen</a>{% endif %}
+        <span class="bt" style="color:#b23b2e">{{ i.betrag|eur }} €</span>
+        <form method="post" action="{{ url_for('nk_abrechnung_erledigt', abr_id=i.abr_id) }}" class="inline"
+              title="Guthaben ausgezahlt – abhaken"><button class="op-done">✓ ausgezahlt</button></form>
+      </div>
+      {% endfor %}
+      <div class="op-sum"><span>Summe</span><span style="color:#b23b2e">{{ offene.summe_rueckzahlungen|eur }} €</span></div>
+    {% else %}<p class="muted" style="margin:0">nichts offen</p>{% endif %}
+  </div>
+</div>
+{% endif %}

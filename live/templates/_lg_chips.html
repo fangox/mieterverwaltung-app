@@ -1,0 +1,23 @@
+{# Mehrere Liegenschaften gleichzeitig auswaehlen (anklickbarer Filter). #}
+{% set lg_aktiv_set = aktive_liegenschaften if aktive_liegenschaften else ([aktive_liegenschaft] if aktive_liegenschaft else []) %}
+{% if alle_liegenschaften|length > 1 %}
+<div class="lg-chips card">
+  <span class="lg-chips-label">Objekte:</span>
+  <form method="post" action="{{ url_for('liegenschaften_filter') }}" style="display:contents">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    {% for l in alle_liegenschaften %}
+    <label class="chip {% if l in lg_aktiv_set %}chip-on{% endif %}">
+      <input type="checkbox" name="lg" value="{{ l }}" {% if l in lg_aktiv_set %}checked{% endif %}
+             onchange="this.form.submit()"> {{ l }}
+    </label>
+    {% endfor %}
+    <noscript><button type="submit" class="btn btn-small">Anwenden</button></noscript>
+  </form>
+  {% if lg_aktiv_set %}
+  <form method="post" action="{{ url_for('liegenschaften_filter') }}" style="display:contents">
+    <input type="hidden" name="next" value="{{ request.path }}">
+    <button class="chip chip-reset" title="Filter aufheben, alle anzeigen">× Alle</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}

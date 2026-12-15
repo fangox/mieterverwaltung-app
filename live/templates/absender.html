@@ -75,9 +75,9 @@
       <td class="nowrap">{{ a.letzte|dedeu }}</td>
       <td>
         {% if a.n_offen == 0 %}
-          <span class="badge badge-ok">→ {{ a.bsp_mieter_name }}</span>
+          <span class="badge badge-ok">→ {{ a.bsp_mieter_name|nnvn }}</span>
         {% elif a.n_offen < a.n_buchungen %}
-          <span class="badge">teilweise → {{ a.bsp_mieter_name }}</span>
+          <span class="badge">teilweise → {{ a.bsp_mieter_name|nnvn }}</span>
         {% else %}
           <span class="badge badge-warn">unzugeordnet</span>
         {% endif %}

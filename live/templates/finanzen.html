@@ -78,17 +78,17 @@
 
 {# ---------- Betrieb: Mieten, Rückstände, Leerstand ---------- #}
 <div class="kpi-grid">
-  <a class="kpi" href="{{ url_for('dashboard') }}">
+  <a class="kpi" href="{{ url_for('monatsuebersicht') }}">
     <div class="kpi-label">Sollmiete / Monat (warm)</div>
     <div class="kpi-wert">{{ k.monat_warm|eur }} €</div>
     <div class="kpi-sub">{{ k.monat_kalt|eur }} € kalt + {{ k.monat_nk|eur }} € NK/HK · {{ k.jahr_kalt|eur }} € Jahreskaltmiete</div>
-    <div class="kpi-link">Zur Mietmatrix ›</div>
+    <div class="kpi-link">Mieten je Monat ›</div>
   </a>
   <a class="kpi" href="{{ url_for('zahlungen') }}">
-    <div class="kpi-label">Offene Posten – Mieter</div>
+    <div class="kpi-label">Mietrückstände seit Mietbeginn</div>
     <div class="kpi-wert">{{ posten.summe|eur }} €</div>
     <div class="kpi-sub">
-      {% if posten.anzahl %}{{ posten.anzahl }} Mieter im Rückstand{% else %}keine Rückstände{% endif %}
+      {% if posten.anzahl %}{{ posten.anzahl }} Mieter im Rückstand, ohne Stellplätze{% else %}keine Rückstände{% endif %}
     </div>
     {% if posten.anzahl %}<div class="kpi-link">Zahlungen prüfen ›</div>{% endif %}
   </a>

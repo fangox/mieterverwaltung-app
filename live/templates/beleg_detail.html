@@ -11,14 +11,14 @@
 </div>
 
 {% if b.status == 'storniert' %}
-  <div class="karte" style="border-left:4px solid #b3261e">
+  <div class="card" style="border-left:4px solid #b3261e">
     <strong>Storniert</strong> am {{ b.storniert_am }} — {{ b.storno_grund }}.
     Der Beleg bleibt im Archiv, die Nummer bleibt vergeben.
   </div>
 {% endif %}
 
 {% if not unveraendert %}
-  <div class="karte" style="border-left:4px solid #b3261e">
+  <div class="card" style="border-left:4px solid #b3261e">
     <strong>Die Datei weicht vom gespeicherten Fingerabdruck ab.</strong>
     Erwartet: <code>{{ b.sha256[:16] }}…</code>. Entweder wurde die Datei im Archiv
     verändert oder sie fehlt. Für steuerliche Zwecke gilt dieser Beleg damit als nicht
@@ -28,7 +28,7 @@
 
 <div style="display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start;">
   <div style="flex:0 0 260px;">
-    <div class="karte">
+    <div class="card">
       <img src="{{ url_for('beleg_vorschau', beleg_id=b.id) }}" alt="Vorschau"
            style="width:100%; border:1px solid var(--border); border-radius:6px;"
            onerror="this.style.display='none'">
@@ -45,7 +45,7 @@
 
   <div style="flex:1 1 420px;">
     {% if pruefhinweise %}
-      <div class="karte" style="border-left:4px solid #b3261e">
+      <div class="card" style="border-left:4px solid #b3261e">
         <h3 style="margin-top:0">Prüfhinweise</h3>
         {% for h in pruefhinweise %}
           <p style="margin:6px 0; font-size:14px;">
@@ -59,7 +59,7 @@
       </div>
     {% endif %}
 
-    <form method="post" class="karte">
+    <form method="post" class="card">
       <input type="hidden" name="action" value="speichern">
       <h3>Belegdaten</h3>
       <div class="feldzeile">
@@ -100,10 +100,10 @@
       <button class="btn" style="margin-top:12px">Speichern</button>
     </form>
 
-    <div class="karte">
+    <div class="card">
       <h3>Verknüpfte Buchungen</h3>
       {% if links %}
-        <table class="tabelle">
+        <table class="list">
           <tbody>
             {% for l in links %}
               <tr>
@@ -170,15 +170,15 @@
     </div>
 
     {% if b.ocr_text %}
-      <details class="karte">
+      <details class="card">
         <summary>Erkannter Belegtext</summary>
         <pre style="white-space:pre-wrap; font-size:12px; max-height:320px; overflow:auto;">{{ b.ocr_text }}</pre>
       </details>
     {% endif %}
 
-    <div class="karte">
+    <div class="card">
       <h3>Journal</h3>
-      <table class="tabelle">
+      <table class="list">
         <tbody>
           {% for j in journal %}
             <tr>
@@ -194,7 +194,7 @@
     </div>
 
     {% if b.status != 'storniert' %}
-      <form method="post" class="karte">
+      <form method="post" class="card">
         <input type="hidden" name="action" value="storno">
         <h3>Stornieren</h3>
         <p class="hint">Löschen gibt es bewusst nicht — die Nummernfolge muss lückenlos

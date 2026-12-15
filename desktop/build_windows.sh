@@ -24,7 +24,7 @@ echo "== $NAME $VERSION (Windows x64) =="
 echo "== App-Code aus $SRC holen (nur in Git erfasste Dateien) =="
 rm -rf build dist appsrc
 mkdir appsrc
-git -C "$SRC" ls-files -z -- '*.py' VERSION.txt templates static \
+git -C "$SRC" ls-files -z -- '*.py' VERSION.txt CHANGELOG.json templates static \
     | (cd "$SRC" && xargs -0 tar -cf -) | tar -xf - -C appsrc
 rm -rf appsrc/static/video
 printf '%s\n' "$VERSION" > appsrc/VERSION.txt
@@ -68,6 +68,7 @@ for f in appsrc/*.py; do HIDDEN+=(--hidden-import "$(basename "$f" .py)"); done
   --add-data "appsrc/templates;templates" \
   --add-data "appsrc/static;static" \
   --add-data "appsrc/VERSION.txt;." \
+  --add-data "appsrc/CHANGELOG.json;." \
   --add-data "appsrc/icon.png;." \
   "${HIDDEN[@]}" \
   --hidden-import pystray._win32 \

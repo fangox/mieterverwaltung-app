@@ -472,12 +472,18 @@ NK_STANDARD_POSITIONEN = [
 ]
 
 
+def nachname_schluessel(name):
+    return str(name or "").casefold()
+
+
 @contextmanager
 def conn():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     c = sqlite3.connect(DB_PATH)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA foreign_keys = ON")
+    # fuer "ORDER BY nachname(name)"; den Schluessel setzt app.py
+    c.create_function("nachname", 1, nachname_schluessel)
     try:
         yield c
         c.commit()

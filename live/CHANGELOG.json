@@ -1,0 +1,50 @@
+[
+  {
+    "version": "v2026.12.15-05",
+    "titel": "Neues Dashboard und neues Design",
+    "text": "Das Dashboard zeigt jetzt auf einen Blick, was eingegangen ist, was fehlt und was ansteht. Die große Monatstabelle findest du unter „Mieten je Monat“. Alle Listen sind nach Nachnamen sortiert. Rückstände werden genauer berechnet und können deshalb höher ausfallen als bisher.",
+    "popup": true
+  },
+  {
+    "version": "v2026.12.15-04",
+    "titel": "Updates selbst suchen",
+    "text": "Unter „Über die App“ suchst du jetzt jederzeit nach einer neuen Version. Gibt es eine, lädst du dort gleich die passende Datei für deinen Rechner herunter, mit kurzer Anleitung.",
+    "popup": true
+  },
+  {
+    "version": "v2026.12.15-03",
+    "titel": "Neue Seite „Was ist neu“",
+    "text": "Hier liest du nach, was sich in der Mieterverwaltung geändert hat. Nach einem Update zeigt ein kurzer Hinweis unten links die Neuerungen, bis du ihn bestätigst. Du findest die Seite links im Menü unter „App“.",
+    "popup": true
+  },
+  {
+    "version": "v2026.12.15-02",
+    "titel": "Dashboard nach Etage oder Nachname sortieren",
+    "text": "Das Dashboard lässt sich nach Etage oder nach Nachname sortieren. Auswahllisten mit Mietern sind jetzt nach Nachname geordnet.",
+    "popup": false
+  },
+  {
+    "version": "v2026.12.15-01",
+    "titel": "Nachzahlungen aus der NK-Abrechnung erkennen",
+    "text": "Entspricht eine Zahlung auf den Cent der Nachzahlung aus der Abrechnung, schlägt die Seite Zahlungen vor, sie als Nebenkosten zu markieren. Umgebucht wird erst, wenn du zustimmst.",
+    "popup": false
+  },
+  {
+    "version": "v2026.12.14-01",
+    "titel": "Knopf „App beenden“",
+    "text": "Unten in der Seitenleiste beendest du die Mieterverwaltung mit einem Klick. Den Browser zu schließen reicht dafür nicht.",
+    "popup": false
+  },
+  {
+    "version": "v2026.12.13-01",
+    "titel": "Datenordner selbst wählen",
+    "text": "Unter „Über die App“ legst du fest, wo deine Daten liegen, zum Beispiel in iCloud Drive für zwei Rechner. Die App warnt, wenn sie auf dem anderen Rechner noch offen ist, und sichert die Datenbank täglich.",
+    "popup": false
+  },
+  {
+    "version": "v2026.12.09-15",
+    "titel": "Suche über alle Bereiche",
+    "text": "Das Suchfeld oben in der Seitenleiste findet Mieter, Liegenschaften, Wohneinheiten, Belege, Zahlungen, Vorgänge, Dokumente und Zähler.",
+    "popup": false
+  }
+]

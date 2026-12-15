@@ -73,14 +73,14 @@ def stufe_a_kompilieren():
     r = subprocess.run([sys.executable, "-m", "py_compile", *map(str, pyfiles)],
                        capture_output=True, text=True)
     pruef(r.returncode == 0, f"{len(pyfiles)} Python-Module kompilieren", r.stderr.strip()[:200])
-    # Jedes Modul in live/ muss mit deploy.sh hochgehen, sonst ImportError auf dem Server.
-    # deploy.sh gibt es nur im Entwicklungs-Repo, nicht im oeffentlichen (export.sh).
-    if (HIER / "deploy.sh").exists():
-        dsh = (HIER / "deploy.sh").read_text()
-        m_dp = re.search(r"DEPLOY_PATHS=\((.*?)\)", dsh, re.S)
+    # Jedes Modul in live/ muss mit update.sh hochgehen, sonst ImportError auf dem Server.
+    # update.conf gibt es nur im Entwicklungs-Repo, nicht im oeffentlichen (export.sh).
+    if (HIER / "update.conf").exists():
+        dsh = (HIER / "update.conf").read_text()
+        m_dp = re.search(r"\nPFADE=\((.*?)\)", dsh, re.S)
         dp = set(m_dp.group(1).split()) if m_dp else set()
         fehlt = [f.name for f in pyfiles if f.name not in dp]
-        pruef(m_dp and not fehlt, "deploy.sh: alle live/*.py stehen in DEPLOY_PATHS", ", ".join(fehlt))
+        pruef(m_dp and not fehlt, "update.conf: alle live/*.py stehen in PFADE", ", ".join(fehlt))
 
     # Templates ueber Jinja parsen (faengt Syntaxfehler, nicht Renderfehler)
     sys.path.insert(0, str(LIVE))
@@ -135,8 +135,9 @@ def stufe_a_kompilieren():
     zliste = (LIVE / "templates" / "zahlungen.html").read_text()
     pruef("def zahlung_kaution_toggle" in appsrc and "zahlung_kaution_toggle" in zliste,
           "Zahlung: Kaution-Umschalter vorhanden (Miete<->Kaution korrigierbar)")
-    dash = (LIVE / "templates" / "dashboard.html").read_text()
-    pruef("def nk_abrechnung_erledigt" in appsrc and "offene=offene" in appsrc
+    dash = (LIVE / "templates" / "_nk_offen.html").read_text()
+    pruef('include "_nk_offen.html"' in (LIVE / "templates" / "dashboard.html").read_text()
+          and "def nk_abrechnung_erledigt" in appsrc and "offene=offene" in appsrc
           and "Du bekommst noch" in dash and "Du zahlst noch aus" in dash
           and "nk_abrechnung_erledigt" in dash,
           "Dashboard: Offene-Posten-Block (NK-Forderungen + Rueckzahlungen) mit Abhaken")
@@ -249,7 +250,7 @@ with db.conn() as k:
 # Update-Hinweis
 (Path(TMP) / 'update.json').write_text(json.dumps({'neueste': 'v2999.01.01-01', 'geprueft': 9e12}))
 h = c.get('/dashboard').get_data(as_text=True)
-r['update'] = 'v2999.01.01-01' in h and 'releases/latest' in h
+r['update'] = 'v2999.01.01-01' in h and '/ueber#update' in h
 (Path(TMP) / 'update.json').write_text(json.dumps({'neueste': 'v2000.01.01-01', 'geprueft': 9e12}))
 r['kein_update'] = 'Neue Version' not in c.get('/dashboard').get_data(as_text=True)
 # Update-Abfrage abschaltbar (SignPath: Netzverbindung nur mit Abschaltmoeglichkeit)
@@ -286,6 +287,126 @@ print('ERG', r)
           "Update-Abfrage in Ueber die App ab- und wieder einschaltbar", str(erg))
     pruef(erg.get("update") is True and erg.get("kein_update") is True,
           "Update-Hinweis nur bei neuerer Version")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Q. Was ist neu (neuigkeiten.py): Datei, Popup nur in der Desktop-App, gesehen-Stand
+# ─────────────────────────────────────────────────────────────────────────────
+def stufe_q_update(mv):
+    """Update-Suche der Desktop-App: Knopf, passende Datei je Rechner. Ohne Netz."""
+    alt = (mv.LOCAL_ONLY, mv._RECHNER, mv._update_lesen, mv._update_pruefen)
+    tag = "v2099.01.01-01"
+    namen = [f"Mieterverwaltung-{tag}-{e}" for e in mv.DOWNLOAD_DATEIEN.values()]
+    stand = {"geprueft": time.time()}   # sonst stoesst die Tagesabfrage im Hintergrund die Suche an
+    try:
+        c = mv.app.test_client()
+        mv.LOCAL_ONLY = False
+        pruef(c.post("/ueber/update-suchen").status_code in (302, 403, 404) and "neueste" not in stand,
+              "Update-Suche: auf der Website nicht verfuegbar")
+        mv.LOCAL_ONLY = True
+        mv._update_lesen = lambda: dict(stand)
+        mv._update_pruefen = lambda: stand.update(neueste=tag, dateien=namen) or tag
+        seite = c.get("/ueber").get_data(as_text=True)
+        pruef("Jetzt nach Updates suchen" in seite and 'id="update"' not in seite, "Update-Suche: Knopf da, ohne Update kein Angebot")
+        seite = c.post("/ueber/update-suchen", follow_redirects=True).get_data(as_text=True)
+        pruef("Es gibt eine neue Version" in seite and 'id="update"' in seite, "Update-Suche: neue Version wird gemeldet")
+        for ziel, ende in mv.DOWNLOAD_DATEIEN.items():
+            mv._RECHNER = (ziel, "Testrechner")
+            seite = c.get("/ueber").get_data(as_text=True)
+            pruef(f"/releases/download/{tag}/Mieterverwaltung-{tag}-{ende}" in seite, f"Update: passende Datei fuer {ziel}")
+        stand["dateien"] = []
+        seite = c.get("/ueber").get_data(as_text=True)
+        pruef("/releases/download/" not in seite and "Zur Downloadseite" in seite,
+              "Update: fehlt die Datei im Release, fuehrt der Link auf die Release-Seite")
+        mv._update_pruefen = lambda: None
+        seite = c.post("/ueber/update-suchen", follow_redirects=True).get_data(as_text=True)
+        pruef("GitHub hat nicht geantwortet" in seite, "Update-Suche: offline verstaendliche Meldung")
+        stand["neueste"] = mv._app_version()
+        mv._update_pruefen = mv._app_version
+        seite = c.post("/ueber/update-suchen", follow_redirects=True).get_data(as_text=True)
+        pruef("Du hast die neueste Version" in seite, "Update-Suche: meldet, wenn alles aktuell ist")
+    finally:
+        mv.LOCAL_ONLY, mv._RECHNER, mv._update_lesen, mv._update_pruefen = alt
+
+
+def stufe_q_neuigkeiten(mv, tmp):
+    stufe("Q. Was ist neu (Desktop)")
+    import re as _re
+    import neuigkeiten as N
+    roh = json.loads((LIVE / "CHANGELOG.json").read_text(encoding="utf-8"))
+    vs = [e.get("version", "") for e in roh]
+    version = (LIVE / "VERSION.txt").read_text(encoding="utf-8").split("\n", 1)[0].strip()
+    pruef(len(N.alle()) == len(roh) > 0 and vs == sorted(set(vs), reverse=True),
+          "CHANGELOG.json: gueltige Versionen, neueste zuerst, keine doppelt", str(vs[:3]))
+    pruef(vs[0] <= version, "CHANGELOG.json ist nicht neuer als VERSION.txt", f"{vs[0]} / {version}")
+    schlecht = [e["version"] for e in roh if not 3 <= len(e.get("titel", "")) <= 70
+                or not 10 <= len(e.get("text", "")) <= 300 or not isinstance(e.get("popup"), bool)
+                or _re.search("[\u2013\u2014]", e["titel"] + e["text"])]
+    pruef(not schlecht, "CHANGELOG.json: Laengen, popup true/false, keine Gedankenstriche", str(schlecht))
+    for skript in ("build.sh", "build_windows.sh"):
+        t = (HIER / "desktop" / skript).read_text(encoding="utf-8")
+        pruef("VERSION.txt CHANGELOG.json templates" in t and "appsrc/CHANGELOG.json" in t,
+              f"desktop/{skript} packt CHANGELOG.json ein")
+    if (HIER / "update.conf").exists():
+        m = _re.search(r"\nPFADE=\((.*?)\)", (HIER / "update.conf").read_text(), _re.S)
+        pruef("CHANGELOG.json" not in m.group(1).split(), "CHANGELOG.json geht nicht auf den Webserver")
+    # Website und Demo: weder Seite noch Menuepunkt noch Popup
+    c = mv.app.test_client()
+    with c.session_transaction() as s:
+        s["readonly_demo"] = True
+    h = {"X-Forwarded-For": "10.0.0.9"}
+    mv._sandbox_lock_file().unlink(missing_ok=True)  # Reservierung aus frueheren Stufen
+    d = c.get("/dashboard", headers=h)
+    pruef(d.status_code == 200 and "neuigkeiten" not in d.get_data(as_text=True).lower()
+          and c.get("/neuigkeiten", headers=h).status_code == 404
+          and c.post("/neuigkeiten/gesehen", data={"version": vs[0]}, headers=h).status_code == 404,
+          "Demo: kein Popup, kein Menuepunkt, /neuigkeiten 404",
+          f"{d.status_code} {'neuigkeiten' in d.get_data(as_text=True).lower()} {c.get('/neuigkeiten', headers=h).status_code}"
+          f" {c.post('/neuigkeiten/gesehen', headers=h).status_code}")
+    mv._sandbox_lock_file().unlink(missing_ok=True)
+    qtmp = Path(tmp) / "neues"
+    qtmp.mkdir(parents=True, exist_ok=True)
+    code = r"""
+import os, sys, json
+from pathlib import Path
+os.environ['MIETVERWALTUNG_LOCAL_ONLY'] = '1'; os.environ['MIETVERWALTUNG_KEIN_NETZ'] = '1'
+T = Path(TMP); os.environ['MIETVERWALTUNG_DB_DATEI'] = str(T / 'q.db')
+sys.path.insert(0, LIVE); os.chdir(LIVE)
+import app, db, neuigkeiten as N
+alt, neu, still = 'v2026.01.01-01', 'v2026.02.01-01', 'v2026.03.01-01'
+def datei(*e):
+    (T / 'c.json').write_text(json.dumps([{'version': v, 'titel': 'Titel ' + v, 'text': 'Text </script> ' + v, 'popup': p} for v, p in e]))
+N.DATEI = T / 'c.json'; datei((neu, True), (alt, False))
+app.DATA_DIR = T; db.DB_PATH = T / 'q.db'; db.init()
+stand = T / 'neuigkeiten.json'
+c = app.app.test_client(); r = {}
+def popup(): return 'zeigeNeuigkeiten({' in c.get('/dashboard').get_data(as_text=True)
+r['frisch_kein_popup'] = not popup() and N.stand_lesen(T) == neu
+stand.unlink()
+c.post('/liegenschaften/neu', data={'name': 'Haus Q'})
+stand.unlink(missing_ok=True)
+h = c.get('/dashboard').get_data(as_text=True)
+r['bestand_popup'] = 'Titel ' + neu in h and 'Titel ' + alt not in h and 'Was ist neu' in h
+r['maskiert'] = 'Text </script>' not in h
+r['fremd'] = c.post('/neuigkeiten/gesehen', data={'version': neu}, headers={'Origin': 'https://evil.example'}).status_code == 403 and popup()
+r['unbekannt'] = c.post('/neuigkeiten/gesehen', data={'version': 'v2999.01.01-01'}).status_code == 400 and popup()
+r['gesehen'] = c.post('/neuigkeiten/gesehen', data={'version': neu}).status_code == 204 and not popup()
+c.post('/neuigkeiten/gesehen', data={'version': alt}); r['nie_zurueck'] = N.stand_lesen(T) == neu
+datei((still, False), (neu, True)); r['ohne_popup_flag'] = not popup()
+datei((still, True), (neu, True)); r['naechste'] = popup()
+s = c.get('/neuigkeiten').get_data(as_text=True)
+r['seite_gilt_als_gelesen'] = 'Titel ' + still in s and '01.03.2026' in s and 'zeigeNeuigkeiten({' not in s and not popup()
+stand.write_text('kaputt'); r['stand_kaputt'] = popup()
+N.DATEI.write_text('{kaputt'); r['datei_kaputt'] = c.get('/dashboard').status_code == 200 and not popup() and c.get('/neuigkeiten').status_code == 200
+N.DATEI.unlink(); r['datei_fehlt'] = c.get('/dashboard').status_code == 200 and not popup()
+print('ERG', r)
+"""
+    r = subprocess.run([sys.executable, "-c", f"LIVE={str(LIVE)!r}; TMP={str(qtmp)!r}\n" + code],
+                       capture_output=True, text=True)
+    erg = eval(r.stdout.split("ERG ", 1)[1].strip()) if "ERG " in r.stdout else {}
+    falsch = [k for k, v in erg.items() if v is not True]
+    pruef(len(erg) == 13 and not falsch, "Popup je Neuerung einmal, Stand im Datenordner, kaputte Dateien stoeren nicht",
+          str(falsch) if erg else r.stderr.strip()[-500:])
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -469,6 +590,51 @@ def stufe_z_zuordnung(mv, tmp):
           "Unlesbarer Monat wird abgelehnt; Anzeige stuerzt bei Altwerten nicht ab")
 
 
+def stufe_z_dashboard(mv):
+    """Rechenkern des Dashboards: Rueckstand je Monat, Frist zum 5., Kaution und NK zaehlen nicht."""
+    o = mv._offen_je_monat
+    pruef(o([500, 500, 500], [500, 0, 1000]) == [0, 0, 0] and o([500, 500], [700, 300]) == [0, 0]
+          and o([500, 500, 500], [0, 600, 500]) == [400, 0, 0] and o([500], [499.995]) == [0]
+          and o([0, 500], [200, 100]) == [0, 200],
+          "Dashboard: Ueberzahlung tilgt aelteste Rueckstaende, Rest ist Guthaben")
+    pruef(all(mv._achse(w)[-1] >= w and 3 <= len(mv._achse(w)) <= 6 for w in (90, 760, 1000, 10705, 25500, 99999)),
+          "Dashboard: Diagrammachse deckt den Hoechstwert", str([mv._achse(w) for w in (760, 10705, 99999)]))
+    with mv.db.conn() as c:
+        mid = c.execute("INSERT INTO mieter (name, liegenschaft, aktiv, typ, mietbeginn) VALUES ('Dash Test','Haus Test',1,'wohnung','2025-01-01')").lastrowid
+        c.execute("INSERT INTO kondition (mieter_id, gueltig_ab, kaltmiete, nk_vorauszahlung) VALUES (?, '2025-01-01', 600, 100)", (mid,))
+        for ym in ("2026-01", "2026-02", "2026-03"):
+            c.execute("INSERT INTO zahlung (mieter_id, betrag, buchungsdatum, zugeordnet_monat) VALUES (?, 700, ?, ?)", (mid, ym + "-03", ym))
+        c.execute("INSERT INTO zahlung (mieter_id, betrag, buchungsdatum, zugeordnet_monat, ist_kaution) VALUES (?, 700, '2026-04-03', '2026-04', 1)", (mid,))
+        zweit = c.execute("INSERT INTO mieter (name, aktiv, typ) VALUES ('Dash Zwei',1,'wohnung')").lastrowid
+        c.execute("INSERT INTO zahlung (mieter_id, betrag, buchungsdatum, zugeordnet_monat) VALUES (?, 500, '2026-04-02', '2026-04')", (zweit,))
+        from datetime import date as _d
+        erg = {}
+        for tag in (5, 6):
+            with mv.app.test_request_context("/"):
+                d = mv._dashboard_mieten(c, _d(2026, 4, tag))
+            z = next(z for z in d["liste"] if z["id"] == mid)
+            erg[tag] = (z["zellen"][-1]["status"], [m for m in z["monate_offen"] if m.startswith("2026")])
+        with mv.app.test_request_context("/"):   # niemand hat im Mai gezahlt: Kontoauszug fehlt
+            d = mv._dashboard_mieten(c, _d(2026, 5, 20))
+        erg["auszug"] = (d["auszug_fehlt"], next(z for z in d["liste"] if z["id"] == mid)["zellen"][-1]["status"])
+        # Zahlungen vor der ersten hinterlegten Miete sind kein Guthaben (sonst verdecken sie Rueckstaende)
+        c.execute("UPDATE kondition SET gueltig_ab='2026-03-01' WHERE mieter_id=?", (mid,))
+        with mv.app.test_request_context("/"):
+            z = next(z for z in mv._dashboard_mieten(c, _d(2026, 4, 20))["liste"] if z["id"] == mid)
+        erg["kein_guthaben"] = (z["rueckstand"], z["monate_offen"])
+        # Finanzuebersicht: auch Mieter ohne eingetragenen Mietbeginn duerfen nicht fehlen
+        c.execute("UPDATE mieter SET mietbeginn=NULL WHERE id=?", (mid,))
+        with mv.app.test_request_context("/"):
+            vorher = mv._offene_posten(c)["summe"]
+            c.execute("DELETE FROM zahlung WHERE mieter_id=? AND zugeordnet_monat='2026-03'", (mid,))
+            erg["ohne_beginn"] = round(mv._offene_posten(c)["summe"] - vorher, 2)
+        c.execute("DELETE FROM zahlung WHERE mieter_id IN (?,?)", (mid, zweit)); c.execute("DELETE FROM kondition WHERE mieter_id=?", (mid,))
+        c.execute("DELETE FROM mieter WHERE id IN (?,?)", (mid, zweit))
+    pruef(erg[5] == ("wartet", []) and erg[6] == ("offen", ["2026-04"]) and erg["auszug"] == (True, "wartet") and erg["ohne_beginn"] == 700
+          and erg["kein_guthaben"] == (700, ["2026-04"]),
+          "Dashboard: laufende Miete erst ab dem 6. im Rueckstand, Kaution zaehlt nicht als Miete", str(erg))
+
+
 def stufe_z_nk_vorschlag(mv, tmp):
     """NK-Nachzahlung wird am Betrag erkannt, aber erst nach Bestaetigung umgebucht."""
     import db as dbm
@@ -517,12 +683,19 @@ def stufe_z_nk_vorschlag(mv, tmp):
                 c.execute("INSERT INTO mieter (name, liegenschaft, aktiv, typ, mietbeginn, wohneinheit_id) VALUES (?, 'Haus Test', 1, 'wohnung', '2024-01-01', ?)", (name, we))
         seite = {}
         for art in ("etage", "name"):
-            with mv.app.test_request_context(f"/dashboard?sort={art}"):
-                h = mv.dashboard()
+            with mv.app.test_request_context(f"/monatsuebersicht?sort={art}"):
+                h = mv.monatsuebersicht()
             seite[art] = h[h.index('class="matrix"'):]
-        pruef(seite["etage"].index("Anna Zorn") < seite["etage"].index("Zoe Adler")
+        pruef(seite["etage"].index("Zorn, Anna") < seite["etage"].index("Adler, Zoe")
               and seite["name"].index("Adler, Zoe") < seite["name"].index("Zorn, Anna"),
-              "Dashboard: Sortierung umschaltbar, nach Etage (Standard) oder Nachname")
+              "Mieten je Monat: Sortierung umschaltbar, nach Nachname oder Etage")
+        with mv.app.test_request_context("/monatsuebersicht"):
+            h = mv.monatsuebersicht()
+        with mv.app.test_request_context("/statistik"):
+            st = mv.statistik()
+        pruef(h.index("Adler, Zoe") < h.index("Zorn, Anna") and st.index("Adler, Zoe") < st.index("Zorn, Anna"),
+              "Nachname ist die Voreinstellung, auch in der Statistik")
+        stufe_z_dashboard(mv)
     finally:
         dbm.DB_PATH = alt
 
@@ -656,7 +829,7 @@ OEFFENTLICH = ["/", "/faq", "/impressum", "/datenschutz", "/ratgeber-fuer-privat
                "/excel-alternative-fuer-vermieter", "/mieter-zahlt-nicht",
                "/nebenkostenabrechnung-software", "/vermieter-software", "/notion-mieterverwaltung",
                "/ratgeber", "/techem-heizkostenabrechnung-einlesen"]
-APP_SEITEN = ["/dashboard", "/mieter", "/mieter/drucken", "/zahlungen", "/zahlungen/aufraeumen",
+APP_SEITEN = ["/dashboard", "/monatsuebersicht", "/mieter", "/mieter/drucken", "/zahlungen", "/zahlungen/aufraeumen",
               "/vorauszahlungen?jahr=2025", "/nk", "/hk",
               "/vv?jahr=2025", "/liegenschaften", "/mandanten", "/upload", "/absender", "/statistik",
               "/wohneinheiten", "/leerstand", "/vorgaenge", "/vorgaenge?status=alle",
@@ -1216,7 +1389,7 @@ def stufe_o_oeffentlich(mv, tmp):
     treffer = [w for w in verboten if w in code]
     pruef(not treffer, "Kein privates Postfach / Server-Detail im Code", str(treffer))
     app_tpl = [p for p in (LIVE / "templates").glob("*.html")
-               if p.name in ("mieterhoehung.html", "base.html", "ueber.html", "dashboard.html")]
+               if p.name in ("mieterhoehung.html", "base.html", "ueber.html", "dashboard.html", "monatsuebersicht.html", "_nk_offen.html")]
     pruef(not any("Mülheim" in p.read_text(encoding="utf-8") for p in app_tpl),
           "App-Formulare ohne Ortsvorgabe des Betreibers")
     alt = mv.DATA_DIR
@@ -1389,7 +1562,7 @@ def stufe_f_texte(mv):
           and mv.nnvn("Meier Immobilien GmbH") == "Meier Immobilien GmbH",
           "nnvn-Filter dreht normale Namen, schont Familie/Paare/Firmen")
     pruef(mv.nnvn("Marco Rossi 2") == "Rossi, Marco 2" and mv.nnvn("Max Muster (Garage)") == "Muster, Max (Garage)"
-          and mv.nnvn("Stellplatz 3") == "Stellplatz 3",
+          and mv.nnvn("Stellplatz 3") == "Stellplatz 3" and mv.nnvn("Garage – Birkenstr. 7a") == "Garage – Birkenstr. 7a",
           "nnvn-Filter: Laufnummer und Klammerzusatz gelten nicht als Nachname")
     pruef([r["name"] for r in mv._nach_nachname([{"name": n} for n in ("Zoe Adler", "Anna Zorn", "Bea Adler")])]
           == ["Bea Adler", "Zoe Adler", "Anna Zorn"], "Mieterlisten: nach Nachname, dann Vorname")
@@ -1882,9 +2055,9 @@ def stufe_w_uebernahme(mv, tmp):
         con.close()
         pruef(tuple(m2) == ("unbefristet", None, "de", None),
               "Mieter bearbeiten: unbekannte Werte fallen auf Standard zurueck", str(tuple(m2)))
-    h = c.get("/dashboard", headers=hdr).get_data(as_text=True)
+    h = c.get("/monatsuebersicht", headers=hdr).get_data(as_text=True)
     pruef("Kommende Mietänderungen" in h and "Staffelmiete" in h,
-          "Dashboard: kommende Staffelstufe mit Vertragsart")
+          "Mieten je Monat: kommende Staffelstufe mit Vertragsart")
     con = _w_db(mv)
     we_k = con.execute("SELECT wohneinheit_id FROM mieter WHERE name='Julia Krause'").fetchone()
     con.close()
@@ -1993,6 +2166,8 @@ def main():
         stufe_u_update_sicherung(mv, tmp)
         stufe_v_schema_migration(db, tmp)
         stufe_l_desktop(mv, tmp)
+        stufe_q_neuigkeiten(mv, tmp)
+        stufe_q_update(mv)
         stufe_n_datenordner(tmp)
         stufe_m_mietbericht(mv, tmp)
         stufe_z_zuordnung(mv, tmp)

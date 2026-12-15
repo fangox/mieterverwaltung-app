@@ -9,6 +9,8 @@ import json
 import os
 import re
 import secrets
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -27,6 +29,7 @@ import datev
 import db
 from parser import parse_outbank_csv, parse_outbank_ausgaben_csv, detect_format
 import mietbericht
+import neuigkeiten
 import mieterhoehung_docx as mhdocx
 
 app = Flask(__name__)
@@ -1215,17 +1218,60 @@ def _neuere_version():
 
 
 def _update_pruefen():
-    """Neueste Release-Version bei GitHub holen und merken (Hintergrund-Thread)."""
+    """Neueste Release-Version und ihre Dateien bei GitHub holen und merken.
+    Gibt den Tag zurueck, None ohne Antwort (offline oder noch kein Release)."""
+    if os.environ.get("MIETVERWALTUNG_KEIN_NETZ") == "1":
+        return None
     import urllib.request
     req = urllib.request.Request(
         f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
         headers={"Accept": "application/vnd.github+json", "User-Agent": "Mieterverwaltung-Desktop"})
     try:
         with urllib.request.urlopen(req, timeout=10) as r:
-            tag = (json.loads(r.read().decode("utf-8")).get("tag_name") or "").strip()
+            antwort = json.loads(r.read().decode("utf-8"))
+        tag = (antwort.get("tag_name") or "").strip()
+        dateien = [str(a.get("name")) for a in antwort.get("assets") or []]
     except Exception:
-        return  # offline oder noch kein Release: nichts anzeigen
-    _update_schreiben({**_update_lesen(), "neueste": tag})
+        return None
+    if not tag:
+        return None
+    _update_schreiben({**_update_lesen(), "neueste": tag, "dateien": dateien, "geprueft": time.time()})
+    return tag
+
+
+def _rechner_ziel():
+    """Schluessel in DOWNLOAD_DATEIEN fuer diesen Rechner und Klartext dazu, sonst (None, None)."""
+    global _RECHNER
+    if _RECHNER is None:
+        _RECHNER = (None, None)
+        if sys.platform == "win32":
+            _RECHNER = ("windows", "Windows")
+        elif sys.platform == "darwin":
+            # Nicht platform.machine(): die Intel-Fassung unter Rosetta meldet dort x86_64
+            try:
+                apple = subprocess.run(["/usr/sbin/sysctl", "-n", "hw.optional.arm64"], capture_output=True,
+                                       text=True, timeout=5).stdout.strip() == "1"
+                _RECHNER = ("mac", "Mac mit Apple-Chip") if apple else ("mac-intel", "Mac mit Intel-Prozessor")
+            except (OSError, subprocess.SubprocessError):
+                pass
+    return _RECHNER
+
+
+_RECHNER = None
+
+
+def _update_angebot():
+    """Neuere Version mit dem passenden Download fuer diesen Rechner, sonst None. Fehlt die Datei im
+    Release (der Windows-Build kommt einige Minuten spaeter), fuehrt der Link auf die Release-Seite."""
+    version = _neuere_version()
+    if not version:
+        return None
+    ziel, rechner = _rechner_ziel()
+    datei = f"Mieterverwaltung-{version}-{DOWNLOAD_DATEIEN[ziel]}" if ziel else None
+    if datei and datei in (_update_lesen().get("dateien") or []):
+        return {"version": version, "url": f"{QUELLCODE_URL}/releases/download/{version}/{datei}",
+                "datei": datei, "rechner": rechner, "ziel": ziel}
+    return {"version": version, "url": RELEASES_URL, "datei": None, "rechner": rechner, "ziel": ziel}
 
 
 _DATENORDNER_SEITE = """<!doctype html><html lang="de"><head><meta charset="utf-8">
@@ -1267,7 +1313,6 @@ def _desktop_hintergrund():
         return  # vom Nutzer abgeschaltet (Ueber die App)
     if time.time() - float(d.get("geprueft") or 0) > 86400:
         _update_schreiben({**d, "geprueft": time.time()})
-        import threading
         threading.Thread(target=_update_pruefen, daemon=True).start()
 
 
@@ -1356,7 +1401,8 @@ def mietbericht_seite():
 @app.context_processor
 def _inject_app_info():
     return {"local_only": LOCAL_ONLY, "app_beendbar": LOCAL_ONLY and BEENDEN is not None,
-            "neuere_version": _neuere_version() if LOCAL_ONLY else None,
+            "neuigkeiten_popup": _neuigkeiten_popup, "app_version": _app_version,
+            "update": _update_angebot() if LOCAL_ONLY else None,
             "releases_url": RELEASES_URL, "unterstuetzen_url": UNTERSTUETZEN_URL,
             "quellcode_url": QUELLCODE_URL}
 
@@ -1423,6 +1469,11 @@ def ueber_seite():
     with db.conn() as c:
         leer = _datenbank_leer(c)
     import datenordner as dord
+    # Den schon benutzten Ordner nicht noch einmal vorschlagen
+    vorschlag = dord.icloud_vorschlag()
+    if vorschlag and Path(vorschlag).resolve() == Path(DATA_DIR).resolve():
+        vorschlag = None
+    in_icloud = "com~apple~CloudDocs" in Path(DATA_DIR).parts
     return render_template("ueber.html", version=_app_version(), datenordner=str(DATA_DIR),
                            quellcode_url=QUELLCODE_URL, leer=leer,
                            update_aus=bool(_update_lesen().get("aus")),
@@ -1430,7 +1481,7 @@ def ueber_seite():
                            ist_standard=(DATENORDNER_LOKAL is not None
                                          and Path(DATA_DIR).resolve() == Path(DATENORDNER_LOKAL).resolve()),
                            standardordner=str(DATENORDNER_LOKAL or ""),
-                           icloud_vorschlag=dord.icloud_vorschlag(),
+                           icloud_vorschlag=vorschlag, in_icloud=in_icloud,
                            konflikte=dord.konfliktkopien(DATA_DIR) if LOCAL_ONLY else [])
 
 
@@ -1501,6 +1552,54 @@ def update_pruefung_schalten():
     flash("Die App fragt nicht mehr nach neuen Versionen." if aus
           else "Die App schaut wieder einmal am Tag nach neuen Versionen.", "ok")
     return redirect(url_for("ueber_seite"))
+
+
+@app.route("/ueber/update-suchen", methods=["POST"])
+def update_suchen():
+    """Desktop-App: Knopf "Jetzt nach Updates suchen". Geht auch bei abgeschalteter Tagesabfrage."""
+    if not LOCAL_ONLY:
+        abort(404)
+    if not _update_pruefen():
+        flash("GitHub hat nicht geantwortet. Prüfe deine Internetverbindung und versuche es später noch einmal.", "err")
+    elif _neuere_version():
+        flash(f"Es gibt eine neue Version: {_neuere_version()}.", "ok")
+    else:
+        flash("Du hast die neueste Version.", "ok")
+    return redirect(url_for("ueber_seite"))
+
+
+@app.route("/neuigkeiten")
+def neuigkeiten_seite():
+    """Desktop-App: Versionshistorie. Wer sie oeffnet, hat die Neuerungen gesehen."""
+    if not LOCAL_ONLY:
+        abort(404)
+    eintraege = neuigkeiten.alle()
+    if eintraege:
+        neuigkeiten.gesehen(DATA_DIR, eintraege[0]["version"], eintraege)
+    return render_template("neuigkeiten.html", eintraege=eintraege)
+
+
+@app.route("/neuigkeiten/gesehen", methods=["POST"])
+def neuigkeiten_gesehen():
+    """Knopf "Verstanden" im Popup. Fremde Herkunft weist der Guard in herkunft.py ab."""
+    if not LOCAL_ONLY:
+        abort(404)
+    if not neuigkeiten.gesehen(DATA_DIR, request.form.get("version", "")):
+        abort(400)
+    return "", 204
+
+
+def _neuigkeiten_popup():
+    """Ungelesene Neuerungen fuers Popup in base.html. Website und Demo: immer leer."""
+    if not LOCAL_ONLY:
+        return []
+    try:
+        with db.conn() as c:
+            leer = _datenbank_leer(c)
+        return neuigkeiten.ungelesen(DATA_DIR, leer)
+    except Exception:  # ein Hinweis darf nie eine Seite verhindern
+        app.logger.exception("Neuigkeiten")
+        return []
 
 
 @app.route("/beispieldaten", methods=["POST"])
@@ -1772,6 +1871,12 @@ def mieter_aktiv_im_monat(mieter, ym: str) -> bool:
     if mieter["mietende"] and mieter["mietende"] < monat_anfang.isoformat():
         return False
     return True
+
+
+def miete_unbekannt(mieter, konditionen, ym: str) -> bool:
+    """Mieter wohnt schon hier, aber fuer den Monat ist noch keine Miete hinterlegt.
+    Zahlungen aus solchen Monaten sind kein Guthaben: sonst verdecken sie spaetere Rueckstaende."""
+    return kondition_fuer_monat(konditionen, ym) is None and mieter_aktiv_im_monat(mieter, ym)
 
 
 def _disambiguate_by_parent(c, treffer: list[int]) -> int | None:
@@ -2177,9 +2282,283 @@ def hilfe():
     return render_template("hilfe.html")
 
 
+# ---------- Dashboard (Uebersicht) ----------
+
+MONATE_LANG = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+               "September", "Oktober", "November", "Dezember"]
+WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+MIETE_FAELLIG_TAG = 5   # bis dahin gilt die laufende Monatsmiete nicht als Rueckstand (§ 556b: 3. Werktag)
+
+
+def _offene_nk_posten():
+    # Offene NK-Posten (nicht abgehakt), in beide Richtungen — respektiert den
+    # Liegenschafts-/Mandanten-Filter. saldo<0 = Mieter schuldet dir (Forderung),
+    # saldo>0 = du schuldest dem Mieter (Rueckzahlung/Guthaben).
+    lg_sql2, lg_p2 = _lg_bedingung_id("m.liegenschaft_id")
+    with db.conn() as c:
+        offen_rows = c.execute(f"""
+            SELECT a.id AS abr_id, a.saldo, m.name,
+                   we.bezeichnung AS wohnung, j.jahr, j.id AS nk_id,
+                   j.faellig_am AS faellig
+            FROM nk_abrechnung a
+            JOIN mieter m ON m.id = a.mieter_id
+            JOIN nk_jahr j ON j.id = a.nk_jahr_id
+            LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id
+            WHERE a.bezahlt = 0 AND ABS(a.saldo) > 0.01{lg_sql2}
+            ORDER BY j.jahr DESC, nachname(m.name)
+        """, lg_p2).fetchall()
+    heute_iso = date.today().isoformat()
+    forderungen, rueckzahlungen = [], []
+    for r in offen_rows:
+        item = {"abr_id": r["abr_id"], "name": r["name"], "wohnung": r["wohnung"],
+                "jahr": r["jahr"], "nk_id": r["nk_id"], "betrag": round(abs(r["saldo"]), 2),
+                "faellig": r["faellig"], "ueberfaellig": bool(r["faellig"] and r["faellig"] < heute_iso)}
+        (forderungen if r["saldo"] < 0 else rueckzahlungen).append(item)
+    offene = {
+        "forderungen": forderungen, "rueckzahlungen": rueckzahlungen,
+        "summe_forderungen": round(sum(i["betrag"] for i in forderungen), 2),
+        "summe_rueckzahlungen": round(sum(i["betrag"] for i in rueckzahlungen), 2),
+    }
+    return offene
+
+
+def _kommende_mieten():
+    # Kuenftige Konditionen: Staffelstufen und angekuendigte Erhoehungen, die
+    # sonst nirgends sichtbar sind, bis sie greifen.
+    heute_iso = date.today().isoformat()
+    lg_sql3, lg_p3 = _lg_bedingung_id("m.liegenschaft_id")
+    with db.conn() as c:
+        kommend_rows = c.execute(f"""
+            SELECT k.gueltig_ab, k.kaltmiete, k.nk_vorauszahlung, k.hk_vorauszahlung,
+                   m.id AS mid, m.name, m.vertragsart, we.bezeichnung AS wohnung
+            FROM kondition k
+            JOIN mieter m ON m.id = k.mieter_id
+            LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id
+            WHERE k.gueltig_ab > ? AND m.aktiv = 1{lg_sql3}
+            ORDER BY k.gueltig_ab, nachname(m.name)
+        """, [heute_iso] + lg_p3).fetchall()
+        kommend = []
+        for r in kommend_rows:
+            jetzt = _aktuelle_kondition(c, r["mid"], heute_iso)
+            alt_kalt = (jetzt["kaltmiete"] if jetzt else 0) or 0
+            neu_kalt = r["kaltmiete"] or 0
+            kommend.append({
+                "mid": r["mid"], "name": r["name"], "wohnung": r["wohnung"],
+                "ab": r["gueltig_ab"], "vertragsart": r["vertragsart"],
+                "alt": round(alt_kalt, 2), "neu": round(neu_kalt, 2),
+                "diff": round(neu_kalt - alt_kalt, 2),
+                "warm": round(neu_kalt + (r["nk_vorauszahlung"] or 0)
+                              + (r["hk_vorauszahlung"] or 0), 2),
+            })
+    return kommend
+
+
+def _offen_je_monat(soll: list[float], ist: list[float]) -> list[float]:
+    """Was je Monat heute noch fehlt. Zahlt jemand mehr als die Miete, tilgt das zuerst die
+    aeltesten Rueckstaende; der Rest gilt als Guthaben fuer spaetere Monate."""
+    offen, guthaben = [0.0] * len(soll), 0.0
+    for i, (s, z) in enumerate(zip(soll, ist)):
+        rest = z - s
+        if rest < 0:
+            nutzbar = min(guthaben, -rest)
+            guthaben -= nutzbar
+            offen[i] = -rest - nutzbar
+            continue
+        for k in range(i):
+            tilgung = min(offen[k], rest)
+            offen[k] -= tilgung
+            rest -= tilgung
+        guthaben += rest
+    return [round(o, 2) if o > 0.01 else 0.0 for o in offen]
+
+
+def _achse(hoechstwert: float) -> list[float]:
+    """Runde Achsenwerte von 0 bis ueber den Hoechstwert (3 bis 5 Schritte)."""
+    if hoechstwert <= 0:
+        return [0, 1]
+    basis = 10 ** (len(str(int(hoechstwert))) - 1)
+    schritt = next(basis * f for f in (0.2, 0.25, 0.5, 1, 2, 2.5) if hoechstwert <= basis * f * 5)
+    n = int(-(-hoechstwert // schritt))
+    return [schritt * i for i in range(n + 1)]
+
+
+def _monat_noch_offen(c, heute: date) -> tuple[bool, bool]:
+    """(laufender Monat zaehlt noch nicht als Rueckstand, Kontoauszug fehlt).
+    Ohne eine einzige Mietzahlung im laufenden Monat fehlt fast immer nur der Kontoauszug:
+    dann niemanden als saeumig zeigen, sondern ans Einlesen erinnern."""
+    frist = heute.day <= MIETE_FAELLIG_TAG
+    auszug_fehlt = not frist and not c.execute(
+        "SELECT 1 FROM zahlung WHERE mieter_id IS NOT NULL AND zugeordnet_monat = ? "
+        "AND COALESCE(ist_kaution,0) = 0 AND COALESCE(ist_nk_abrechnung,0) = 0 LIMIT 1",
+        (f"{heute:%Y-%m}",)).fetchone()
+    return frist or auszug_fehlt, auszug_fehlt
+
+
+def _dashboard_mieten(c, heute: date) -> dict:
+    """Mieteingang der letzten 12 Monate: je Monat, je Mieter und je Liegenschaft."""
+    y, m = heute.year, heute.month - 11
+    if m <= 0:
+        y, m = y - 1, m + 12
+    monate = list(month_iter(date(y, m, 1), date(heute.year, heute.month, 1)))
+    lg_sql, lg_p = _lg_bedingung_id("m.liegenschaft_id")
+    # Ausgezogene zaehlen im Diagramm mit, solange sie im Zeitraum gewohnt haben
+    mieter = c.execute(
+        "SELECT m.*, we.bezeichnung AS we_bezeichnung FROM mieter m "
+        "LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id "
+        f"WHERE (m.aktiv = 1 OR m.mietende >= ?){lg_sql}", [monate[0] + "-01"] + lg_p).fetchall()
+    konds: dict[int, list] = {}
+    for k in c.execute("SELECT * FROM kondition ORDER BY mieter_id, gueltig_ab"):
+        konds.setdefault(k["mieter_id"], []).append(k)
+    gezahlt: dict[tuple, float] = {}
+    for z in c.execute("SELECT mieter_id, zugeordnet_monat AS ym, SUM(betrag) AS summe FROM zahlung "
+                       "WHERE mieter_id IS NOT NULL AND zugeordnet_monat >= ? "
+                       "AND COALESCE(ist_kaution,0) = 0 AND COALESCE(ist_nk_abrechnung,0) = 0 "
+                       "GROUP BY mieter_id, zugeordnet_monat", (monate[0],)):
+        gezahlt[(z["mieter_id"], z["ym"])] = z["summe"] or 0
+
+    frist_laeuft, auszug_fehlt = _monat_noch_offen(c, heute)
+    zeilen = []
+    for t in mieter:
+        soll = []
+        for ym in monate:
+            k = kondition_fuer_monat(konds.get(t["id"], []), ym)
+            soll.append((k["kaltmiete"] or 0) + (k["nk_vorauszahlung"] or 0) + (k["hk_vorauszahlung"] or 0)
+                        if k and mieter_aktiv_im_monat(t, ym) else 0.0)
+        offen = _offen_je_monat(soll, [0.0 if miete_unbekannt(t, konds.get(t["id"], []), ym)
+                                       else gezahlt.get((t["id"], ym), 0.0) for ym in monate])
+        if not any(soll):
+            continue
+        zellen = []
+        for i, ym in enumerate(monate):
+            if not soll[i]:
+                status = "leer"
+            elif not offen[i]:
+                status = "ok"
+            elif frist_laeuft and i == len(monate) - 1:
+                status = "wartet"
+            else:
+                status = "offen" if offen[i] >= soll[i] - 0.01 else "teil"
+            zellen.append({"ym": ym, "soll": soll[i], "offen": offen[i], "status": status})
+        laufend = bool(t["aktiv"]) and mieter_aktiv_im_monat(t, monate[-1])
+        zeilen.append({
+            "id": t["id"], "name": t["name"], "wohnung": t["we_bezeichnung"] or t["objekt"] or "",
+            "haus": t["liegenschaft"] or "", "aktiv": bool(t["aktiv"]), "laufend": laufend,
+            "miete": soll[-1], "zellen": zellen,
+            "rueckstand": round(sum(z["offen"] for z in zellen if z["status"] in ("offen", "teil")), 2),
+            "monate_offen": [z["ym"] for z in zellen if z["status"] in ("offen", "teil")]})
+
+    verlauf = []
+    for i, ym in enumerate(monate):
+        soll = sum(z["zellen"][i]["soll"] for z in zeilen)
+        offen = sum(z["zellen"][i]["offen"] for z in zeilen)
+        verlauf.append({"ym": ym, "soll": round(soll, 2), "offen": round(offen, 2), "da": round(soll - offen, 2),
+                        "wartet": frist_laeuft and i == len(monate) - 1})
+    achse = _achse(max(v["soll"] for v in verlauf))
+    for v in verlauf:
+        v["h_da"], v["h_offen"] = (round(100 * v[k] / achse[-1], 2) for k in ("da", "offen"))
+
+    haeuser: dict[str, dict] = {}
+    for z in zeilen:
+        if z["laufend"]:
+            h = haeuser.setdefault(z["haus"], {"soll": 0.0, "offen": 0.0})
+            h["soll"] += z["zellen"][-1]["soll"]
+            h["offen"] += z["zellen"][-1]["offen"]
+    rueckstaende = sorted((z for z in zeilen if z["aktiv"] and z["rueckstand"]),
+                          key=lambda z: -z["rueckstand"])
+    # Tabelle: wer Rueckstand hat zuerst, dann nach Nachname
+    liste = sorted((z for z in zeilen if z["laufend"]),
+                   key=lambda z: (not z["rueckstand"], _mieter_sortkey(z["name"])))
+    return {"verlauf": verlauf, "achse": achse, "jetzt": verlauf[-1], "haeuser": haeuser,
+            "rueckstaende": rueckstaende, "rueckstand": round(sum(z["rueckstand"] for z in rueckstaende), 2),
+            "liste": liste, "frist_laeuft": frist_laeuft, "auszug_fehlt": auszug_fehlt and verlauf[-1]["soll"] > 0}
+
+
+def _dashboard_vorgaenge(c) -> list:
+    """Offene Vorgaenge im Liegenschaftsfilter, dringende und faellige zuerst."""
+    sichtbar = _sichtbare_liegenschaft_ids()
+    rows = c.execute("""
+        SELECT v.id, v.titel, v.dringend, v.faellig_am, v.liegenschaft_id, we.bezeichnung AS wohnung,
+               m.name AS mieter_name, we.liegenschaft_id AS we_lg, m.liegenschaft_id AS m_lg,
+               COALESCE(l.name, we.liegenschaft, m.liegenschaft) AS haus
+        FROM vorgang v LEFT JOIN wohneinheit we ON we.id = v.wohneinheit_id
+        LEFT JOIN mieter m ON m.id = v.mieter_id LEFT JOIN liegenschaft l ON l.id = v.liegenschaft_id
+        WHERE v.status <> 'erledigt'
+        ORDER BY v.dringend DESC, v.faellig_am IS NULL, v.faellig_am, v.id DESC""").fetchall()
+    if sichtbar is None:
+        return rows
+    return [r for r in rows if not ({r["liegenschaft_id"], r["we_lg"], r["m_lg"]} - {None})
+            or ({r["liegenschaft_id"], r["we_lg"], r["m_lg"]} & set(sichtbar))]
+
+
+def _dashboard_termine(c, heute: date, kommend: list) -> list[dict]:
+    """Was in den naechsten vier Monaten ansteht: Mietaenderungen, Ein- und Auszuege, NK-Frist."""
+    von, bis = heute.isoformat(), (heute + timedelta(days=120)).isoformat()
+    termine = []
+    for k in kommend:
+        if k["ab"] <= bis and abs(k["diff"]) > 0.01:
+            termine.append({"datum": k["ab"], "titel": f"Miete {'steigt' if k['diff'] > 0 else 'sinkt'}: {nnvn(k['name'])}",
+                            "text": f"Kaltmiete von {eur(k['alt'])} € auf {eur(k['neu'])} €",
+                            "url": url_for("mieter_edit", mieter_id=k["mid"])})
+    lg_sql, lg_p = _lg_bedingung_id("m.liegenschaft_id")
+    for spalte, wort in (("mietbeginn", "Einzug"), ("mietende", "Auszug")):
+        for r in c.execute(f"""SELECT m.id, m.name, m.{spalte} AS datum, m.liegenschaft, we.bezeichnung AS wohnung
+                               FROM mieter m LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id
+                               WHERE m.aktiv = 1 AND m.{spalte} >= ? AND m.{spalte} <= ?{lg_sql}""", [von, bis] + lg_p):
+            termine.append({"datum": r["datum"], "titel": f"{wort}: {nnvn(r['name'])}",
+                            "text": r["wohnung"] or r["liegenschaft"] or "",
+                            "url": url_for("mieter_edit", mieter_id=r["id"])})
+    # § 556 Abs. 3 BGB: Abrechnung binnen zwoelf Monaten nach Ende des Zeitraums (hier: Kalenderjahr)
+    if heute.month >= 9:
+        jahr = heute.year - 1
+        lg_sql, lg_p = _lg_bedingung_id("l.id")
+        fehlt = [r["name"] for r in c.execute(f"""
+            SELECT l.name FROM liegenschaft l WHERE EXISTS (
+                SELECT 1 FROM mieter m WHERE m.liegenschaft_id = l.id AND COALESCE(m.nk_pflichtig,1) = 1
+                  AND COALESCE(m.typ,'wohnung') = 'wohnung' AND m.mietbeginn <= ? AND (m.mietende IS NULL OR m.mietende >= ?))
+              AND NOT EXISTS (SELECT 1 FROM nk_jahr j JOIN nk_abrechnung a ON a.nk_jahr_id = j.id
+                              WHERE j.jahr = ? AND j.liegenschaft = l.name){lg_sql}
+            ORDER BY l.name""", [f"{jahr}-12-31", f"{jahr}-01-01", jahr] + lg_p)]
+        if fehlt:
+            termine.append({"datum": f"{heute.year}-12-31", "titel": f"Frist: Nebenkosten {jahr}",
+                            "text": "Noch keine Abrechnung für " + (fehlt[0] if len(fehlt) == 1 else f"{len(fehlt)} Liegenschaften"),
+                            "url": url_for("nk_liste")})
+    for t in termine:
+        t["tag"], t["monat"] = t["datum"][8:10], MONATE_LANG[int(t["datum"][5:7]) - 1][:3]
+    return sorted(termine, key=lambda t: t["datum"])
+
+
 @app.route("/dashboard/")
 @app.route("/dashboard")
 def dashboard():
+    """Uebersicht: Kennzahlen, Mieteingang, Aufgaben und Termine. Die Monatsmatrix liegt auf /monatsuebersicht."""
+    heute = date.today()
+    offene, kommend = _offene_nk_posten(), _kommende_mieten()
+    we_sql, we_p = _lg_bedingung_id("liegenschaft_id")
+    lg_sql, lg_p = _lg_bedingung_id("id")
+    with db.conn() as c:
+        leer = not c.execute("SELECT 1 FROM mieter LIMIT 1").fetchone()
+        mieten = _dashboard_mieten(c, heute)
+        einheiten = _einheiten_mit_belegung(c, we_sql, we_p)
+        vorgaenge = _dashboard_vorgaenge(c)
+        termine = _dashboard_termine(c, heute, kommend)
+        n_unzugeordnet = c.execute("SELECT COUNT(*) FROM zahlung WHERE mieter_id IS NULL").fetchone()[0]
+        n_nk_vorschlag = len(_nk_vorschlaege(c))
+        haeuser = []
+        for l in c.execute(f"SELECT id, name FROM liegenschaft WHERE 1=1{lg_sql} ORDER BY name", lg_p):
+            we = [e for e in einheiten if e["liegenschaft_id"] == l["id"]]
+            h = mieten["haeuser"].get(l["name"], {"soll": 0.0, "offen": 0.0})
+            haeuser.append({"id": l["id"], "name": l["name"], "einheiten": len(we),
+                            "vermietet": sum(not e["leer"] for e in we), **h})
+    return render_template(
+        "dashboard.html", leer=leer, mieten=mieten, offene=offene, termine=termine[:6], vorgaenge=vorgaenge,
+        haeuser=haeuser, n_einheiten=len(einheiten), n_leer=sum(e["leer"] for e in einheiten),
+        n_unzugeordnet=n_unzugeordnet, n_nk_vorschlag=n_nk_vorschlag, heute=heute.isoformat(),
+        datum=f"{WOCHENTAGE[heute.weekday()]}, {heute.day}. {MONATE_LANG[heute.month - 1]} {heute.year}",
+        monat=MONATE_LANG[heute.month - 1])
+
+
+@app.route("/monatsuebersicht")
+def monatsuebersicht():
     """Monatsmatrix: Mieter × Monate, mit Status & Saldo."""
     lg_sql, lg_p = _lg_bedingung_id("m.liegenschaft_id")
     with db.conn() as c:
@@ -2225,7 +2604,7 @@ def dashboard():
     # Wahl Etage/Nachname in der Session merken, wie der Status-Filter.
     if request.args.get("sort") in ("etage", "name"):
         session["dash_sort"] = request.args["sort"]
-    sortierung = session.get("dash_sort", "etage")
+    sortierung = session.get("dash_sort", "name")
     mieter = _nach_nachname(mieter) if sortierung == "name" else sorted(mieter, key=_we_sortkey)
     kond_by_mieter: dict[int, list] = {}
     for k in konditionen:
@@ -2291,7 +2670,8 @@ def dashboard():
             ist = sum(z["betrag"] for z in ist_zahlungen)
 
             kum_soll += soll
-            kum_ist += ist
+            if not miete_unbekannt(m, konds, ym):
+                kum_ist += ist
 
             # Status basiert auf kumulativem Saldo: Unterzahlung in Monat A + Ausgleich
             # in Monat B → Monat B wird grün, sobald der kumulative Rückstand aufgeholt ist.
@@ -2333,71 +2713,16 @@ def dashboard():
             zeile["kaution_bezahlt"] = kaution_explizit
             zeile["kaution_offen"] = 0
         # Saldo = reiner Mietsaldo, Kaution bleibt außen vor
-        zeile["saldo"] = zeile["summe_ist"] - zeile["summe_soll"]
+        zeile["saldo"] = kum_ist - kum_soll
         matrix.append(zeile)
 
     with db.conn() as c:
         n_unzugeordnet = c.execute("SELECT COUNT(*) AS n FROM zahlung WHERE mieter_id IS NULL").fetchone()["n"]
 
-    # Offene NK-Posten (nicht abgehakt), in beide Richtungen — respektiert den
-    # Liegenschafts-/Mandanten-Filter. saldo<0 = Mieter schuldet dir (Forderung),
-    # saldo>0 = du schuldest dem Mieter (Rueckzahlung/Guthaben).
-    lg_sql2, lg_p2 = _lg_bedingung_id("m.liegenschaft_id")
-    with db.conn() as c:
-        offen_rows = c.execute(f"""
-            SELECT a.id AS abr_id, a.saldo, m.name,
-                   we.bezeichnung AS wohnung, j.jahr, j.id AS nk_id,
-                   j.faellig_am AS faellig
-            FROM nk_abrechnung a
-            JOIN mieter m ON m.id = a.mieter_id
-            JOIN nk_jahr j ON j.id = a.nk_jahr_id
-            LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id
-            WHERE a.bezahlt = 0 AND ABS(a.saldo) > 0.01{lg_sql2}
-            ORDER BY j.jahr DESC, m.name
-        """, lg_p2).fetchall()
-    heute_iso = date.today().isoformat()
-    forderungen, rueckzahlungen = [], []
-    for r in offen_rows:
-        item = {"abr_id": r["abr_id"], "name": r["name"], "wohnung": r["wohnung"],
-                "jahr": r["jahr"], "nk_id": r["nk_id"], "betrag": round(abs(r["saldo"]), 2),
-                "faellig": r["faellig"], "ueberfaellig": bool(r["faellig"] and r["faellig"] < heute_iso)}
-        (forderungen if r["saldo"] < 0 else rueckzahlungen).append(item)
-    offene = {
-        "forderungen": forderungen, "rueckzahlungen": rueckzahlungen,
-        "summe_forderungen": round(sum(i["betrag"] for i in forderungen), 2),
-        "summe_rueckzahlungen": round(sum(i["betrag"] for i in rueckzahlungen), 2),
-    }
-    # Kuenftige Konditionen: Staffelstufen und angekuendigte Erhoehungen, die
-    # sonst nirgends sichtbar sind, bis sie greifen.
-    heute_iso = date.today().isoformat()
-    lg_sql3, lg_p3 = _lg_bedingung_id("m.liegenschaft_id")
-    with db.conn() as c:
-        kommend_rows = c.execute(f"""
-            SELECT k.gueltig_ab, k.kaltmiete, k.nk_vorauszahlung, k.hk_vorauszahlung,
-                   m.id AS mid, m.name, m.vertragsart, we.bezeichnung AS wohnung
-            FROM kondition k
-            JOIN mieter m ON m.id = k.mieter_id
-            LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id
-            WHERE k.gueltig_ab > ? AND m.aktiv = 1{lg_sql3}
-            ORDER BY k.gueltig_ab, m.name
-        """, [heute_iso] + lg_p3).fetchall()
-        kommend = []
-        for r in kommend_rows:
-            jetzt = _aktuelle_kondition(c, r["mid"], heute_iso)
-            alt_kalt = (jetzt["kaltmiete"] if jetzt else 0) or 0
-            neu_kalt = r["kaltmiete"] or 0
-            kommend.append({
-                "mid": r["mid"], "name": r["name"], "wohnung": r["wohnung"],
-                "ab": r["gueltig_ab"], "vertragsart": r["vertragsart"],
-                "alt": round(alt_kalt, 2), "neu": round(neu_kalt, 2),
-                "diff": round(neu_kalt - alt_kalt, 2),
-                "warm": round(neu_kalt + (r["nk_vorauszahlung"] or 0)
-                              + (r["hk_vorauszahlung"] or 0), 2),
-            })
-    return render_template("dashboard.html", monate=monate, matrix=matrix,
+    return render_template("monatsuebersicht.html", monate=monate, matrix=matrix,
                            anzahl=anzahl, n_unzugeordnet=n_unzugeordnet,
                            status_filter=status_filter, sortierung=sortierung, n_versteckt=n_versteckt,
-                           offene=offene, kommend=kommend, vertragsarten=VERTRAGSARTEN)
+                           kommend=_kommende_mieten(), vertragsarten=VERTRAGSARTEN)
 
 
 @app.route("/nk/abrechnung/<int:abr_id>/erledigt", methods=["POST"])
@@ -2435,7 +2760,7 @@ def statistik():
         mieter_rows = c.execute(
             "SELECT m.*, we.bezeichnung AS we_bezeichnung, we.qm AS we_qm, we.etage AS we_etage "
             "FROM mieter m LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id "
-            f"WHERE m.aktiv = 1{lg_sql} {zeitraum} ORDER BY m.liegenschaft, m.name",
+            f"WHERE m.aktiv = 1{lg_sql} {zeitraum} ORDER BY m.liegenschaft, nachname(m.name)",
             lg_p + [jahr_ende, jahr_start]
         ).fetchall()
         konditionen = c.execute(
@@ -2518,7 +2843,7 @@ def statistik_export():
         mieter_rows = c.execute(
             "SELECT m.*, we.bezeichnung AS we_bezeichnung, we.qm AS we_qm "
             "FROM mieter m LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id "
-            f"WHERE m.aktiv = 1{lg_sql} {zeitraum} ORDER BY m.liegenschaft, m.name",
+            f"WHERE m.aktiv = 1{lg_sql} {zeitraum} ORDER BY m.liegenschaft, nachname(m.name)",
             lg_p + [jahr_ende, jahr_start]
         ).fetchall()
         konditionen = c.execute("SELECT * FROM kondition ORDER BY mieter_id, gueltig_ab").fetchall()
@@ -3340,11 +3665,11 @@ def suche():
             WHERE m.name LIKE ?{E} OR IFNULL(m.aliasnamen,'') LIKE ?{E}
                OR IFNULL(m.email,'') LIKE ?{E} OR IFNULL(m.telefon,'') LIKE ?{E}
                OR IFNULL(m.objekt,'') LIKE ?{E} OR IFNULL(m.iban,'') LIKE ?{E}
-            ORDER BY m.aktiv DESC, m.name LIMIT ?
+            ORDER BY m.aktiv DESC, nachname(m.name) LIMIT ?
         """, (like,) * 6 + (L,)).fetchall()
         if rows:
             gruppen.append({"key": "mieter", "titel": "Mieter", "icon": "mieter", "treffer": [
-                {"titel": r["name"],
+                {"titel": nnvn(r["name"]),
                  "sub": " · ".join(x for x in [r["we_bezeichnung"] or r["objekt"], r["liegenschaft"],
                                                None if r["aktiv"] else "inaktiv"] if x),
                  "url": url_for("mieter_edit", mieter_id=r["id"])}
@@ -3657,7 +3982,7 @@ def hk_edit(hk_id):
             WHERE liegenschaft = ?
               AND (mietbeginn IS NULL OR mietbeginn <= ?)
               AND (mietende IS NULL OR mietende >= ?)
-            ORDER BY aktiv DESC, name
+            ORDER BY aktiv DESC, nachname(name)
         """, (hk["liegenschaft"], bis or "9999-12-31", von or "0000-01-01")).fetchall()
         posten = {p["mieter_id"]: p for p in
                   c.execute("SELECT * FROM hk_posten WHERE hk_jahr_id=?", (hk_id,)).fetchall()}
@@ -3723,7 +4048,7 @@ def _vz_aufstellung(jahr: int) -> list[dict]:
         mieter_rows = c.execute(
             "SELECT m.*, we.bezeichnung AS we_bezeichnung "
             "FROM mieter m LEFT JOIN wohneinheit we ON we.id = m.wohneinheit_id "
-            f"WHERE m.aktiv = 1{lg_sql} {zeitraum} ORDER BY m.liegenschaft, m.name",
+            f"WHERE m.aktiv = 1{lg_sql} {zeitraum} ORDER BY m.liegenschaft, nachname(m.name)",
             lg_p + [jahr_ende, jahr_start]).fetchall()
         konditionen = c.execute("SELECT * FROM kondition ORDER BY mieter_id, gueltig_ab").fetchall()
     kond_by_mieter: dict[int, list] = {}
@@ -3828,6 +4153,9 @@ def _mieter_sortkey(name) -> str:
     n = re.sub(r"\s*\([^)]*\)\s*$", "", str(name or "")).strip()
     n = re.sub(r"\s+\d+$", "", n).strip()
     return nnvn(n).casefold()
+
+
+db.nachname_schluessel = _mieter_sortkey
 
 
 def _nach_nachname(rows):
@@ -4182,7 +4510,7 @@ def mieter_edit(mieter_id):
         kinder = c.execute("""
             SELECT id, name, typ, objekt, aktiv
             FROM mieter WHERE parent_mieter_id = ?
-            ORDER BY aktiv DESC, name
+            ORDER BY aktiv DESC, nachname(name)
         """, (mieter_id,)).fetchall()
         # Geplante Mieterhöhung der zugeordneten Liegenschaft (fürs Anzeigefeld)
         erhoehung_prozent = 0.0
@@ -4628,7 +4956,7 @@ def _nk_vorschlaege(c):
     posten = c.execute(
         "SELECT a.id, a.mieter_id, a.saldo, j.jahr, j.zeitraum_bis, m.name AS mieter_name "
         "FROM nk_abrechnung a JOIN nk_jahr j ON j.id=a.nk_jahr_id JOIN mieter m ON m.id=a.mieter_id "
-        f"WHERE a.saldo < -0.01{lg_sql} ORDER BY j.jahr DESC, m.name", lg_p).fetchall()
+        f"WHERE a.saldo < -0.01{lg_sql} ORDER BY j.jahr DESC, nachname(m.name)", lg_p).fetchall()
     treffer, vergeben = [], set()
     for a in posten:
         ende = str(a["zeitraum_bis"] or f"{a['jahr']}-12-31")[:10]
@@ -5831,7 +6159,7 @@ def _nk_rueckzahlungen(c, nk_id):
     rows = c.execute("""SELECT a.saldo, a.mieter_id, m.name, m.objekt, m.iban AS m_iban
                         FROM nk_abrechnung a JOIN mieter m ON m.id=a.mieter_id
                         WHERE a.nk_jahr_id=? AND a.saldo > 0.01
-                        ORDER BY m.name""", (nk_id,)).fetchall()
+                        ORDER BY nachname(m.name)""", (nk_id,)).fetchall()
     out = []
     for r in rows:
         iban = (r["m_iban"] or "").strip()
@@ -5894,7 +6222,7 @@ def nk_mieterausdruck(nk_id):
             SELECT * FROM mieter
             WHERE {where_lg} (mietbeginn IS NULL OR mietbeginn <= ?)
               AND (mietende IS NULL OR mietende >= ?)
-            ORDER BY COALESCE(objekt, ''), name
+            ORDER BY COALESCE(objekt, ''), nachname(name)
         """, params).fetchall()
 
         zeilen = []
@@ -6061,7 +6389,7 @@ def liegenschaft_edit(lg_id):
                 ORDER BY gueltig_ab DESC LIMIT 1
             )
             WHERE m.liegenschaft = ?
-            ORDER BY m.aktiv DESC, m.name
+            ORDER BY m.aktiv DESC, nachname(m.name)
         """, (lg["name"],)).fetchall()
         nk_jahre = c.execute(
             "SELECT * FROM nk_jahr WHERE liegenschaft=? ORDER BY jahr DESC",
@@ -7694,7 +8022,8 @@ def _darlehen_liste(c, nur_sichtbare: bool = True) -> list[dict]:
 def _offene_posten(c) -> dict:
     """Mietrueckstaende laufender Wohnungs-Mieter ueber die GESAMTE Mietzeit:
     alle zugeordneten Mietzahlungen (ohne Kaution/NK-Abrechnung) minus Soll
-    aller aktiven Monate. Nur echte Rueckstaende (Saldo < 0) zaehlen."""
+    aller aktiven Monate. Nur echte Rueckstaende (Saldo < 0) zaehlen.
+    Der laufende Monat zaehlt erst mit, wenn er faellig und eingelesen ist (wie im Dashboard)."""
     ids = _sichtbare_liegenschaft_ids()
     lg_sql, lg_p = "", []
     if ids is not None:
@@ -7707,28 +8036,32 @@ def _offene_posten(c) -> dict:
     heute_iso = heute.isoformat()
     mieter = c.execute(
         f"SELECT * FROM mieter m WHERE aktiv=1 AND COALESCE(typ,'wohnung')='wohnung'{lg_sql} "
-        "AND mietbeginn IS NOT NULL AND mietbeginn <= ? "
+        "AND COALESCE(mietbeginn,'') <= ? "
         "AND (mietende IS NULL OR mietende >= ?)",
         lg_p + [heute_iso, heute_iso]
     ).fetchall()
     konds: dict[int, list] = {}
     for k in c.execute("SELECT * FROM kondition ORDER BY mieter_id, gueltig_ab"):
         konds.setdefault(k["mieter_id"], []).append(dict(k))
-    zahl: dict[int, float] = {}
-    for z in c.execute(
-        "SELECT mieter_id, SUM(betrag) s FROM zahlung "
-        "WHERE mieter_id IS NOT NULL AND zugeordnet_monat IS NOT NULL "
-        "AND COALESCE(ist_kaution,0)=0 AND COALESCE(ist_nk_abrechnung,0)=0 "
-        "GROUP BY mieter_id"
-    ):
-        zahl[z["mieter_id"]] = z["s"] or 0.0
     ende = date(heute.year, heute.month, 1)
+    if _monat_noch_offen(c, heute)[0]:
+        ende = (ende - timedelta(days=1)).replace(day=1)
+    zahl: dict[int, dict[str, float]] = {}
+    for z in c.execute(
+        "SELECT mieter_id, zugeordnet_monat AS ym, SUM(betrag) s FROM zahlung "
+        "WHERE mieter_id IS NOT NULL AND zugeordnet_monat <= ? "
+        "AND COALESCE(ist_kaution,0)=0 AND COALESCE(ist_nk_abrechnung,0)=0 "
+        "GROUP BY mieter_id, zugeordnet_monat", (f"{ende:%Y-%m}",)
+    ):
+        zahl.setdefault(z["mieter_id"], {})[z["ym"]] = z["s"] or 0.0
     summe = 0.0
     details = []
     for m in mieter:
         mk = konds.get(m["id"], [])
         try:
-            start = date(int(m["mietbeginn"][:4]), int(m["mietbeginn"][5:7]), 1)
+            # ohne Mietbeginn: ab der ersten Zahlung, sonst ab der ersten hinterlegten Miete
+            ab = m["mietbeginn"] or min(zahl.get(m["id"]) or [k["gueltig_ab"] for k in mk if k["gueltig_ab"] > "1990"])
+            start = date(int(ab[:4]), int(ab[5:7]), 1)
         except Exception:
             continue
         kum_soll = 0.0
@@ -7737,7 +8070,8 @@ def _offene_posten(c) -> dict:
                 kd = kondition_fuer_monat(mk, ym)
                 if kd:
                     kum_soll += (kd["kaltmiete"] or 0) + (kd["nk_vorauszahlung"] or 0) + (kd["hk_vorauszahlung"] or 0)
-        saldo = round((zahl.get(m["id"], 0.0)) - kum_soll, 2)
+        kum_ist = sum(b for ym, b in zahl.get(m["id"], {}).items() if not miete_unbekannt(m, mk, ym))
+        saldo = round(kum_ist - kum_soll, 2)
         if saldo < -0.5:
             summe += -saldo
             details.append({"name": m["name"], "saldo": saldo,
@@ -7877,6 +8211,12 @@ def darlehen_speichern(did):
 
 # ---------- Jinja-Filter ----------
 
+@app.template_filter("euro0")
+def euro0(value):
+    """Ganze Euro fuer Kennzahlen und Diagramme: 9.290"""
+    return f"{round(value or 0):,}".replace(",", ".")
+
+
 @app.template_filter("eur")
 def eur(value):
     if value is None:
@@ -7930,7 +8270,8 @@ def nnvn(name):
     m = re.match(r"^(.*?)((?:\s+(?:\([^)]*\)|\d+))*)$", n)
     kern, zusatz = m.group(1), m.group(2)
     teile = kern.split()
-    if len(teile) < 2:
+    # "Garage – Birkenstr. 7a" oder "SP 1 – 7 Birkenstr." sind Objekte, keine Personen
+    if len(teile) < 2 or re.search(r"\d|\s[–-]\s", kern):
         return n
     return f"{teile[-1]}, {' '.join(teile[:-1])}{zusatz}"
 
@@ -7986,7 +8327,7 @@ def _laufende_mieter_einer_liegenschaft(c, liegenschaft: str, datum_iso: str):
         "WHERE aktiv = 1 AND liegenschaft = ? "
         "  AND (mietbeginn IS NULL OR mietbeginn <= ?) "
         "  AND (mietende   IS NULL OR mietende   >= ?) "
-        "ORDER BY name",
+        "ORDER BY nachname(name)",
         (liegenschaft, datum_iso, datum_iso),
     ).fetchall()
     return rows

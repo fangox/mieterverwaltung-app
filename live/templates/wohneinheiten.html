@@ -75,7 +75,7 @@
         </td>
         <td>
           {% if we.aktueller_mieter %}
-            <a href="{{ url_for('mieter_edit', mieter_id=we.aktueller_mieter.id) }}">{{ we.aktueller_mieter.name }}</a>
+            <a href="{{ url_for('mieter_edit', mieter_id=we.aktueller_mieter.id) }}">{{ we.aktueller_mieter.name|nnvn }}</a>
             <span class="hint">seit {{ we.aktueller_mieter.mietbeginn|dedeu if we.aktueller_mieter.mietbeginn else '?' }}</span>
           {% else %}
             <span class="badge badge-leer">frei</span>

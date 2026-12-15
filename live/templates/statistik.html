@@ -64,7 +64,7 @@
           {% for m in gruppe.mieter %}
             <tr>
               <td class="col-mieter">
-                <strong>{{ m.name }}</strong>
+                <strong>{{ m.name|nnvn }}</strong>
                 {% if m.objekt %}<br><small class="muted">{{ m.objekt }}</small>{% endif %}
               </td>
               {% for ym in monate %}

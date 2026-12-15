@@ -21,14 +21,14 @@
 </p>
 
 {% if eingang and eingang.schwer %}
-  <div class="karte" style="border-left:4px solid #b3261e">
+  <div class="card" style="border-left:4px solid #b3261e">
     <strong>Der Eingangsordner stimmt nicht:</strong><br>
     {{ eingang.meldung }}
   </div>
 {% endif %}
 
 {% set scan_jahr = cfg.scan_jahr or '' %}
-<div class="karte" style="display:flex; gap:24px; flex-wrap:wrap; align-items:flex-end;">
+<div class="card" style="display:flex; gap:24px; flex-wrap:wrap; align-items:flex-end;">
   {% if cfg.scan_ordner %}
   <form method="post">
     <input type="hidden" name="action" value="ordner_einlesen">
@@ -87,7 +87,7 @@
 
 {% for e in arbeit %}
   {% set b = e.b %}
-  <div class="karte beleg-karte">
+  <div class="card beleg-karte">
     <div class="beleg-bild">
       {% if e.vorschau %}
         <a href="{{ url_for('beleg_datei', beleg_id=b.id) }}" target="_blank">
