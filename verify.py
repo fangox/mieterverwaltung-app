@@ -469,6 +469,64 @@ def stufe_z_zuordnung(mv, tmp):
           "Unlesbarer Monat wird abgelehnt; Anzeige stuerzt bei Altwerten nicht ab")
 
 
+def stufe_z_nk_vorschlag(mv, tmp):
+    """NK-Nachzahlung wird am Betrag erkannt, aber erst nach Bestaetigung umgebucht."""
+    import db as dbm
+    alt = dbm.DB_PATH
+    dbm.DB_PATH = Path(tmp) / "nkvorschlag.db"
+    try:
+        dbm.init()
+        with dbm.conn() as c:
+            m = c.execute("INSERT INTO mieter (name, liegenschaft, aktiv, typ) VALUES ('Test Mieter', 'Haus Test', 1, 'wohnung')").lastrowid
+            c.execute("INSERT INTO kondition (mieter_id, gueltig_ab, kaltmiete, nk_vorauszahlung, hk_vorauszahlung) VALUES (?, '2024-01-01', 400, 50, 50)", (m,))
+            ab = {}
+            for jahr, saldo in ((2023, -80.0), (2024, -500.0), (2025, -114.53)):
+                j = c.execute("INSERT INTO nk_jahr (jahr, liegenschaft) VALUES (?, 'Haus Test')", (jahr,)).lastrowid
+                ab[jahr] = c.execute("INSERT INTO nk_abrechnung (nk_jahr_id, mieter_id, saldo, bezahlt) VALUES (?,?,?,0)", (j, m, saldo)).lastrowid
+
+            def z(datum, betrag, zweck, nk=0, kaution=0):
+                return c.execute("INSERT INTO zahlung (buchungsdatum, betrag, zweck, mieter_id, zugeordnet_monat, ist_nk_abrechnung, ist_kaution, hash) "
+                                 "VALUES (?,?,?,?,?,?,?,?)", (datum, betrag, zweck, m, datum[:7], nk, kaution, f"{datum}{betrag}{zweck}")).lastrowid
+            z("2025-06-02", 500.0, "Miete")               # wie Monatsmiete: kein Vorschlag
+            z("2024-06-02", 80.0, "NK 2023", nk=1)        # schon markiert
+            z("2024-07-02", 80.0, "Nochmal 80")           # Abrechnung 2023 ist damit erledigt
+            z("2025-03-01", 114.53, "vor Zeitraumende")
+            z("2026-02-01", 114.53, "Kaution", kaution=1)
+            z("2026-03-01", 114.53, "Sonstiges")
+            richtig = z("2026-09-25", 114.53, "Nebenkosten Nachzahlung")
+            with mv.app.test_request_context("/"):
+                vor = mv._nk_vorschlaege(c)
+        pruef([v["zid"] for v in vor] == [richtig],
+              "NK-Nachzahlung erkannt: nur exakter Betrag, nach dem Zeitraum, nicht Miete/Kaution/schon markiert", str(vor))
+        with mv.app.test_request_context("/zahlungen/nk-vorschlaege", method="POST", data={"zid": ["999999"]}):
+            mv.nk_vorschlaege_uebernehmen()
+        with dbm.conn() as c:
+            vorher = c.execute("SELECT ist_nk_abrechnung FROM zahlung WHERE id=?", (richtig,)).fetchone()[0]
+        with mv.app.test_request_context("/zahlungen/nk-vorschlaege", method="POST", data={"zid": [str(richtig)]}):
+            mv.nk_vorschlaege_uebernehmen()
+        with dbm.conn() as c:
+            zr = c.execute("SELECT ist_nk_abrechnung, bestaetigt FROM zahlung WHERE id=?", (richtig,)).fetchone()
+            offen = [r[0] for r in c.execute("SELECT id FROM nk_abrechnung WHERE bezahlt=0 ORDER BY id")]
+            with mv.app.test_request_context("/"):
+                rest = mv._nk_vorschlaege(c)
+        pruef(vorher == 0 and tuple(zr) == (1, 1) and offen == [ab[2023], ab[2024]] and not rest,
+              "NK-Vorschlag: erst nach Bestaetigung markiert, genau die passende Abrechnung abgehakt", f"{tuple(zr)} {offen} {rest}")
+        with dbm.conn() as c:
+            for name, etage in (("Anna Zorn", "EG"), ("Zoe Adler", "3")):
+                we = c.execute("INSERT INTO wohneinheit (liegenschaft, bezeichnung, etage, qm) VALUES ('Haus Test', ?, ?, 50)", (name, etage)).lastrowid
+                c.execute("INSERT INTO mieter (name, liegenschaft, aktiv, typ, mietbeginn, wohneinheit_id) VALUES (?, 'Haus Test', 1, 'wohnung', '2024-01-01', ?)", (name, we))
+        seite = {}
+        for art in ("etage", "name"):
+            with mv.app.test_request_context(f"/dashboard?sort={art}"):
+                h = mv.dashboard()
+            seite[art] = h[h.index('class="matrix"'):]
+        pruef(seite["etage"].index("Anna Zorn") < seite["etage"].index("Zoe Adler")
+              and seite["name"].index("Adler, Zoe") < seite["name"].index("Zorn, Anna"),
+              "Dashboard: Sortierung umschaltbar, nach Etage (Standard) oder Nachname")
+    finally:
+        dbm.DB_PATH = alt
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # C. Seed & Rechenkern
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1330,6 +1388,11 @@ def stufe_f_texte(mv):
           and mv.nnvn("Brandt, Sabine Brandt") == "Brandt, Sabine Brandt"
           and mv.nnvn("Meier Immobilien GmbH") == "Meier Immobilien GmbH",
           "nnvn-Filter dreht normale Namen, schont Familie/Paare/Firmen")
+    pruef(mv.nnvn("Marco Rossi 2") == "Rossi, Marco 2" and mv.nnvn("Max Muster (Garage)") == "Muster, Max (Garage)"
+          and mv.nnvn("Stellplatz 3") == "Stellplatz 3",
+          "nnvn-Filter: Laufnummer und Klammerzusatz gelten nicht als Nachname")
+    pruef([r["name"] for r in mv._nach_nachname([{"name": n} for n in ("Zoe Adler", "Anna Zorn", "Bea Adler")])]
+          == ["Bea Adler", "Zoe Adler", "Anna Zorn"], "Mieterlisten: nach Nachname, dann Vorname")
 
     # --- Einheitliches Design (seit 28.09.2026 im praxtakt-Stil): alle oeffentlichen
     #     Seiten laden basis.css, die Unterseiten zusaetzlich seite.css ---
@@ -1933,6 +1996,7 @@ def main():
         stufe_n_datenordner(tmp)
         stufe_m_mietbericht(mv, tmp)
         stufe_z_zuordnung(mv, tmp)
+        stufe_z_nk_vorschlag(mv, tmp)
         stufe_w_uebernahme(mv, tmp)
         stufe_g_seo()
     finally:

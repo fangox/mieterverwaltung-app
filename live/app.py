@@ -2222,7 +2222,11 @@ def dashboard():
                 etage_rank = 998
         qm = (m["we_qm"] if "we_qm" in m.keys() else None) or 0
         return (etage_rank, qm, m["mietbeginn"] or "", (m["name"] or "").lower())
-    mieter = sorted(mieter, key=_we_sortkey)
+    # Wahl Etage/Nachname in der Session merken, wie der Status-Filter.
+    if request.args.get("sort") in ("etage", "name"):
+        session["dash_sort"] = request.args["sort"]
+    sortierung = session.get("dash_sort", "etage")
+    mieter = _nach_nachname(mieter) if sortierung == "name" else sorted(mieter, key=_we_sortkey)
     kond_by_mieter: dict[int, list] = {}
     for k in konditionen:
         kond_by_mieter.setdefault(k["mieter_id"], []).append(dict(k))
@@ -2392,7 +2396,7 @@ def dashboard():
             })
     return render_template("dashboard.html", monate=monate, matrix=matrix,
                            anzahl=anzahl, n_unzugeordnet=n_unzugeordnet,
-                           status_filter=status_filter, n_versteckt=n_versteckt,
+                           status_filter=status_filter, sortierung=sortierung, n_versteckt=n_versteckt,
                            offene=offene, kommend=kommend, vertragsarten=VERTRAGSARTEN)
 
 
@@ -2806,7 +2810,8 @@ def vorgang_liste():
             "SELECT id, bezeichnung, liegenschaft FROM wohneinheit ORDER BY liegenschaft, bezeichnung"
         ).fetchall()
         mieter = c.execute(
-            "SELECT id, name, typ FROM mieter WHERE aktiv=1 ORDER BY name").fetchall()
+            "SELECT id, name, typ FROM mieter WHERE aktiv=1").fetchall()
+        mieter = _nach_nachname(mieter)
     return render_template("vorgaenge.html", vorgaenge=rows, zeige=zeige,
                            liegenschaften=liegenschaften, einheiten=einheiten,
                            mieter=mieter, n_offen=n_offen, n_faellig=n_faellig,
@@ -2961,7 +2966,8 @@ def dokument_liste():
         einheiten = c.execute(
             "SELECT id, bezeichnung, liegenschaft FROM wohneinheit ORDER BY liegenschaft, bezeichnung"
         ).fetchall()
-        mieter = c.execute("SELECT id, name, typ FROM mieter WHERE aktiv=1 ORDER BY name").fetchall()
+        mieter = c.execute("SELECT id, name, typ FROM mieter WHERE aktiv=1").fetchall()
+        mieter = _nach_nachname(mieter)
     return render_template("dokumente.html", dokumente=rows, kategorien=DOK_KATEGORIEN,
                            liegenschaften=liegenschaften, einheiten=einheiten, mieter=mieter,
                            endungen=sorted(DOK_TYPEN), max_mb=DOK_MAX_BYTES // (1024 * 1024))
@@ -3824,6 +3830,11 @@ def _mieter_sortkey(name) -> str:
     return nnvn(n).casefold()
 
 
+def _nach_nachname(rows):
+    """Mieterzeilen nach Nachname, dann Vorname (Auswahllisten)."""
+    return sorted(rows, key=lambda m: (_mieter_sortkey(m["name"]), str(m["name"] or "").casefold()))
+
+
 @app.route("/mieter")
 def mieter_list():
     lg_sql, lg_p = _lg_bedingung_id("m.liegenschaft_id")
@@ -4008,8 +4019,9 @@ def mieter_neu():
         ).fetchall()]
         # Mögliche Eltern für Stellplatz/Garage: aktive Wohnungs-Mieter
         eltern_kandidaten = c.execute(
-            "SELECT id, name, objekt FROM mieter WHERE COALESCE(typ,'wohnung')='wohnung' AND aktiv=1 ORDER BY name"
+            "SELECT id, name, objekt FROM mieter WHERE COALESCE(typ,'wohnung')='wohnung' AND aktiv=1"
         ).fetchall()
+        eltern_kandidaten = _nach_nachname(eltern_kandidaten)
         we_order = "CASE etage WHEN 'EG' THEN 0 ELSE CAST(etage AS INTEGER) END, qm"
         if lg_aktiv:
             wohneinheiten = c.execute(
@@ -4162,9 +4174,10 @@ def mieter_edit(mieter_id):
         ).fetchall()]
         # Mögliche Eltern für diesen Stellplatz/diese Garage (alle aktiven Wohnungen, sich selbst ausgeschlossen)
         eltern_kandidaten = c.execute(
-            "SELECT id, name, objekt FROM mieter WHERE COALESCE(typ,'wohnung')='wohnung' AND aktiv=1 AND id != ? ORDER BY name",
+            "SELECT id, name, objekt FROM mieter WHERE COALESCE(typ,'wohnung')='wohnung' AND aktiv=1 AND id != ?",
             (mieter_id,)
         ).fetchall()
+        eltern_kandidaten = _nach_nachname(eltern_kandidaten)
         # Verknüpfte Kinder (nur sinnvoll bei Wohnungen)
         kinder = c.execute("""
             SELECT id, name, typ, objekt, aktiv
@@ -4297,6 +4310,9 @@ def upload():
         # Wenn unzugeordnete Absender da sind → direkt zur Absender-Übersicht
         with db.conn() as c:
             n_offen = c.execute("SELECT COUNT(*) AS n FROM zahlung WHERE mieter_id IS NULL").fetchone()["n"]
+            n_nk = len(_nk_vorschlaege(c))
+        if n_nk:
+            flash(f"{n_nk} mögliche NK-Nachzahlung(en) erkannt. Bitte unter „Zahlungen“ bestätigen.", "ok")
         if n_offen:
             return redirect(url_for("absender"))
         return redirect(url_for("zahlungen"))
@@ -4534,12 +4550,15 @@ def zahlungen():
 
         m_sql, m_p = _lg_bedingung_id("liegenschaft_id")
         mieter = c.execute(
-            f"SELECT id, name FROM mieter WHERE 1=1{m_sql} ORDER BY name", m_p
+            f"SELECT id, name FROM mieter WHERE 1=1{m_sql}", m_p
         ).fetchall()
+        mieter = _nach_nachname(mieter)
+        nk_vorschlaege = _nk_vorschlaege(c)
     return render_template("zahlungen.html", zahlungen=zs, mieter=mieter,
                            filter=filter_param, mieter_filter=mieter_filter,
                            zeitraum=zeitraum, konten=konten, konto_wahl=konto_wahl,
-                           offen_n=offen_n, today=date.today().isoformat())
+                           offen_n=offen_n, nk_vorschlaege=nk_vorschlaege,
+                           today=date.today().isoformat())
 
 
 def monat_norm(wert):
@@ -4597,6 +4616,65 @@ def zahlung_manuell():
             flash(f"Zahlung über {betrag:.2f} € manuell erfasst.", "ok")
         except Exception:
             flash("Zahlung konnte nicht gespeichert werden (Duplikat?).", "err")
+    return redirect(url_for("zahlungen"))
+
+
+def _nk_vorschlaege(c):
+    """Zahlungen, die auf den Cent einer Nachzahlung aus der NK-Abrechnung desselben Mieters
+    entsprechen, aber noch als Miete zaehlen. Nur Vorschlaege, der Nutzer bestaetigt.
+    Je Abrechnung hoechstens eine Zahlung, aus den 24 Monaten nach Ende des Zeitraums;
+    Betraege in Hoehe der Monatsmiete bleiben aussen vor (nicht zu unterscheiden)."""
+    lg_sql, lg_p = _lg_bedingung_id("m.liegenschaft_id")
+    posten = c.execute(
+        "SELECT a.id, a.mieter_id, a.saldo, j.jahr, j.zeitraum_bis, m.name AS mieter_name "
+        "FROM nk_abrechnung a JOIN nk_jahr j ON j.id=a.nk_jahr_id JOIN mieter m ON m.id=a.mieter_id "
+        f"WHERE a.saldo < -0.01{lg_sql} ORDER BY j.jahr DESC, m.name", lg_p).fetchall()
+    treffer, vergeben = [], set()
+    for a in posten:
+        ende = str(a["zeitraum_bis"] or f"{a['jahr']}-12-31")[:10]
+        bis = f"{int(ende[:4]) + 2}{ende[4:]}"
+        zs = c.execute(
+            "SELECT id, buchungsdatum, betrag, zweck, zugeordnet_monat, ist_nk_abrechnung FROM zahlung "
+            "WHERE mieter_id=? AND COALESCE(ist_kaution,0)=0 AND ABS(betrag + ?) < 0.005 "
+            "AND buchungsdatum > ? AND buchungsdatum <= ? ORDER BY buchungsdatum, id",
+            (a["mieter_id"], a["saldo"], ende, bis)).fetchall()
+        if any(z["ist_nk_abrechnung"] and z["id"] not in vergeben for z in zs):
+            vergeben.add(next(z["id"] for z in zs if z["ist_nk_abrechnung"] and z["id"] not in vergeben))
+            continue   # Nachzahlung ist schon markiert eingegangen
+        konds = c.execute("SELECT * FROM kondition WHERE mieter_id=?", (a["mieter_id"],)).fetchall()
+
+        def _wie_miete(z):
+            k = kondition_fuer_monat(konds, z["zugeordnet_monat"] or str(z["buchungsdatum"])[:7])
+            return bool(k) and abs(sum(k[f] or 0 for f in ("kaltmiete", "nk_vorauszahlung", "hk_vorauszahlung"))
+                                   - z["betrag"]) < 0.005
+        frei = [z for z in zs if z["id"] not in vergeben and not _wie_miete(z)]
+        if not frei:
+            continue
+        # Bei mehreren gleichen Betraegen gewinnt ein passender Verwendungszweck, sonst die frueheste.
+        z = min(frei, key=lambda x: not re.search(r"nebenk|abrechn|nachzahl", x["zweck"] or "", re.I))
+        vergeben.add(z["id"])
+        treffer.append({"zid": z["id"], "abrechnung_id": a["id"], "jahr": a["jahr"],
+                        "mieter_id": a["mieter_id"], "mieter_name": a["mieter_name"],
+                        "buchungsdatum": z["buchungsdatum"], "betrag": z["betrag"],
+                        "zweck": z["zweck"], "monat": z["zugeordnet_monat"]})
+    return treffer
+
+
+@app.route("/zahlungen/nk-vorschlaege", methods=["POST"])
+def nk_vorschlaege_uebernehmen():
+    """Markiert die angehakten Vorschlaege als NK-Zahlung und hakt genau die passende Abrechnung ab."""
+    gewaehlt = set(request.form.getlist("zid"))
+    with db.conn() as c:
+        passend = [v for v in _nk_vorschlaege(c) if str(v["zid"]) in gewaehlt]
+        for v in passend:
+            c.execute("UPDATE zahlung SET ist_nk_abrechnung=1, bestaetigt=1, "
+                      "bestaetigt_am=COALESCE(bestaetigt_am, CURRENT_TIMESTAMP) WHERE id=?", (v["zid"],))
+            c.execute("UPDATE nk_abrechnung SET bezahlt=1, bezahlt_am=? WHERE id=? AND COALESCE(bezahlt,0)=0",
+                      (v["buchungsdatum"], v["abrechnung_id"]))
+    if passend:
+        flash(f"{len(passend)} Zahlung(en) als NK-Nachzahlung markiert. Sie zählen nicht mehr als Miete.", "ok")
+    else:
+        flash("Nichts ausgewählt.", "err")
     return redirect(url_for("zahlungen"))
 
 
@@ -7848,10 +7926,13 @@ def nnvn(name):
               "mbh", "gesellschaft", "verwaltung", "immobilien", "stiftung", "verein")
     if low.startswith(praefixe) or any(f in low for f in firmen):
         return n
-    teile = n.split()
+    # Angehaengte Zusaetze wie "(Garage)" oder eine Laufnummer ("Marco Rossi 2") sind kein Nachname
+    m = re.match(r"^(.*?)((?:\s+(?:\([^)]*\)|\d+))*)$", n)
+    kern, zusatz = m.group(1), m.group(2)
+    teile = kern.split()
     if len(teile) < 2:
         return n
-    return f"{teile[-1]}, {' '.join(teile[:-1])}"
+    return f"{teile[-1]}, {' '.join(teile[:-1])}{zusatz}"
 
 
 @app.template_filter("dedeu")

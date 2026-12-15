@@ -21,7 +21,7 @@
       <select name="mieter_id" onchange="this.form.submit()" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;">
         <option value="">— Mieter filtern —</option>
         {% for m in mieter %}
-          <option value="{{ m.id }}" {% if mieter_filter == m.id|string %}selected{% endif %}>{{ m.name }}</option>
+          <option value="{{ m.id }}" {% if mieter_filter == m.id|string %}selected{% endif %}>{{ m.name|nnvn }}</option>
         {% endfor %}
       </select>
       {% if mieter_filter %}
@@ -50,6 +50,20 @@
 </div>
 {% endif %}
 
+{% if nk_vorschlaege %}
+<form method="post" action="{{ url_for('nk_vorschlaege_uebernehmen') }}" class="card" style="margin-bottom:16px">
+  <strong>{{ nk_vorschlaege|length }} mögliche NK-Nachzahlung{{ 'en' if nk_vorschlaege|length != 1 }} erkannt</strong>
+  <p class="hint">Der Betrag entspricht genau der Nachzahlung aus der Abrechnung, zählt aber noch als Miete.
+    Haken entfernen, wenn etwas nicht passt.</p>
+  {% for v in nk_vorschlaege %}
+  <label><input type="checkbox" name="zid" value="{{ v.zid }}" checked>
+    <strong>{{ v.mieter_name }}</strong>: {{ v.betrag|eur }} € am {{ v.buchungsdatum|dedeu }}, Abrechnung {{ v.jahr }}
+    {% if v.zweck %}<small>({{ v.zweck }})</small>{% endif %}</label>
+  {% endfor %}
+  <div class="actions"><button class="btn btn-primary">Als NK-Nachzahlung markieren</button></div>
+</form>
+{% endif %}
+
 <details class="card" style="margin-bottom:16px">
   <summary style="cursor:pointer;font-weight:600">+ Zahlung manuell erfassen (Bar / anderes Konto)</summary>
   <form method="post" action="{{ url_for('zahlung_manuell') }}" style="margin-top:12px">
@@ -64,7 +78,7 @@
         <select name="mieter_id">
           <option value="">— nicht zugeordnet —</option>
           {% for m in mieter %}
-            <option value="{{ m.id }}">{{ m.name }}</option>
+            <option value="{{ m.id }}">{{ m.name|nnvn }}</option>
           {% endfor %}
         </select>
       </label>
@@ -137,7 +151,7 @@
           <select name="mieter_id">
             <option value="">— nicht zugeordnet —</option>
             {% for m in mieter %}
-              <option value="{{ m.id }}" {% if m.id == z.mieter_id %}selected{% endif %}>{{ m.name }}</option>
+              <option value="{{ m.id }}" {% if m.id == z.mieter_id %}selected{% endif %}>{{ m.name|nnvn }}</option>
             {% endfor %}
           </select>
           <input type="month" name="monat" value="{{ z.zugeordnet_monat or '' }}">

@@ -19,6 +19,12 @@
         <option value="alle"    {% if status_filter == 'alle'    %}selected{% endif %}>alle aktiven</option>
       </select>
     </label>
+    <label>Sortierung:
+      <select name="sort" onchange="this.form.submit()">
+        <option value="etage" {% if sortierung == 'etage' %}selected{% endif %}>nach Etage</option>
+        <option value="name"  {% if sortierung == 'name'  %}selected{% endif %}>nach Nachname</option>
+      </select>
+    </label>
     {% if status_filter == 'laufend' and n_versteckt %}
       <small class="muted">({{ n_versteckt }} ausgeblendet)</small>
     {% endif %}
@@ -179,7 +185,7 @@
     {% for zeile in matrix %}
     <tr>
       <td class="sticky-col">
-        <a href="{{ url_for('mieter_edit', mieter_id=zeile.mieter.id) }}">{{ zeile.mieter.name }}{% if zeile.seq %} ({{ zeile.seq }}){% endif %}</a>
+        <a href="{{ url_for('mieter_edit', mieter_id=zeile.mieter.id) }}">{{ zeile.mieter.name|nnvn if sortierung == 'name' else zeile.mieter.name }}{% if zeile.seq %} ({{ zeile.seq }}){% endif %}</a>
         {% if zeile.mieter.we_bezeichnung %}<br><small>{{ zeile.mieter.we_bezeichnung }}{% if zeile.mieter.we_qm %} · {{ zeile.mieter.we_qm|eur }} qm{% endif %}</small>{% endif %}
         {% if zeile.mieter.mietende %}<br><small class="badge-ausgezogen">ausgezogen</small>{% endif %}
       </td>

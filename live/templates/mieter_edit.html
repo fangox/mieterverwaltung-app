@@ -174,7 +174,7 @@
       <option value="">— keine Verknüpfung —</option>
       {% for p in eltern_kandidaten %}
       <option value="{{ p.id }}" {% if (m.parent_mieter_id if m else '') == p.id %}selected{% endif %}>
-        {{ p.name }}{% if p.objekt %} — {{ p.objekt }}{% endif %}
+        {{ p.name|nnvn }}{% if p.objekt %} — {{ p.objekt }}{% endif %}
       </option>
       {% endfor %}
     </select>
