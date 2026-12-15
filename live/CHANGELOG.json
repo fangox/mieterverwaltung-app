@@ -1,5 +1,11 @@
 [
   {
+    "version": "v2026.12.15-06",
+    "titel": "Private Buchungen löschen",
+    "text": "Unter „Zahlungen“ löschst du mit „Kontoauszug abschließen“ private Buchungen, sobald alles zugeordnet ist. Du siehst vorher, was bleibt und was geht. Beim nächsten Einlesen kommt Gelöschtes nicht wieder, außer du lässt es ausdrücklich zu.",
+    "popup": true
+  },
+  {
     "version": "v2026.12.15-05",
     "titel": "Neues Dashboard und neues Design",
     "text": "Das Dashboard zeigt jetzt auf einen Blick, was eingegangen ist, was fehlt und was ansteht. Die große Monatstabelle findest du unter „Mieten je Monat“. Alle Listen sind nach Nachnamen sortiert. Rückstände werden genauer berechnet und können deshalb höher ausfallen als bisher.",

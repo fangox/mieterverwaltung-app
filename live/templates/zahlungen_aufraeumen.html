@@ -12,7 +12,9 @@
   <strong>kompletten Zeitraum</strong> mitbringt und du alte Jahrgänge nicht brauchst.
   Kombinierbar. <strong>Vor dem Löschen wird automatisch ein DB-Backup angelegt</strong>
   (<code>data/backups/</code>). Konditionen, Mieter und Abrechnungen bleiben unberührt –
-  gelöscht werden nur Einträge aus der Zahlungsliste.
+  gelöscht werden nur Einträge aus der Zahlungsliste, keine Abbuchungen. Enthält der nächste Kontoauszug
+  denselben Zeitraum, kommen sie zurück. Private Buchungen löschst du dauerhaft mit
+  <a href="{{ url_for('kontoauszug_abschliessen') }}">Kontoauszug abschließen</a>.
 </p>
 
 <form method="get" class="card" style="max-width:620px; padding:16px; display:grid; gap:14px">

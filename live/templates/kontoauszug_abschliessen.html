@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Kontoauszug abschließen – Mietverwaltung{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <div class="toolbar-titel"><h2>Kontoauszug abschließen</h2><p>Private Buchungen löschen, wenn alles zugeordnet ist</p></div>
+  <form method="get" class="inline"><label>Buchungen bis
+    <input type="date" name="bis" value="{{ bis }}" max="{{ heute }}" onchange="this.form.submit()"
+           title="Neuere Buchungen bleiben unangetastet"></label></form>
+  <a class="btn" href="{{ url_for('zahlungen') }}">Zu den Zahlungen</a>
+</div>
+
+<section class="card">
+  <h3>Das bleibt auf jeden Fall</h3>
+  {% if behalten %}<ul style="margin:0;padding-left:20px;columns:2 320px">
+    {% for grund, n in behalten.items() %}<li>{{ grund }}: <strong>{{ n }}</strong></li>{% endfor %}</ul>
+  {% else %}<p class="hint" style="margin:0">Noch keine zugeordneten Buchungen bis zu diesem Tag.</p>{% endif %}
+</section>
+
+{% if gruppen %}
+<form method="post" id="abschluss">
+  <input type="hidden" name="bis" value="{{ bis }}"><input type="hidden" name="stand" value="{{ stand }}">
+  <section class="card">
+    <h3>Das wird gelöscht, außer du hakst es an</h3>
+    <p class="hint" style="margin-top:0">{{ n_gesamt }} Buchungen, nach Auftraggeber oder Empfänger zusammengefasst.
+      Was nach Mieter oder Haus klingt, steht oben und ist schon angehakt. Hausnebenkosten am besten vorher
+      <a href="{{ url_for('vv_ausgaben') }}">einer Kategorie zuordnen</a>, dann bleiben sie von selbst.</p>
+    <input type="search" id="suche" placeholder="Name oder Verwendungszweck suchen" aria-label="Liste durchsuchen" style="max-width:420px;margin-bottom:12px">
+    <div style="max-height:520px;overflow:auto">
+    <table class="list" id="liste">
+      <thead><tr><th>Behalten</th><th>Name</th><th class="r">Buchungen</th><th class="r">Summe</th><th>Zuletzt</th><th>Hinweis</th></tr></thead>
+      <tbody>{% for g in gruppen %}
+        <tr><td><input type="checkbox" name="behalten" value="{{ g.key }}" data-n="{{ g.n }}" aria-label="{{ g.name }} behalten"{% if g.hinweis %} checked{% endif %}></td>
+          <td><strong>{{ g.name }}</strong><br><small class="muted">{{ g.zweck }}</small></td>
+          <td class="r">{{ g.n }}</td><td class="r nowrap">{{ g.summe|eur }} €</td><td class="nowrap">{{ g.letzte|dedeu }}</td>
+          <td>{% if g.hinweis %}<span class="badge">{{ g.hinweis }}</span>{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <h3><span id="weg">{{ n_gesamt }}</span> Buchungen löschen</h3>
+    <p class="hint" style="margin-top:0">Vorher legt die App eine Sicherung im Ordner <code>backups</code> an, darin stehen die Buchungen noch.
+      Ältere Sicherungen löscht die App nach und nach. Beim nächsten Einlesen überspringt sie die gelöschten Buchungen.</p>
+    {% if n_dateien %}<label class="inline"><input type="checkbox" name="dateien" value="1" checked>
+      Auch die {{ n_dateien }} Kontoauszüge löschen, die die App beim Einlesen abgelegt hat</label><br>{% endif %}
+    <label class="inline"><input type="checkbox" name="confirm" value="1" required> Ja, ich habe die Liste geprüft und kann die Kontoauszüge bei Bedarf noch einmal einlesen</label>
+    <div class="actions"><button class="btn btn-danger">Abschließen und löschen</button></div>
+  </section>
+</form>
+<script>
+(() => {
+  const form = document.getElementById('abschluss'), weg = document.getElementById('weg');
+  const zaehlen = () => { let n = {{ n_gesamt }}; form.querySelectorAll('input[name=behalten]:checked').forEach(b => n -= +b.dataset.n); weg.textContent = n.toLocaleString('de-DE'); };
+  form.addEventListener('change', zaehlen); zaehlen();
+  const zeilen = [...document.querySelectorAll('#liste tbody tr')].map(tr => [tr, tr.textContent.toLowerCase()]);
+  const suche = document.getElementById('suche');
+  suche.addEventListener('input', () => { const q = suche.value.trim().toLowerCase(); zeilen.forEach(([tr, t]) => tr.hidden = !t.includes(q)); });
+  suche.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+})();
+</script>
+{% else %}
+<div class="empty-state">{{ ic.i('zahlungen', 30) }}<h3>Nichts zu löschen</h3><p>Bis zu diesem Tag gibt es keine Buchungen, die die App nicht braucht.</p></div>
+{% endif %}
+
+{% if n_gesperrt %}
+<section class="card">
+  <h3>Gelöschte Buchungen zurückholen</h3>
+  <p class="hint" style="margin-top:0">{{ n_gesperrt }} gelöschte Buchungen überspringt die App beim Einlesen. Fehlt dir etwas, lass sie wieder zu
+    und lies den Kontoauszug noch einmal ein. Deine zugeordneten Buchungen kommen dadurch nicht doppelt.</p>
+  <form method="post" action="{{ url_for('import_wieder_zulassen') }}"><button class="btn">Gelöschte wieder zulassen</button></form>
+</section>
+{% endif %}
+{% endblock %}

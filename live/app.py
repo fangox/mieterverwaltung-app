@@ -84,14 +84,17 @@ def backup_db(grund: str = "auto"):
         ts = datetime.now().strftime("%Y%m%d-%H%M%S")
         dest = bak_dir / f"{src.stem}-{ts}.db"
         shutil.copy2(src, dest)
+        if dest.stat().st_size != src.stat().st_size:
+            return
         baks = sorted(bak_dir.glob(f"{src.stem}-*.db"))
         for old in baks[:-BACKUP_KEEP]:
             try:
                 old.unlink()
             except OSError:
                 pass
+        return dest
     except Exception:
-        pass
+        return
 
 
 # ── Live-Demo-Sandbox: schreibbar, aber pro IP kurz reserviert ───────────────
@@ -4557,8 +4560,8 @@ def upload():
             flash("Keine Datei gewählt.", "err")
             return redirect(url_for("upload"))
         content = f.read()
-        # Backup ablegen
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        # Backup ablegen (mit Mikrosekunden: zwei Importe in derselben Sekunde duerfen nicht kollidieren)
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         # Desktop-App: in den Datenordner (das App-Paket ist schreibgeschuetzt)
         _upl = DATA_DIR / "uploads" if LOCAL_ONLY else Path(__file__).parent / "uploads"
         backup = _upl / f"{ts}_{Path(f.filename).name}"
@@ -4572,8 +4575,10 @@ def upload():
         rest = DEMO_MAX_IMPORT if not LOCAL_ONLY else None
         gekappt = False
 
-        n_neu = n_dup = n_match = 0
+        n_neu = n_dup = n_match = n_privat = 0
         with db.conn() as c:
+            privat, aufgeteilt = ({z["hash"] for z in c.execute(
+                "SELECT hash FROM import_gesperrt WHERE grund = ?", (g_,))} for g_ in ("privat", "aufgeteilt"))
             for row in parse_outbank_csv(content):
                 if rest is not None and rest <= 0:
                     gekappt = True
@@ -4582,8 +4587,15 @@ def upload():
                 if exists:
                     n_dup += 1
                     continue
+                if row["hash"] in aufgeteilt:
+                    n_dup += 1
+                    continue
                 mieter_id = auto_match_mieter(c, row["name"], row["iban"], row.get("betrag"),
                                               row.get("buchungsdatum"))
+                # beim Abschliessen geloescht: bleibt draussen, ausser es passt inzwischen ein Mieter
+                if row["hash"] in privat and not mieter_id:
+                    n_privat += 1
+                    continue
                 if mieter_id:
                     n_match += 1
                 # Default: Buchungsmonat = Mietmonat (außer Tag >= TAG_FUER_FOLGEMONAT → Folgemonat)
@@ -4609,6 +4621,9 @@ def upload():
                 exists = c.execute("SELECT id FROM ausgabe WHERE hash = ?", (row["hash"],)).fetchone()
                 if exists:
                     continue
+                if row["hash"] in privat:
+                    n_privat += 1
+                    continue
                 c.execute("""
                     INSERT INTO ausgabe (buchungsdatum, betrag, waehrung, name, iban, zweck,
                                          konto, kundenreferenz, mandatsreferenz, hash, import_batch)
@@ -4631,6 +4646,8 @@ def upload():
                    "u. a. Sparkasse (CAMT-CSV), Volksbank/VR und Outbank. ")
         msg += (f"{n_neu} neu, {n_dup} Duplikate übersprungen, {n_match} automatisch zugeordnet, "
                 f"{n_ausgaben} Ausgaben erfasst.")
+        if n_privat:
+            msg += f" {n_privat} Buchungen übersprungen, die du beim Abschließen gelöscht hattest."
         if gekappt:
             msg += (f" · Demo-Limit erreicht: Es werden pro Import höchstens "
                     f"{DEMO_MAX_IMPORT} Buchungen übernommen. In der Vollversion gibt es keine Grenze.")
@@ -4663,6 +4680,7 @@ def upload_letzten_loeschen():
         n = c.execute("DELETE FROM zahlung WHERE import_batch = ?", (letzter["batch"],)).rowcount
         n_a = c.execute("DELETE FROM ausgabe WHERE import_batch = ?", (letzter["batch"],)).rowcount
         c.execute("DELETE FROM import_log WHERE id = ?", (letzter["id"],))
+        c.execute("DELETE FROM import_gesperrt WHERE grund = 'aufgeteilt' AND import_batch = ?", (letzter["batch"],))
         if letzter["backup_pfad"]:
             backup_path = Path(letzter["backup_pfad"])
             if backup_path.exists():
@@ -4725,6 +4743,160 @@ def zahlungen_aufraeumen():
                            vor_jahr=vor_jahr, nur_unzugeordnet=nur_unzugeordnet,
                            kaution_behalten=kaution_behalten,
                            vorschau=vorschau, aktuelles_jahr=date.today().year)
+
+
+# ---------- Kontoauszug abschliessen (private Buchungen entfernen) ----------
+
+# Nur Hinweise: was danach klingt, ist in der Vorschau zum Behalten vorgemerkt.
+_HAUS_WORTE = re.compile(
+    r"grundsteuer|grundbesitz|stadtwerke|stadtkasse|abfall|müll|schornstein|kaminkehr|gebäude|geb\.?vers|hausgeld|"
+    r"haus ?(?:und|&|\+) ?grund|haus-?verwalt|heizung|heizkosten|heizöl|fernwärme|abwasser|wasserwerk|entwässerung|"
+    r"niederschlag|techem|\bista\b|brunata|rauchmelder|sanitär|dachdecker|handwerk|elektro(?:technik|installation)|"
+    r"malerbetrieb|hausmeister|gebäudereinigung|winterdienst|immobilie|notar|grundbuch|steuerberat|darlehen|kredit|"
+    r"baufinanz|bauspar|mieter|miete|wohnung|nebenkosten|betriebskosten|kaution", re.I)
+
+
+def _abschluss_gruppen(c, bis: str) -> tuple[list[dict], dict]:
+    """(Gruppen nicht gebrauchter Buchungen bis `bis`, Anzahl behaltener Buchungen je Grund).
+    Behalten wird immer, woran irgendetwas in der App haengt: im Zweifel bleibt eine Buchung."""
+    belege_an = {(l["ziel_typ"], l["ziel_id"]) for l in c.execute("SELECT ziel_typ, ziel_id FROM beleg_link")}
+    refs = [r["referenz"].strip().lower() for r in c.execute(
+        "SELECT referenz FROM nk_kostenpos WHERE LENGTH(TRIM(COALESCE(referenz,''))) >= 4")]
+    mieter = c.execute("SELECT name, iban FROM mieter").fetchall()
+    ibans = {re.sub(r"\s", "", m["iban"]).upper(): m["name"] for m in mieter if m["iban"]}
+    namen = []
+    for m in mieter:
+        worte = [w for w in re.findall(r"[\w'-]+", re.sub(r"\([^)]*\)|\d+", " ", m["name"] or "").lower()) if len(w) > 2]
+        if len(worte) >= 2:
+            namen.append((set(worte[:2]), m["name"]))
+    strassen = set()
+    for l in c.execute("SELECT name, adresse FROM liegenschaft"):
+        for text in (l["name"], (l["adresse"] or "").split(",")[0]):
+            wort = re.split(r"\s*\d|\s+-", (text or "").strip().lower())[0].strip()
+            wort = re.sub(r"(stra(?:ß|ss)e|str\.?)$", "", wort).strip()
+            if len(wort) >= 5:
+                strassen.add(wort)
+
+    behalten: dict[str, int] = {}
+    gruppen: dict[str, dict] = {}
+
+    def pruefe(z, art, grund):
+        if grund:
+            behalten[grund] = behalten.get(grund, 0) + 1
+            return
+        name = (z["name"] or "").strip()
+        key = hashlib.sha256(f"{art}|{name.casefold()}".encode()).hexdigest()[:12]
+        g_ = gruppen.setdefault(key, {"key": key, "art": art, "name": name or "(ohne Namen)", "n": 0, "summe": 0.0,
+                                      "letzte": "", "zweck": "", "hinweis": "", "ids": [], "hashes": []})
+        g_["n"] += 1
+        g_["summe"] += z["betrag"] or 0
+        g_["ids"].append(z["id"])
+        if z["hash"]:
+            g_["hashes"].append(z["hash"])
+        if (z["buchungsdatum"] or "") >= g_["letzte"]:
+            g_["letzte"], g_["zweck"] = z["buchungsdatum"] or "", (z["zweck"] or "")[:90]
+        if not g_["hinweis"]:
+            text = f"{name} {z['zweck'] or ''}".lower()
+            worte = set(re.findall(r"[\w'-]+", text))
+            treffer = ibans.get(re.sub(r"\s", "", z["iban"] or "").upper()) or next(
+                (n for w, n in namen if w <= worte), None)
+            if treffer:
+                g_["hinweis"] = f"Mieter {nnvn(treffer)}"
+            elif any(s_ in text for s_ in strassen):
+                g_["hinweis"] = "nennt eine deiner Liegenschaften"
+            elif (wort := _HAUS_WORTE.search(text)):
+                g_["hinweis"] = f"klingt nach Haus („{wort.group(0)}“)"
+
+    for z in c.execute("SELECT * FROM zahlung WHERE COALESCE(buchungsdatum,'') <= ?", (bis,)):
+        pruefe(z, "ein", "Einem Mieter zugeordnet" if z["mieter_id"] else
+               "Kaution oder Nebenkosten-Nachzahlung" if z["ist_kaution"] or z["ist_nk_abrechnung"] else
+               "Von Hand erfasst" if (z["hash"] or "").startswith("manuell-") else
+               "Teil einer aufgeteilten Zahlung" if re.search(r"\(Teil \d+/\d+\)$", z["zweck"] or "") else
+               "Mit Beleg verknüpft" if ("zahlung", z["id"]) in belege_an else
+               "Von dir zum Behalten markiert" if z["behalten"] else "")
+    for z in c.execute("SELECT * FROM ausgabe WHERE COALESCE(buchungsdatum,'') <= ?", (bis,)):
+        suchtext = " ".join(str(z[k] or "") for k in
+                            ("zweck", "name", "iban", "konto", "kundenreferenz", "mandatsreferenz")).lower()
+        pruefe(z, "aus", "Mit Kategorie oder Liegenschaft (Anlage V)" if z["kategorie"] or z["liegenschaft"] or z["vv_notiz"] else
+               "Mit Beleg verknüpft" if ("ausgabe", z["id"]) in belege_an else
+               "Darlehensrate" if "Darl.-Leistung" in (z["zweck"] or "") else
+               "Passt zu einer Nebenkosten-Position" if any(r_ in suchtext for r_ in refs) else
+               "Von dir zum Behalten markiert" if z["behalten"] else "")
+    liste = sorted(gruppen.values(), key=lambda g_: (not g_["hinweis"], -g_["n"], g_["name"].casefold()))
+    return liste, behalten
+
+
+def _auszug_dateien(c) -> list[Path]:
+    """Abgelegte Kontoauszuege (nur Dateien im eigenen uploads-Ordner)."""
+    ordner = ((DATA_DIR if LOCAL_ONLY else Path(__file__).parent) / "uploads").resolve()
+    pfade = {Path(r["backup_pfad"]) for r in c.execute(
+        "SELECT backup_pfad FROM import_log WHERE COALESCE(backup_pfad,'') <> ''")}
+    return sorted(p for p in pfade if p.is_file() and p.resolve().parent == ordner)
+
+
+@app.route("/zahlungen/abschliessen", methods=["GET", "POST"])
+def kontoauszug_abschliessen():
+    """Loescht alle Buchungen, an denen nichts haengt (meist private), und merkt sich nur ihren
+    Fingerabdruck, damit sie beim naechsten Einlesen nicht zurueckkommen."""
+    bis = (request.values.get("bis") or "")[:10]
+    try:
+        date.fromisoformat(bis)
+    except ValueError:
+        bis = date.today().isoformat()
+    with db.conn() as c:
+        gruppen, behalten = _abschluss_gruppen(c, bis)
+        dateien = _auszug_dateien(c)
+        n_gesperrt = c.execute("SELECT COUNT(*) FROM import_gesperrt WHERE grund = 'privat'").fetchone()[0]
+        stand = hashlib.sha256("|".join(f"{g_['key']}:{g_['n']}" for g_ in gruppen).encode()).hexdigest()[:16]
+        if request.method == "POST":
+            zurueck = redirect(url_for("kontoauszug_abschliessen", bis=bis))
+            if request.form.get("confirm") != "1":
+                flash("Bitte zuerst die Sicherheitsabfrage bestätigen.", "err")
+                return zurueck
+            if request.form.get("stand") != stand:
+                flash("Inzwischen haben sich die Buchungen geändert. Bitte sieh dir die Liste noch einmal an.", "err")
+                return zurueck
+            if not backup_db("auszug-abschliessen"):
+                flash("Die Sicherung vor dem Löschen hat nicht geklappt. Es wurde nichts gelöscht.", "err")
+                return zurueck
+            halten = set(request.form.getlist("behalten"))
+            c.execute("PRAGMA secure_delete = ON")
+            n_weg = n_bleibt = 0
+            for g_ in gruppen:
+                tab = "zahlung" if g_["art"] == "ein" else "ausgabe"
+                ids = [(i,) for i in g_["ids"]]
+                if g_["key"] in halten:
+                    c.executemany(f"UPDATE {tab} SET behalten = 1 WHERE id = ?", ids)
+                    n_bleibt += g_["n"]
+                    continue
+                c.executemany("INSERT OR IGNORE INTO import_gesperrt (hash) VALUES (?)", [(h,) for h in g_["hashes"]])
+                c.executemany(f"DELETE FROM {tab} WHERE id = ?", ids)
+                n_weg += g_["n"]
+            c.commit()
+            n_dat = 0
+            if request.form.get("dateien") == "1":
+                for p in dateien:
+                    try:
+                        p.unlink()
+                        n_dat += 1
+                    except OSError:
+                        flash(f"Der abgelegte Kontoauszug {p.name} ließ sich nicht löschen.", "err")
+            flash(f"Abgeschlossen: {n_weg} Buchungen gelöscht, {n_bleibt} zusätzlich behalten"
+                  + (f", {n_dat} abgelegte Kontoauszüge entfernt" if n_dat else "")
+                  + ". Vorher wurde eine Sicherung angelegt.", "ok")
+            return redirect(url_for("zahlungen"))
+    return render_template("kontoauszug_abschliessen.html", gruppen=gruppen, behalten=behalten, bis=bis,
+                           n_dateien=len(dateien), n_gesperrt=n_gesperrt, stand=stand,
+                           n_gesamt=sum(g_["n"] for g_ in gruppen), heute=date.today().isoformat())
+
+
+@app.route("/zahlungen/wieder-zulassen", methods=["POST"])
+def import_wieder_zulassen():
+    """Geloeschte Buchungen duerfen beim naechsten Einlesen wieder herein."""
+    with db.conn() as c:
+        n = c.execute("DELETE FROM import_gesperrt WHERE grund = 'privat'").rowcount
+    flash(f"{n} gelöschte Buchungen sind wieder zugelassen. Lies jetzt den Kontoauszug noch einmal ein.", "ok")
+    return redirect(url_for("upload"))
 
 
 # ---------- Absender (Mieter aus CSV anlegen) ----------
@@ -5177,6 +5349,10 @@ def zahlung_aufteilen(zid):
                       z["konto"], h, z["mieter_id"], t["monat"], t["kaution"],
                       z["import_batch"]))
             c.execute("DELETE FROM zahlung WHERE id=?", (zid,))
+            # sonst kaeme das Original beim naechsten Einlesen zusaetzlich zu den Teilen zurueck
+            if z["hash"]:
+                c.execute("INSERT OR REPLACE INTO import_gesperrt (hash, grund, import_batch) VALUES (?, 'aufgeteilt', ?)",
+                          (z["hash"], z["import_batch"]))
             flash(f"Zahlung in {len(teile)} Teile aufgeteilt.", "ok")
             return redirect(url_for("zahlungen"))
         # Felder in einfache Werte lesen, solange die Verbindung offen ist

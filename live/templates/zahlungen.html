@@ -32,6 +32,7 @@
     <form method="post" action="{{ url_for('rematch') }}" class="inline">
       <button class="btn">Auto-Match neu starten</button>
     </form>
+    <a href="{{ url_for('kontoauszug_abschliessen') }}" class="btn" title="Private Buchungen löschen, wenn alles zugeordnet ist">Kontoauszug abschließen</a>
     <a href="{{ url_for('zahlungen_aufraeumen') }}" class="btn">🧹 Aufräumen</a>
   </div>
 </div>

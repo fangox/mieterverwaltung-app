@@ -7,7 +7,7 @@ DB_PATH = Path(__file__).parent / "data" / "demo.db"
 # Bei jeder Schema-Aenderung hochzaehlen. init() laeuft nur durch, wenn die
 # Datenbank noch auf einem aelteren Stand steht — so kann init() bei jedem
 # Request guenstig gegen die jeweilige Nutzer-DB aufgerufen werden.
-SCHEMA_VERSION = 19
+SCHEMA_VERSION = 20
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mieter (
@@ -218,6 +218,16 @@ CREATE TABLE IF NOT EXISTS ausgabe (
     importiert_am DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_ausgabe_batch ON ausgabe(import_batch);
+
+-- Buchungen, die beim Einlesen uebersprungen werden: nur der Fingerabdruck, keine Inhalte.
+-- grund 'privat' = beim Abschliessen geloescht (laesst sich wieder zulassen),
+-- 'aufgeteilt' = Original einer aufgeteilten Zahlung (kaeme sonst doppelt zurueck)
+CREATE TABLE IF NOT EXISTS import_gesperrt (
+    hash TEXT PRIMARY KEY,
+    grund TEXT NOT NULL DEFAULT 'privat',
+    import_batch TEXT,
+    erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
+);
 -- idx_ausgabe_kategorie wird in init() angelegt, nachdem die Spalte sicher existiert
 
 -- ---------- V+V / Anlage V ----------
@@ -856,6 +866,10 @@ def init(force: bool = False):
             if j and mo and 1 <= mo <= 12:
                 c.execute("UPDATE zahlung SET zugeordnet_monat=? WHERE zugeordnet_monat=?",
                           (f"{j:04d}-{mo:02d}", alt))
+        # v20: Kontoauszug abschliessen, einzelne Buchungen dauerhaft behalten
+        for tab in ("zahlung", "ausgabe"):
+            if "behalten" not in {r["name"] for r in c.execute(f"PRAGMA table_info({tab})")}:
+                c.execute(f"ALTER TABLE {tab} ADD COLUMN behalten INTEGER DEFAULT 0")
         c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 

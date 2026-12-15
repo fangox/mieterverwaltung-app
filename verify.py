@@ -829,7 +829,7 @@ OEFFENTLICH = ["/", "/faq", "/impressum", "/datenschutz", "/ratgeber-fuer-privat
                "/excel-alternative-fuer-vermieter", "/mieter-zahlt-nicht",
                "/nebenkostenabrechnung-software", "/vermieter-software", "/notion-mieterverwaltung",
                "/ratgeber", "/techem-heizkostenabrechnung-einlesen"]
-APP_SEITEN = ["/dashboard", "/monatsuebersicht", "/mieter", "/mieter/drucken", "/zahlungen", "/zahlungen/aufraeumen",
+APP_SEITEN = ["/dashboard", "/monatsuebersicht", "/mieter", "/mieter/drucken", "/zahlungen", "/zahlungen/aufraeumen", "/zahlungen/abschliessen",
               "/vorauszahlungen?jahr=2025", "/nk", "/hk",
               "/vv?jahr=2025", "/liegenschaften", "/mandanten", "/upload", "/absender", "/statistik",
               "/wohneinheiten", "/leerstand", "/vorgaenge", "/vorgaenge?status=alle",
@@ -2144,6 +2144,73 @@ def stufe_g_seo():
           (r.stdout + r.stderr).strip().splitlines()[-1] if (r.stdout or r.stderr) else "")
 
 
+def stufe_y_abschluss(tmp):
+    """Kontoauszug abschliessen: Privates weg (auch bei erneutem Einlesen), Gebrauchtes bleibt, Zurueckholen geht."""
+    stufe("Y. Kontoauszug abschliessen")
+    stmp = Path(tmp) / "abschluss"
+    stmp.mkdir(parents=True, exist_ok=True)
+    code = r"""
+import os, sys, json, io, re
+os.environ['MIETVERWALTUNG_LOCAL_ONLY'] = '1'; os.environ['MIETVERWALTUNG_KEIN_NETZ'] = '1'
+os.environ['MIETVERWALTUNG_DB_DATEI'] = TMP + '/meine.db'
+sys.path.insert(0, LIVE); os.chdir(LIVE)
+import app, db
+from pathlib import Path
+app.DATA_DIR = Path(TMP); db.DB_PATH = Path(TMP) / 'meine.db'; db.init()
+c = app.app.test_client(); r = {}
+with db.conn() as k:
+    k.execute("INSERT INTO liegenschaft (name) VALUES ('Rosenweg 12')")
+    k.execute("INSERT INTO mieter (name, aktiv, typ, mietbeginn, liegenschaft) VALUES ('Anna Becker',1,'wohnung','2024-01-01','Rosenweg 12')")
+kopf = 'Auftragskonto;Buchungstag;Valutadatum;Buchungstext;Verwendungszweck;Beguenstigter/Zahlungspflichtiger;Kontonummer/IBAN;BIC (SWIFT-Code);Betrag;Waehrung;Info'
+def z(tag, zweck, name, betrag): return f'DE1;{tag};{tag};X;{zweck};{name};DE99;BIC;{betrag};EUR;ok'
+csv = '\n'.join([kopf, z('03.11.2026','Miete','Anna Becker','700,00'), z('04.11.2026','Geschenk','Oma Erna','50,00'),
+    z('05.11.2026','Einkauf','Supermarkt','-80,00'), z('06.11.2026','Grundsteuer Rosenweg','Stadt Musterstadt','-200,00'),
+    z('07.11.2026','Darl.-Leistung 123 Tilgung 10,00','Bank','-300,00'), z('08.11.2026','Reparatur','Firma Kat','-90,00'),
+    z('09.11.2026','Sparbuch','Tante Ida','60,00')])
+def lies(): return c.post('/upload', data={'csv': (io.BytesIO(csv.encode()), 'k.csv')}, content_type='multipart/form-data', follow_redirects=True).get_data(as_text=True)
+def stand():
+    with db.conn() as k:
+        return sorted([x[0] for x in k.execute('SELECT name FROM zahlung')] + [x[0] for x in k.execute('SELECT name FROM ausgabe')])
+lies(); r['alle'] = stand()
+with db.conn() as k:
+    k.execute("UPDATE ausgabe SET kategorie='erhaltung' WHERE name='Firma Kat'")
+U = '/zahlungen/abschliessen?bis=2026-11-08'
+h = c.get(U).get_data(as_text=True)
+st = re.search(r'name="stand" value="(\w+)"', h).group(1)
+halten = re.findall(r'name="behalten" value="(\w+)"[^>]*checked', h)
+r['vormerkung'] = len(halten)
+r['ohne_ja'] = (c.post('/zahlungen/abschliessen', data={'bis': '2026-11-08', 'stand': st, 'behalten': halten}).status_code, len(stand()))
+c.post('/zahlungen/abschliessen', data={'bis': '2026-11-08', 'stand': 'falsch', 'confirm': '1'}); r['alter_stand'] = len(stand())
+r['csv_vorher'] = len(list((Path(TMP) / 'uploads').glob('*')))
+c.post('/zahlungen/abschliessen', data={'bis': '2026-11-08', 'stand': st, 'behalten': halten, 'confirm': '1', 'dateien': '1'})
+r['danach'] = stand(); r['csv_nachher'] = len(list((Path(TMP) / 'uploads').glob('*')))
+r['sicherung'] = len(list((Path(TMP) / 'backups').glob('*.db')))
+roh = (Path(TMP) / 'meine.db').read_bytes(); r['spuren'] = b'Oma Erna' in roh or b'Supermarkt' in roh
+r['meldung'] = 'übersprungen, die du beim Abschließen' in lies(); r['nochmal'] = stand()
+c.post('/zahlungen/wieder-zulassen'); lies(); r['zurueck'] = stand()
+# aufgeteilte Zahlung kommt beim erneuten Einlesen nicht doppelt
+with db.conn() as k: zid = k.execute("SELECT id FROM zahlung WHERE name='Anna Becker'").fetchone()[0]
+c.post(f'/zahlung/{zid}/aufteilen', data={'betrag': ['500,00', '200,00'], 'monat': ['2026-11', '2026-11']})
+r['geteilt'] = stand().count('Anna Becker'); lies(); r['geteilt2'] = stand().count('Anna Becker')
+print('ERG' + json.dumps(r))
+""".replace("TMP", repr(str(stmp))).replace("LIVE", repr(str(LIVE)))
+    p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    zeile = next((l for l in p.stdout.splitlines() if l.startswith("ERG")), None)
+    pruef(zeile is not None, "Abschluss-Pruefung laeuft durch", p.stderr[-400:])
+    if not zeile:
+        return
+    e = json.loads(zeile[3:])
+    bleibt = ["Anna Becker", "Bank", "Firma Kat", "Stadt Musterstadt", "Tante Ida"]
+    pruef(len(e["alle"]) == 7 and e["danach"] == bleibt and e["vormerkung"] == 1,
+          "Abschliessen: Miete, Darlehen, Kategorie, Vorgemerktes und Neueres bleiben, Privates ist weg", str(e))
+    pruef(e["ohne_ja"] == [302, 7] and e["alter_stand"] == 7, "Abschliessen: ohne Bestaetigung oder mit alter Liste passiert nichts")
+    pruef(e["sicherung"] >= 1 and e["csv_vorher"] == 1 and e["csv_nachher"] == 0 and not e["spuren"],
+          "Abschliessen: Sicherung angelegt, abgelegte CSV und Reste in der Datenbankdatei entfernt", str(e))
+    pruef(e["nochmal"] == bleibt and e["meldung"], "Erneut einlesen: Geloeschtes bleibt draussen, nichts doppelt", str(e["nochmal"]))
+    pruef(e["zurueck"] == e["alle"], "Wieder zulassen: Einlesen holt alles zurueck, nichts doppelt", str(e["zurueck"]))
+    pruef(e["geteilt"] == 2 and e["geteilt2"] == 2, "Aufgeteilte Zahlung kommt beim erneuten Einlesen nicht doppelt", str(e))
+
+
 def main():
     print("Verify mieterverwaltung.org — Wegwerf-DBs, kein Zugriff auf echte Daten/Server.")
     tmp = tempfile.mkdtemp(prefix="mv-verify-")
@@ -2167,6 +2234,7 @@ def main():
         stufe_v_schema_migration(db, tmp)
         stufe_l_desktop(mv, tmp)
         stufe_q_neuigkeiten(mv, tmp)
+        stufe_y_abschluss(tmp)
         stufe_q_update(mv)
         stufe_n_datenordner(tmp)
         stufe_m_mietbericht(mv, tmp)

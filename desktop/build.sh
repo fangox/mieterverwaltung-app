@@ -186,7 +186,15 @@ echo "== DMG =="
 STAGE=$(mktemp -d)
 cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Programme"
-hdiutil create -quiet -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+# hdiutil bleibt selten ohne Fehler haengen (15.12.2026): hoechstens 5 Minuten, dann neuer Versuch
+DMG_OK=false
+for VERSUCH in 1 2 3; do
+    if perl -e 'alarm shift; exec @ARGV or die' 300 \
+        hdiutil create -quiet -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG"; then DMG_OK=true; break; fi
+    echo "DMG-Versuch $VERSUCH gescheitert" >&2
+    rm -f "$DMG"
+done
+$DMG_OK || { echo "Abbruch: DMG liess sich nicht erstellen." >&2; exit 1; }
 rm -rf "$STAGE"
 
 if ! $UNSIGNIERT; then
