@@ -7,13 +7,13 @@
 </div>
 
 {% for e in eintraege %}
-<div class="card" style="max-width:860px">
+<div class="card">
   <h3 style="margin:0 0 6px">{{ e.titel }}</h3>
   <p style="margin:0 0 8px;line-height:1.55">{{ e.text }}</p>
   <p class="hint" style="margin:0">{{ e.datum }} · {{ e.version }}</p>
 </div>
 {% else %}
-<div class="card" style="max-width:860px"><p class="hint" style="margin:0">Noch keine Einträge.</p></div>
+<div class="card"><p class="hint" style="margin:0">Noch keine Einträge.</p></div>
 {% endfor %}
 
 {% endblock %}

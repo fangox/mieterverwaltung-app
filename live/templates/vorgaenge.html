@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Vorgänge – Mieterverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
   <h2>Vorgänge</h2>
+  {{ s.neu_knopf('+ Neuer Vorgang') }}
   <div class="filters">
     {% for k, label in [('offen','offen'), ('erledigt','erledigt'), ('alle','alle')] %}
       <a class="btn btn-small {{ 'btn-primary' if zeige == k }}"
@@ -13,20 +15,7 @@
   </div>
 </div>
 
-<div class="kpi-grid">
-  <div class="kpi">
-    <div class="kpi-label">Offen</div>
-    <div class="kpi-wert">{{ n_offen }}</div>
-    <div class="kpi-sub">{% if n_offen %}Vorgänge ohne Abschluss{% else %}nichts offen{% endif %}</div>
-  </div>
-  <div class="kpi">
-    <div class="kpi-label">Überfällig</div>
-    <div class="kpi-wert" style="color: {{ 'var(--warn)' if n_faellig else 'inherit' }}">{{ n_faellig }}</div>
-    <div class="kpi-sub">{% if n_faellig %}Frist ist verstrichen{% else %}alle Fristen gehalten{% endif %}</div>
-  </div>
-</div>
-
-{# ── Neuer Vorgang ──────────────────────────────────────────────────── #}
+<div id="neu" class="neu"{% if not (vorgaenge or zeige != 'offen') %} data-offen{% endif %}>
 <form method="post" action="{{ url_for('vorgang_neu') }}" class="card">
   <h3>Neuer Vorgang</h3>
   <div class="grid2">
@@ -65,6 +54,14 @@
   <label class="inline"><input type="checkbox" name="dringend"> als dringend markieren</label>
   <div class="actions"><button class="btn btn-primary">Vorgang anlegen</button></div>
 </form>
+</div>
+<div class="kpi-grid">
+  {{ s.kachel('Offen', n_offen, 'Vorgänge ohne Abschluss' if n_offen else 'nichts offen', 'vorgang') }}
+  {{ s.kachel('Überfällig', n_faellig, 'Frist ist verstrichen' if n_faellig else 'alle Fristen gehalten', 'vorauszahlung', warn=n_faellig > 0) }}
+</div>
+
+
+
 
 {% if not vorgaenge %}
   <div class="empty-state">
@@ -74,7 +71,9 @@
        Mieterwechsel. Sie erscheinen zusätzlich auf der Akte der jeweiligen Einheit.</p>
   </div>
 {% else %}
-<table class="list">
+<section class="card">
+<div class="dk-h"><h3>{{ {"offen": "Offene Vorgänge", "erledigt": "Erledigte Vorgänge"}.get(zeige, "Alle Vorgänge") }}</h3></div>
+<div class="dk-scroll"><table class="list">
   <thead>
     <tr>
       <th>Vorgang</th>
@@ -156,7 +155,8 @@
   <tfoot>
     <tr><td class="lbl">{{ vorgaenge|length }} Vorgang{{ 'e' if vorgaenge|length != 1 }}</td><td colspan="4"></td></tr>
   </tfoot>
-</table>
+</table></div>
+</section>
 {% endif %}
 
 {% endblock %}

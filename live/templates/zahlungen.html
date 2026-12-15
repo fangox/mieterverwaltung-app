@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Zahlungen – Mietverwaltung{% endblock %}
 {% block main_class %}breit{% endblock %}
@@ -6,6 +7,7 @@
 
 <div class="toolbar">
   <h2>Zahlungen</h2>
+  {{ s.neu_knopf('+ Zahlung erfassen (bar / anderes Konto)') }}
   <div class="filters">
     <a href="{{ url_for('zahlungen', filter='offen') }}"
        class="btn {% if filter == 'offen' %}btn-primary{% endif %}"
@@ -33,41 +35,11 @@
       <button class="btn">Auto-Match neu starten</button>
     </form>
     <a href="{{ url_for('kontoauszug_abschliessen') }}" class="btn" title="Private Buchungen löschen, wenn alles zugeordnet ist">Kontoauszug abschließen</a>
-    <a href="{{ url_for('zahlungen_aufraeumen') }}" class="btn">🧹 Aufräumen</a>
+    <a href="{{ url_for('zahlungen_aufraeumen') }}" class="btn">Aufräumen</a>
   </div>
 </div>
 
-{% if konten|length > 1 %}
-<div class="lg-chips card">
-  <span class="lg-chips-label">Konto:</span>
-  <a href="{{ url_for('zahlungen', filter=filter, zeitraum=zeitraum, konto='') }}"
-     class="chip {% if not konto_wahl %}chip-on{% endif %}">Alle Konten</a>
-  {% for k in konten %}
-    {% if k.konto %}
-    <a href="{{ url_for('zahlungen', filter=filter, zeitraum=zeitraum, konto=k.konto) }}"
-       class="chip {% if k.konto == konto_wahl %}chip-on{% endif %}"
-       title="{{ k.konto }} — {{ k.n }} Buchungen">{{ k.kurz }} <small>({{ k.n }})</small></a>
-    {% endif %}
-  {% endfor %}
-</div>
-{% endif %}
-
-{% if nk_vorschlaege %}
-<form method="post" action="{{ url_for('nk_vorschlaege_uebernehmen') }}" class="card" style="margin-bottom:16px">
-  <strong>{{ nk_vorschlaege|length }} mögliche NK-Nachzahlung{{ 'en' if nk_vorschlaege|length != 1 }} erkannt</strong>
-  <p class="hint">Der Betrag entspricht genau der Nachzahlung aus der Abrechnung, zählt aber noch als Miete.
-    Haken entfernen, wenn etwas nicht passt.</p>
-  {% for v in nk_vorschlaege %}
-  <label><input type="checkbox" name="zid" value="{{ v.zid }}" checked>
-    <strong>{{ v.mieter_name|nnvn }}</strong>: {{ v.betrag|eur }} € am {{ v.buchungsdatum|dedeu }}, Abrechnung {{ v.jahr }}
-    {% if v.zweck %}<small>({{ v.zweck }})</small>{% endif %}</label>
-  {% endfor %}
-  <div class="actions"><button class="btn btn-primary">Als NK-Nachzahlung markieren</button></div>
-</form>
-{% endif %}
-
-<details class="card" style="margin-bottom:16px">
-  <summary style="cursor:pointer;font-weight:600">+ Zahlung manuell erfassen (Bar / anderes Konto)</summary>
+<div id="neu" class="neu"><div class="card"><h3>Zahlung von Hand erfassen</h3>
   <form method="post" action="{{ url_for('zahlung_manuell') }}" style="margin-top:12px">
     <div class="grid2">
       <label>Datum
@@ -99,7 +71,45 @@
       <button class="btn btn-primary">Speichern</button>
     </div>
   </form>
-</details>
+</div></div>
+<div class="kpi-grid">
+  {{ s.kachel('Noch zu bestätigen', offen_n, 'offene Buchungen', 'vorgang', url=url_for('zahlungen', filter='offen'), warn=offen_n|int > 0) }}
+  {{ s.kachel('In dieser Liste', zahlungen|length, 'Buchungen', 'zahlungen') }}
+  {{ s.kachel('Summe der Liste', zahlungen|map(attribute='betrag')|map('float', 0)|sum|euro0 ~ ' €', '', 'statistik') }}
+  {{ s.kachel('Ohne Mieter', zahlungen|rejectattr('mieter_id')|list|length, 'in dieser Liste', 'mieter', warn=zahlungen|rejectattr('mieter_id')|list|length > 0) }}
+</div>
+
+
+{% if konten|length > 1 %}
+<div class="lg-chips card">
+  <span class="lg-chips-label">Konto:</span>
+  <a href="{{ url_for('zahlungen', filter=filter, zeitraum=zeitraum, konto='') }}"
+     class="chip {% if not konto_wahl %}chip-on{% endif %}">Alle Konten</a>
+  {% for k in konten %}
+    {% if k.konto %}
+    <a href="{{ url_for('zahlungen', filter=filter, zeitraum=zeitraum, konto=k.konto) }}"
+       class="chip {% if k.konto == konto_wahl %}chip-on{% endif %}"
+       title="{{ k.konto }} — {{ k.n }} Buchungen">{{ k.kurz }} <small>({{ k.n }})</small></a>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if nk_vorschlaege %}
+<form method="post" action="{{ url_for('nk_vorschlaege_uebernehmen') }}" class="card" style="margin-bottom:16px">
+  <strong>{{ nk_vorschlaege|length }} mögliche NK-Nachzahlung{{ 'en' if nk_vorschlaege|length != 1 }} erkannt</strong>
+  <p class="hint">Der Betrag entspricht genau der Nachzahlung aus der Abrechnung, zählt aber noch als Miete.
+    Haken entfernen, wenn etwas nicht passt.</p>
+  {% for v in nk_vorschlaege %}
+  <label><input type="checkbox" name="zid" value="{{ v.zid }}" checked>
+    <strong>{{ v.mieter_name|nnvn }}</strong>: {{ v.betrag|eur }} € am {{ v.buchungsdatum|dedeu }}, Abrechnung {{ v.jahr }}
+    {% if v.zweck %}<small>({{ v.zweck }})</small>{% endif %}</label>
+  {% endfor %}
+  <div class="actions"><button class="btn btn-primary">Als NK-Nachzahlung markieren</button></div>
+</form>
+{% endif %}
+
+
 
 {% if not zahlungen %}
   <div class="empty-state">
@@ -111,7 +121,9 @@
 </div>
 {% else %}
 
-<table class="list zahlungen">
+<section class="card">
+<div class="dk-h"><h3>{{ 'Offene Zahlungen' if filter == 'offen' else 'Zahlungen' }}</h3></div>
+<div class="dk-scroll"><table class="list zahlungen">
   <thead>
     <tr>
       <th>Datum</th><th>Betrag</th><th>Auftraggeber</th><th>Verwendungszweck</th>
@@ -180,7 +192,8 @@
     </tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
+</section>
 
 <p class="hint">Arbeitsliste „nur offene" zeigt die noch nicht bestätigten Buchungen (Standard: letzte 3 Monate).
   Mieter wählen und „setzen ✓" hakt sie ab; „✓ bestätigen" quittiert einen Auto-Treffer oder eine

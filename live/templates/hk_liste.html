@@ -1,49 +1,16 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Heizkostenabrechnung – Mietverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
   <h2>Heizkostenabrechnung</h2>
+  {{ s.neu_knopf('+ Neue Abrechnung') }}
 </div>
 
-<p class="hint" style="max-width:760px">
-  Eigenständige Heizkostenabrechnung mit eigenem Zeitraum (getrennt von der
-  Betriebskostenabrechnung). Du erfasst je Mieter das Ergebnis aus der externen
-  Techem-Abrechnung — Kosten und Vorauszahlung — das Tool bildet den Saldo und
-  druckt ein separates Dokument.
-</p>
-
-{% if zeilen %}
-<table class="list" style="max-width:900px">
-  <thead>
-    <tr><th>Bezeichnung</th><th>Liegenschaft</th><th>Zeitraum</th>
-      <th class="r">Mieter</th><th></th></tr>
-  </thead>
-  <tbody>
-    {% for h in zeilen %}
-    <tr>
-      <td><strong>{{ h.bezeichnung or 'Heizkosten' }}</strong></td>
-      <td>{{ h.liegenschaft or '—' }}</td>
-      <td>{{ h.zeitraum_von|dedeu }} – {{ h.zeitraum_bis|dedeu }}</td>
-      <td class="r">{{ h.n_mieter or 0 }}
-        {% if h.n_offen %}<span class="badge badge-warn">{{ h.n_offen }} offen</span>{% endif %}
-      </td>
-      <td><a class="btn btn-small" href="{{ url_for('hk_edit', hk_id=h.id) }}">bearbeiten</a></td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<div class="empty-state">
-  {{ ic.i('heizkosten', 30) }}
-  <h3>Noch keine Heizkostenabrechnung</h3>
-  <p>Die Heizkostenabrechnung ist von der Betriebskostenabrechnung getrennt: eigener
-     Zeitraum, eigenes Dokument. Erfasst werden je Mieter Kosten und Vorauszahlung.</p>
-</div>
-{% endif %}
-
-<div class="card" style="margin-top:24px; max-width:560px">
+<div id="neu" class="neu"{% if not (zeilen) %} data-offen{% endif %}>
+<div class="card">
   <h3>Neue Heizkostenabrechnung</h3>
   <form method="post" action="{{ url_for('hk_neu') }}" class="hk-neu">
     <label>Liegenschaft
@@ -59,6 +26,53 @@
   </form>
   <p class="hint" style="margin-top:8px">Zeitraum leer = Vorjahr als Kalenderjahr.</p>
 </div>
+</div>
+{% if zeilen %}<div class="kpi-grid">
+  {{ s.kachel('Abrechnungen', zeilen|length, '', 'heizkosten') }}
+  {{ s.kachel('Nachzahlungen offen', zeilen|map(attribute='n_offen')|map('int', 0)|sum, 'noch nicht abgehakt', 'vorauszahlung', warn=zeilen|map(attribute='n_offen')|map('int', 0)|sum > 0) }}
+  {{ s.kachel('Guthaben', zeilen|map(attribute='n_guthaben')|map('int', 0)|sum, 'Mieter bekommen Geld zurück', 'mieter') }}
+</div>
+{% endif %}
+
+
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Eigenständige Heizkostenabrechnung mit eigenem Zeitraum (getrennt von der
+  Betriebskostenabrechnung). Du erfasst je Mieter das Ergebnis aus der externen
+  Techem-Abrechnung — Kosten und Vorauszahlung — das Tool bildet den Saldo und
+  druckt ein separates Dokument.</p></details>
+
+{% if zeilen %}
+<section class="card">
+<div class="dk-h"><h3>Alle Heizkostenabrechnungen</h3></div>
+<div class="dk-scroll"><table class="list">
+  <thead>
+    <tr><th>Bezeichnung</th><th>Liegenschaft</th><th>Zeitraum</th>
+      <th class="r">Mieter</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for h in zeilen %}
+    <tr>
+      <td><strong>{{ h.bezeichnung or 'Heizkosten' }}</strong></td>
+      <td>{{ h.liegenschaft or '—' }}</td>
+      <td>{{ h.zeitraum_von|dedeu }} – {{ h.zeitraum_bis|dedeu }}</td>
+      <td class="r">{{ h.n_mieter or 0 }}
+        {% if h.n_offen %}<span class="badge badge-warn">{{ h.n_offen }} offen</span>{% endif %}
+      </td>
+      <td><a class="btn btn-small" href="{{ url_for('hk_edit', hk_id=h.id) }}">Öffnen</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+</section>
+{% else %}
+<div class="empty-state">
+  {{ ic.i('heizkosten', 30) }}
+  <h3>Noch keine Heizkostenabrechnung</h3>
+  <p>Die Heizkostenabrechnung ist von der Betriebskostenabrechnung getrennt: eigener
+     Zeitraum, eigenes Dokument. Erfasst werden je Mieter Kosten und Vorauszahlung.</p>
+</div>
+{% endif %}
+
+
 
 <style>
 .hk-neu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }

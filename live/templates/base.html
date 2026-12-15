@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2952cc">
 <title>{% block title %}Mieterverwaltung Demo{% endblock %}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version() }}">
 <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
 <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon.png') }}">
@@ -197,7 +197,7 @@
         {{ navlink(url_for('monatsuebersicht'), 'Mieten je Monat', ep == 'monatsuebersicht', 'vorauszahlung') }}
         {{ navlink(url_for('zahlungen'), 'Zahlungen', ep in ('zahlungen', 'absender'), 'zahlungen') }}
         {{ navlink(url_for('vorgang_liste'), 'Vorgänge', ep.startswith('vorgang'), 'vorgang') }}
-        {{ navlink(url_for('upload'), 'CSV importieren', ep == 'upload', 'upload', primary=True) }}
+        {{ navlink(url_for('upload'), 'Kontoauszug einlesen', ep == 'upload', 'upload', primary=True) }}
       </div>
       <div class="nav-group">
         <span class="nav-group-title">Bestand</span>
@@ -303,5 +303,12 @@ zeigeNeuigkeiten({
 });
 </script>
 {% endif %}
+<script>
+(() => { const neu = document.getElementById('neu'), knopf = document.querySelector('[data-neu]'); if (!neu) return;
+  const zeig = an => { neu.classList.toggle('auf', an); if (knopf) knopf.setAttribute('aria-expanded', an); };
+  zeig('offen' in neu.dataset || location.hash === '#neu');
+  if (knopf) knopf.addEventListener('click', () => { zeig(!neu.classList.contains('auf')); if (neu.classList.contains('auf')) { const f = neu.querySelector('input:not([type=hidden]), select'); if (f) f.focus(); } });
+})();
+</script>
 </body>
 </html>

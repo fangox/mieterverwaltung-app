@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_icons.html" as ic %}
 {% block title %}Zahlungsverlauf {{ jahr }} – {{ mieter.name }}{% endblock %}
 
 {% block content %}
@@ -13,7 +14,7 @@
   </form>
   <span style="display:inline-flex; gap:8px; margin-left:auto;">
     <a class="btn btn-small" href="{{ url_for('mieter_edit', mieter_id=mieter.id) }}">← zum Mieter</a>
-    <button type="button" class="btn btn-small" onclick="window.print()">🖨 Drucken</button>
+    <button type="button" class="btn btn-small" onclick="window.print()">{{ ic.i('drucken', 16) }} Drucken</button>
   </span>
 </div>
 

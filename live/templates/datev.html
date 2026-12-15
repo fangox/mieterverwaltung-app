@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% block title %}DATEV-Export {{ jahr }}{% endblock %}
 
 {% block content %}
@@ -16,14 +17,19 @@
   </span>
 </div>
 
-<p class="hint">
-  Erzeugt zwei Dateien für die Kanzlei: den <strong>Buchungsstapel</strong> im
+<div class="kpi-grid">
+  {{ s.kachel('Buchungszeilen', vorschau.zeilen|length, 'im Jahr ' ~ jahr, 'datev') }}
+  {{ s.kachel('Verknüpfte Belege', vorschau.belege|length, '', 'belege') }}
+  {{ s.kachel('Ohne Beleg', ohne_beleg or 0, 'Werbungskosten-Buchungen', 'scan', url=url_for('beleg_eingang'), warn=(ohne_beleg or 0) > 0) }}
+</div>
+
+
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Erzeugt zwei Dateien für die Kanzlei: den <strong>Buchungsstapel</strong> im
   DATEV-Format und das <strong>Belegarchiv</strong> mit den gescannten Rechnungen.
   Beide gehören zusammen — in jeder Buchungszeile steht der Beleglink, über den DATEV
   Bild und Buchung selbst zusammenführt. Beide Dateien werden hier nur erzeugt und
   heruntergeladen; verschickt wird nichts. Du gibst sie deinem Steuerberater weiter
-  (Mail, USB-Stick oder das Portal deiner Kanzlei) — das ZIP dabei nicht entpacken.
-</p>
+  (Mail, USB-Stick oder das Portal deiner Kanzlei) — das ZIP dabei nicht entpacken.</p></details>
 
 {% if not mandant %}
   <div class="card" style="border-left:4px solid #b3261e">
@@ -82,7 +88,7 @@
     und ersetzt keine Abstimmung. Am einfachsten: diese Liste ausdrucken, vom
     Steuerberater ausfüllen lassen, hier eintragen. Leere Felder werden nicht exportiert.
   </p>
-  <table class="list">
+  <table class="list kompakt">
     <thead><tr><th>V+V-Kategorie</th><th>Konto</th><th>Vorschlag SKR 03</th></tr></thead>
     <tbody>
       {% for k in kategorien %}
@@ -140,7 +146,7 @@
 <div class="card">
   <h3>Bisherige Exporte</h3>
   <p class="hint">Damit kein Stapel versehentlich zweimal an die Kanzlei geht.</p>
-  <table class="list">
+  <table class="list kompakt">
     <thead><tr><th>Erstellt</th><th>Art</th><th>Jahr</th><th>Zeilen</th><th>Datei</th></tr></thead>
     <tbody>
       {% for e in exporte %}

@@ -10,15 +10,13 @@
   </span>
 </div>
 
-<p class="hint">
-  Der Scanner legt seine PDFs im Eingangsordner ab, hier werden sie eingelesen: Text
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Der Scanner legt seine PDFs im Eingangsordner ab, hier werden sie eingelesen: Text
   erkennen, Betrag und Datum vorschlagen, passende Abbuchung finden. Die Originaldatei
   wandert unverändert ins Archiv und bekommt eine fortlaufende Belegnummer.
   {% if not ocr.vision and not ocr.pdftotext %}
     <br><strong>Achtung:</strong> Auf diesem Rechner läuft keine Texterkennung —
     Belege werden archiviert, die Felder musst du von Hand eintragen.
-  {% endif %}
-</p>
+  {% endif %}</p></details>
 
 {% if eingang and eingang.schwer %}
   <div class="card" style="border-left:4px solid #b3261e">

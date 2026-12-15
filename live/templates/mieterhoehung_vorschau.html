@@ -9,7 +9,7 @@
   <a class="btn" href="{{ url_for('mieterhoehung') }}">← zurück</a>
 </div>
 
-<p class="muted" style="max-width:760px;">
+<p class="muted">
   Der Brieftext ist für alle {{ briefe|length }} Empfänger identisch.
   Nur Anschrift, Anrede und Beträge wechseln. Unten siehst du den vollständigen
   Brief am Beispiel des ersten Empfängers sowie eine Übersicht aller
@@ -23,7 +23,7 @@
 {% endif %}
 
 {# ---------- Beispielbrief ---------- #}
-<div class="card" style="max-width:760px; font-family: Calibri, 'Helvetica Neue', Arial, sans-serif;">
+<div class="card" style="font-family: Calibri, 'Helvetica Neue', Arial, sans-serif;">
   <small class="muted">Vorschau · Brief 1 von {{ briefe|length }}</small>
 
   {# Absender #}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Statistik – Mietverwaltung{% endblock %}
 
@@ -18,21 +19,28 @@
     </select>
   </form>
   <span style="display:inline-flex; gap:8px; margin-left:auto;">
-    <button type="button" class="btn btn-small" onclick="window.print()">🖨 Drucken</button>
-    <a class="btn btn-small" href="{{ url_for('statistik_export', jahr=jahr) }}">⬇ CSV-Export</a>
+    <button type="button" class="btn btn-small" onclick="window.print()">{{ ic.i('drucken', 16) }} Drucken</button>
+    <a class="btn btn-small" href="{{ url_for('statistik_export', jahr=jahr) }}">{{ ic.i('download', 16) }} CSV-Export</a>
   </span>
 </div>
 
+{% if gruppen %}{% set kalt = gruppen|sum(attribute='jahres_kalt') %}{% set nk = gruppen|sum(attribute='jahres_nk') %}<div class="kpi-grid no-print">
+  {{ s.kachel('Nettomiete ' ~ jahr, kalt|euro0 ~ ' €', '', 'haus') }}
+  {{ s.kachel('Nebenkosten ' ~ jahr, nk|euro0 ~ ' €', 'Betriebs- und Heizkosten', 'nk') }}
+  {{ s.kachel('Gesamt ' ~ jahr, (kalt + nk)|euro0 ~ ' €', '', 'zahlungen') }}
+  {{ s.kachel('Im Schnitt pro Monat', ((kalt + nk) / 12)|euro0 ~ ' €', '', 'statistik') }}
+</div>
+{% endif %}
+
+
 <h2 class="print-only" style="display:none">Mieteinnahmen {{ jahr }}</h2>
 
-<p class="hint">
-  Aktive Mieter, gruppiert nach Liegenschaft. Pro Zelle:
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Aktive Mieter, gruppiert nach Liegenschaft. Pro Zelle:
   <strong>Kaltmiete</strong> oben, darunter <span class="val-nk-demo">Betriebskosten
   (NK + HK)</span>.
   <span class="prognose">Hellgraue Monate</span> sind Prognosen
   (aktueller Monat und Zukunft); sie nehmen an, dass die aktuellen Mietverhältnisse
-  fortbestehen.
-</p>
+  fortbestehen.</p></details>
 
 {% if not gruppen %}
   <div class="empty-state">
@@ -44,7 +52,7 @@
 {% endif %}
 
 {% for gruppe in gruppen %}
-  <section class="stat-section">
+  <section class="stat-section card">
     <h3>{{ gruppe.name }}</h3>
     <div class="stat-scroll">
       <table class="stat-table">
@@ -108,9 +116,9 @@
 {% endfor %}
 
 <style>
-.stat-section { margin: 24px 0; }
-.stat-section h3 { margin: 0 0 8px 0; padding: 0 4px; }
-.stat-scroll { overflow-x: auto; background: var(--card, #fff); border-radius: 8px; }
+.stat-section { margin: 0 0 18px; }
+
+.stat-scroll { overflow-x: auto; background: var(--card, #fff); }
 .stat-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .stat-table th, .stat-table td {
   padding: 6px 10px;
@@ -118,12 +126,12 @@
   white-space: nowrap;
   vertical-align: top;
 }
-.stat-table thead th { background: #f7f7f9; font-weight: 600; text-align: left; }
+.stat-table thead th { color: var(--muted); font-weight: 600; text-align: left; }
 .stat-table thead th.num,
 .stat-table tbody td.num,
 .stat-table tfoot th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .stat-table .col-mieter { text-align: left; min-width: 180px; }
-.stat-table tfoot th { border-top: 2px solid #333; background: #f0f0f3; font-weight: 700; }
+.stat-table tfoot th { border-top: 1px solid var(--border); font-weight: 700; }
 .stat-table tbody tr:hover { background: #fafbfd; }
 
 /* zwei Werte pro Zelle: Kalt oben (kraeftig), NK darunter (gedaempft) */

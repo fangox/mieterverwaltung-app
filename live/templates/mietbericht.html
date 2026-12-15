@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% block title %}Miet-Report – Mietverwaltung{% endblock %}
 {% block content %}
 
@@ -6,22 +7,20 @@
   <h2>Miet-Report</h2>
 </div>
 
-<p class="hint" style="max-width:860px">
-  Zweimal im Monat bekommst du eine E-Mail, welche Mieten bezahlt sind und welche noch fehlen.
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Zweimal im Monat bekommst du eine E-Mail, welche Mieten bezahlt sind und welche noch fehlen.
   Die App verschickt sie von deinem Rechner aus über <strong>dein eigenes Postfach</strong>,
   deine Mieterdaten gehen dabei nicht über fremde Server. Verschickt wird, wenn die App läuft;
-  ein verpasster Termin wird beim nächsten Start im selben Monat nachgeholt.
-</p>
+  ein verpasster Termin wird beim nächsten Start im selben Monat nachgeholt.</p></details>
 
-<div class="card" style="max-width:860px">
-  <p style="margin:0 0 6px;font-size:13px;color:var(--muted)">Stand jetzt</p>
-  <p style="margin:0;font-size:18px;font-weight:700">{{ bericht.bezahlt }} von {{ bericht.gesamt }} Mieten im {{ bericht.monat }} bezahlt</p>
-  <p class="hint" style="margin:8px 0 0">Fällig am {{ bericht.faellig.strftime('%d.%m.%Y') }} (3. Werktag, § 556b BGB).
-    {% if bericht.offene %}Offen insgesamt: <strong>{{ bericht.summe_offen|eur }} €</strong>.{% endif %}</p>
+<div class="kpi-grid">
+  {{ s.kachel('Mieten im ' ~ bericht.monat, bericht.bezahlt ~ ' von ' ~ bericht.gesamt, 'bezahlt', 'zahlungen', url=url_for('monatsuebersicht')) }}
+  {{ s.kachel('Offen insgesamt', bericht.summe_offen|eur ~ ' €' if bericht.offene else '0 €', '', 'vorauszahlung', warn=bericht.offene|length > 0) }}
+  {{ s.kachel('Fällig am', bericht.faellig.strftime('%d.%m.%Y'), '3. Werktag, § 556b BGB', 'vorgang') }}
 </div>
 
+
 {% if local_only %}
-<form class="card" method="post" style="max-width:860px">
+<form class="card" method="post">
   <input type="hidden" name="aktion" value="speichern">
   <h3 style="margin-top:0">Einstellungen</h3>
   <label class="inline"><input type="checkbox" name="aktiv" value="1" {{ 'checked' if einst.aktiv }}> Miet-Report verschicken</label>
@@ -53,7 +52,7 @@
   <button class="btn btn-primary" type="submit">Speichern</button>
 </form>
 
-<div class="card" style="max-width:860px">
+<div class="card">
   <form method="post" style="display:inline"><input type="hidden" name="aktion" value="test">
     <button class="btn" type="submit" {{ 'disabled' if not (einst.smtp_host and einst.empfaenger) }}>Bericht jetzt an mich schicken</button></form>
   {% if einst.gesendet %}
@@ -62,10 +61,10 @@
   {% if einst.letzter_fehler %}<p class="hint" style="margin:8px 0 0;color:var(--warn)">Letzter Fehler: {{ einst.letzter_fehler }}</p>{% endif %}
 </div>
 {% else %}
-<p class="hint" style="max-width:860px">Das ist die Online-Demo: Hier siehst du die Vorschau. Den Versand richtest du in deiner eigenen App auf deinem Rechner ein.</p>
+<p class="hint">Das ist die Online-Demo: Hier siehst du die Vorschau. Den Versand richtest du in deiner eigenen App auf deinem Rechner ein.</p>
 {% endif %}
 
-<div class="card" style="max-width:860px">
+<div class="card">
   <h3 style="margin-top:0">Vorschau</h3>
   <p class="hint" style="margin-top:0">Betreff: <strong>{{ betreff }}</strong></p>
   <iframe title="Vorschau des Miet-Reports" srcdoc="{{ vorschau }}" style="width:100%;height:560px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe>

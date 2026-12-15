@@ -7,7 +7,7 @@
   <a class="btn btn-small" href="{{ url_for('zahlungen') }}" style="margin-left:auto">← zu den Zahlungen</a>
 </div>
 
-<div class="card" style="max-width:760px; padding:16px; margin-bottom:16px">
+<div class="card" style="padding:16px; margin-bottom:16px">
   <div style="display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap">
     <div>
       <strong>{{ zahlung.name or '—' }}</strong><br>
@@ -27,7 +27,7 @@
 </p>
 
 <form method="post" id="splitform">
-  <table class="list" id="teile" style="max-width:760px">
+  <table class="list" id="teile">
     <thead><tr><th>Betrag (€)</th><th>Monat (bei Miete)</th><th style="text-align:center">Kaution</th></tr></thead>
     <tbody>
       <tr>

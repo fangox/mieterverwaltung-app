@@ -17,7 +17,7 @@
   <a href="{{ url_for('kontoauszug_abschliessen') }}">Kontoauszug abschließen</a>.
 </p>
 
-<form method="get" class="card" style="max-width:620px; padding:16px; display:grid; gap:14px">
+<form method="get" class="card" style="padding:16px; display:grid; gap:14px">
   <label style="display:grid; gap:4px">
     <span><strong>Alles vor Jahr löschen</strong></span>
     <span style="display:inline-flex; align-items:center; gap:8px">
@@ -41,7 +41,7 @@
 </form>
 
 {% if vorschau is not none %}
-  <div class="card" style="max-width:620px; margin-top:16px; padding:16px; border-left:4px solid #b23b2e">
+  <div class="card" style="margin-top:16px; padding:16px; border-left:4px solid #b23b2e">
     {% if vorschau.n == 0 %}
       <p style="margin:0">Mit diesen Filtern würde <strong>nichts</strong> gelöscht.</p>
     {% else %}

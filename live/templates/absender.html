@@ -34,13 +34,11 @@
 </div>
 {% endif %}
 
-<p class="hint">
-  Hier siehst du alle Auftraggeber aus den bereits importierten Zahlungen, gruppiert nach Name + IBAN.
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Hier siehst du alle Auftraggeber aus den bereits importierten Zahlungen, gruppiert nach Name + IBAN.
   Klick auf <strong>„als Mieter anlegen"</strong> öffnet das Mieter-Formular mit vorausgefülltem Namen
   und IBAN — beim Speichern werden alle bestehenden Zahlungen dieses Absenders automatisch zugeordnet.
   Wenn du Mieter erst <em>nach</em> dem Import angelegt hast, klick auf <strong>„↻ Auto-Match neu starten"</strong>,
-  damit die offenen Zahlungen den neuen Mietern zugeordnet werden.
-</p>
+  damit die offenen Zahlungen den neuen Mietern zugeordnet werden.</p></details>
 
 {% if not absender %}
   <div class="empty-state">

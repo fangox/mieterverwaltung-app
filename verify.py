@@ -2228,6 +2228,53 @@ print('ERG' + json.dumps(r))
     pruef(e["geteilt"] == 2 and e["geteilt2"] == 2, "Aufgeteilte Zahlung kommt beim erneuten Einlesen nicht doppelt", str(e))
 
 
+def stufe_r_seitenaufbau(tmp):
+    """Alle Listen im Aufbau des Dashboards: Kacheln mit heilen Links, Angaben vollstaendig, Summen richtig."""
+    stufe("R. Seitenaufbau")
+    stmp = Path(tmp) / "aufbau"
+    stmp.mkdir(parents=True, exist_ok=True)
+    code = r"""
+import os, sys, json, re
+os.environ['MIETVERWALTUNG_LOCAL_ONLY'] = '1'; os.environ['MIETVERWALTUNG_KEIN_NETZ'] = '1'
+os.environ['MIETVERWALTUNG_DB_DATEI'] = TMP + '/meine.db'
+sys.path.insert(0, LIVE); os.chdir(LIVE)
+import app, db, demo_seed
+from pathlib import Path
+app.DATA_DIR = Path(TMP); db.DB_PATH = Path(TMP) / 'meine.db'; demo_seed.seed(db.DB_PATH)
+c = app.app.test_client(); r = {'ohne': [], 'links': [], 'iban': [], 'neu': []}
+seiten = '/monatsuebersicht /zahlungen /vorgaenge /liegenschaften /wohneinheiten /leerstand /mieter /stellplaetze /zaehler /mandanten /nk /hk /vorauszahlungen /vv /belege /datev /finanzen /statistik /darlehen /mietbericht'.split()
+for u in seiten:
+    h = c.get(u).get_data(as_text=True)
+    if 'class="kpi"' not in h: r['ohne'].append(u)
+    for z in re.findall(r'<a href=([^ >]+) class="kpi"', h):
+        if not re.match(r'"/[^"]*"$', z) or c.get(z.strip('"').replace('&amp;', '&')).status_code != 200: r['links'].append(u + ' ' + z)
+    if ('aria-controls="neu"' in h) != ('id="neu"' in h): r['neu'].append(u)
+h = c.get('/mieter').get_data(as_text=True)
+with db.conn() as k:
+    r['iban'] = [m['iban'] for m in k.execute("SELECT iban FROM mieter WHERE typ='wohnung' AND iban IS NOT NULL") if m['iban'] not in h]
+    m = k.execute("SELECT * FROM mieter WHERE aktiv=1 AND typ='wohnung' AND liegenschaft='Rosenweg 12' ORDER BY id LIMIT 1").fetchone()
+    vorher = [tuple(re.findall(r'[0-9.]+,[0-9]{2} m²', c.get('/liegenschaften').get_data(as_text=True)))]
+    for jahr in (1990, 1991): k.execute("INSERT INTO nk_jahr (jahr, liegenschaft, liegenschaft_id) VALUES (?,?,?)", (jahr, m['liegenschaft'], m['liegenschaft_id']))
+r['flaeche'] = vorher + [tuple(re.findall(r'[0-9.]+,[0-9]{2} m²', c.get('/liegenschaften').get_data(as_text=True)))]
+print('ERG' + json.dumps(r))
+""".replace("TMP", repr(str(stmp))).replace("LIVE", repr(str(LIVE)))
+    p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    zeile = next((l for l in p.stdout.splitlines() if l.startswith("ERG")), None)
+    pruef(zeile is not None, "Seitenaufbau-Pruefung laeuft durch", p.stderr[-400:])
+    if not zeile:
+        return
+    e = json.loads(zeile[3:])
+    css = re.sub(r"/\*.*?\*/", "", (LIVE / "static" / "style.css").read_text(encoding="utf-8"), flags=re.S)
+    pruef(not re.search(r"(thead|tbody|tfoot)\s*\{[^}]*display:\s*(table|block)\s*[;}]", css),
+          "Tabellen: Kopf, Inhalt und Summe teilen sich die Spalten (Druck, schmale Fenster)")
+    pruef(not e["ohne"], "Alle Listenseiten haben Kennzahl-Kacheln", str(e["ohne"]))
+    pruef(not e["links"], "Kachel-Links sind heil und fuehren auf eine Seite", str(e["links"][:5]))
+    pruef(not e["neu"], "Knopf 'Neu' und Formular gehoeren zusammen", str(e["neu"]))
+    pruef(not e["iban"], "Mieterliste zeigt jede IBAN", str(e["iban"][:3]))
+    pruef(e["flaeche"][0] and e["flaeche"][0] == e["flaeche"][1],
+          "Liegenschaften: Gesamtflaeche haengt nicht an der Zahl der NK-Jahre", str(e["flaeche"]))
+
+
 def main():
     print("Verify mieterverwaltung.org — Wegwerf-DBs, kein Zugriff auf echte Daten/Server.")
     tmp = tempfile.mkdtemp(prefix="mv-verify-")
@@ -2252,6 +2299,7 @@ def main():
         stufe_l_desktop(mv, tmp)
         stufe_q_neuigkeiten(mv, tmp)
         stufe_y_abschluss(tmp)
+        stufe_r_seitenaufbau(tmp)
         stufe_q_update(mv)
         stufe_n_datenordner(tmp)
         stufe_m_mietbericht(mv, tmp)

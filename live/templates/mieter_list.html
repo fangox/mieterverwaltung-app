@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% set kind = kind|default('wohnung') %}
 {% set titel = titel|default('Mieter') %}
@@ -10,9 +11,23 @@
 <div class="toolbar">
   <h2>{{ titel }}</h2>
   <a href="{{ neu_url }}" class="btn btn-primary">{{ neu_label }}</a>
-  {% if kind == 'wohnung' %}<a href="{{ url_for('mieter_drucken') }}" target="_blank" class="btn">🖨 Liste drucken</a>{% endif %}
+  {% if kind == 'wohnung' %}<a href="{{ url_for('mieter_drucken') }}" target="_blank" class="btn">{{ ic.i('drucken') }} Liste drucken</a>{% endif %}
 </div>
 
+{% set akt = mieter|selectattr('aktiv')|list %}
+{% if mieter %}<div class="kpi-grid">
+  {% if kind == 'wohnung' %}
+  {{ s.kachel('Aktuelle Mieter', akt|length, 'mit laufendem Vertrag', 'mieter') }}
+  {{ s.kachel('Miete im Monat', akt|sum(attribute='miete')|euro0 ~ ' €', 'inklusive Nebenkosten', 'zahlungen', url=url_for('monatsuebersicht')) }}
+  {{ s.kachel('Vermietete Fläche', akt|sum(attribute='flaeche')|euro0, 'laut Wohneinheiten und Mietern', 'einheiten', 'm²') }}
+  {{ s.kachel('Ehemalige Mieter', (mieter|length) - (akt|length), 'unten in der Liste', 'leerstand') }}
+  {% else %}
+  {{ s.kachel('Vermietet', akt|length, 'Stellplätze und Garagen', 'stellplatz') }}
+  {{ s.kachel('Miete im Monat', akt|sum(attribute='miete')|euro0 ~ ' €', '', 'zahlungen') }}
+  {{ s.kachel('Garagen', akt|selectattr('typ', 'equalto', 'garage')|list|length, 'davon', 'haus') }}
+  {{ s.kachel('Stellplätze', akt|selectattr('typ', 'equalto', 'stellplatz')|list|length, 'davon', 'stellplatz') }}
+  {% endif %}
+</div>{% endif %}
 {% if not mieter %}
   <div class="empty-state">
     {{ ic.i('mieter' if kind == 'wohnung' else 'stellplatz', 30) }}
@@ -23,17 +38,18 @@
     <a class="btn btn-primary" href="{{ neu_url }}">{{ neu_label }}</a>
   </div>
 {% else %}
-<table class="list">
+<section class="card">
+<div class="dk-h"><h3>{{ 'Alle Mieter' if kind == 'wohnung' else 'Alle Stellplätze und Garagen' }}</h3></div>
+<div class="dk-scroll"><table class="list">
   <thead>
     <tr>
-      <th>Name</th>
+      <th>Name / IBAN</th>
       <th>{% if kind == 'wohnung' %}Objekt{% else %}Stellplatz / Garage{% endif %}</th>
       {% if kind == 'stellplatz' %}<th>Typ</th><th>Hauptmieter</th>{% endif %}
-      <th>IBAN</th>
-      <th>Mietbeginn</th>
-      <th>Mietende</th>
-      <th>Konditionen</th>
-      <th>Zahlungen</th>
+      <th>Mietzeit</th>
+      <th class="r">Miete</th>
+      <th class="r">Konditionen</th>
+      <th class="r">Zahlungen</th>
       <th></th>
     </tr>
   </thead>
@@ -42,11 +58,12 @@
     <tr {% if not m.aktiv %}class="muted"{% endif %}>
       <td><a href="{{ url_for('mieter_edit', mieter_id=m.id) }}">{{ m.name|nnvn }}</a>
         {% if not m.aktiv %}<span class="badge">inaktiv</span>{% endif %}
+        {% if m.iban %}<br><code>{{ m.iban }}</code>{% endif %}
       </td>
       <td>
         {% if m.we_bezeichnung %}
-          {{ m.we_bezeichnung }}{% if m.we_qm %} ({{ m.we_qm|eur }} qm){% endif %}
-          {% if m.objekt %}<br><span class="hint">{{ m.objekt }}</span>{% endif %}
+          {{ m.we_bezeichnung }}{% if m.objekt and m.objekt != m.we_bezeichnung %}<br><span class="hint">{{ m.objekt }}</span>{% endif %}
+          {% if m.we_qm %}<br><span class="hint">{{ m.we_qm|eur }} m²</span>{% endif %}
         {% else %}
           {{ m.objekt or "" }}
         {% endif %}
@@ -61,16 +78,16 @@
         {% endif %}
       </td>
       {% endif %}
-      <td><code>{{ m.iban or "" }}</code></td>
-      <td>{{ m.mietbeginn|dedeu }}</td>
-      <td>{{ m.mietende|dedeu }}</td>
-      <td>{{ m.n_kond }}</td>
-      <td>{{ m.n_zahl }}</td>
-      <td><a href="{{ url_for('mieter_edit', mieter_id=m.id) }}">bearbeiten</a></td>
+      <td class="nowrap">{% if m.mietbeginn %}seit {{ m.mietbeginn|dedeu }}{% endif %}{% if m.mietende %}<br><span class="hint">bis {{ m.mietende|dedeu }}</span>{% endif %}</td>
+      <td class="r nowrap">{% if m.miete %}<b>{{ m.miete|eur }} €</b>{% else %}<span class="muted">–</span>{% endif %}</td>
+      <td class="r">{{ m.n_kond }}</td>
+      <td class="r">{{ m.n_zahl }}</td>
+      <td class="r"><a class="btn btn-small" href="{{ url_for('mieter_edit', mieter_id=m.id) }}">Bearbeiten</a></td>
     </tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
+</section>
 {% endif %}
 
 {% endblock %}

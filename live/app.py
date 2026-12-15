@@ -2746,8 +2746,9 @@ def monatsuebersicht():
 
     with db.conn() as c:
         n_unzugeordnet = c.execute("SELECT COUNT(*) AS n FROM zahlung WHERE mieter_id IS NULL").fetchone()["n"]
+        mieten = _dashboard_mieten(c, date.today())   # dieselben Zahlen wie auf dem Dashboard
 
-    return render_template("monatsuebersicht.html", monate=monate, matrix=matrix,
+    return render_template("monatsuebersicht.html", mieten=mieten, monat=MONATE_LANG[date.today().month - 1], monate=monate, matrix=matrix,
                            anzahl=anzahl, n_unzugeordnet=n_unzugeordnet,
                            status_filter=status_filter, sortierung=sortierung, n_versteckt=n_versteckt,
                            kommend=_kommende_mieten(), vertragsarten=VERTRAGSARTEN)
@@ -4191,6 +4192,22 @@ def _nach_nachname(rows):
     return sorted(rows, key=lambda m: (_mieter_sortkey(m["name"]), str(m["name"] or "").casefold()))
 
 
+def _mit_miete(rows) -> list[dict]:
+    """Mieterzeilen um die heute gueltige Gesamtmiete (`miete`) und Flaeche ergaenzen."""
+    ym = date.today().strftime("%Y-%m")
+    konds: dict[int, list] = {}
+    with db.conn() as c:
+        for k in c.execute("SELECT * FROM kondition"):
+            konds.setdefault(k["mieter_id"], []).append(k)
+    out = []
+    for m in map(dict, rows):
+        k = kondition_fuer_monat(konds.get(m["id"], []), ym) if m["aktiv"] else None
+        m["miete"] = sum(k[f] or 0 for f in ("kaltmiete", "nk_vorauszahlung", "hk_vorauszahlung")) if k else 0
+        m["flaeche"] = m.get("we_qm") or m.get("qm") or 0
+        out.append(m)
+    return out
+
+
 @app.route("/mieter")
 def mieter_list():
     lg_sql, lg_p = _lg_bedingung_id("m.liegenschaft_id")
@@ -4204,7 +4221,7 @@ def mieter_list():
             ORDER BY m.aktiv DESC
         """, lg_p).fetchall()
     # Nach Nachname, dann Vorname sortieren (name ist "Vorname Nachname").
-    rows = sorted(rows, key=lambda m: (0 if m["aktiv"] else 1, _mieter_sortkey(m["name"])))
+    rows = sorted(_mit_miete(rows), key=lambda m: (0 if m["aktiv"] else 1, _mieter_sortkey(m["name"])))
     return render_template("mieter_list.html", mieter=rows,
                            kind="wohnung",
                            titel="Mieter",
@@ -4266,7 +4283,7 @@ def stellplatz_list():
             WHERE COALESCE(m.typ,'wohnung') IN ('garage','stellplatz'){lg_sql}
             ORDER BY m.aktiv DESC
         """, lg_p).fetchall()
-    rows = sorted(rows, key=lambda m: (0 if m["aktiv"] else 1, _mieter_sortkey(m["name"])))
+    rows = sorted(_mit_miete(rows), key=lambda m: (0 if m["aktiv"] else 1, _mieter_sortkey(m["name"])))
     return render_template("mieter_list.html", mieter=rows,
                            kind="stellplatz",
                            titel="Stellplätze & Garagen",
@@ -6477,15 +6494,14 @@ def liegenschaften():
     with db.conn() as c:
         rows = c.execute(f"""
             SELECT l.*, mand.name AS mandant_name,
-                   COUNT(DISTINCT m.id)   AS n_mieter,
-                   SUM(CASE WHEN m.aktiv=1 THEN m.qm ELSE 0 END) AS gesamt_qm,
-                   COUNT(DISTINCT nj.id)  AS n_nk_jahre
+                   (SELECT COUNT(*) FROM mieter m WHERE m.liegenschaft = l.name AND m.aktiv = 1) AS n_mieter,
+                   (SELECT SUM(m.qm) FROM mieter m WHERE m.liegenschaft = l.name AND m.aktiv = 1) AS gesamt_qm,
+                   (SELECT COUNT(*) FROM nk_jahr nj WHERE nj.liegenschaft = l.name) AS n_nk_jahre,
+                   (SELECT COUNT(*) FROM wohneinheit we WHERE we.liegenschaft_id = l.id) AS n_we
             FROM liegenschaft l
-            LEFT JOIN mieter m ON m.liegenschaft = l.name
-            LEFT JOIN nk_jahr nj ON nj.liegenschaft = l.name
             LEFT JOIN mandant mand ON mand.id = l.mandant_id
             WHERE 1=1{lg_sql}
-            GROUP BY l.id ORDER BY l.name
+            ORDER BY l.name
         """, lg_p).fetchall()
     return render_template("liegenschaften.html", liegenschaften=rows)
 

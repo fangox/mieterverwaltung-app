@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Darlehen – Mietverwaltung{% endblock %}
 {% block content %}
@@ -7,6 +8,15 @@
   <h2>Darlehen</h2>
   <a href="{{ url_for('finanzen') }}" class="btn">{{ ic.i('finanzen') }} Finanzübersicht</a>
 </div>
+
+{% if darlehen %}{% set akt = darlehen|selectattr('aktiv')|list %}<div class="kpi-grid">
+  {{ s.kachel('Restschuld', akt|map(attribute='restschuld')|map('float', 0)|sum|euro0 ~ ' €', 'aller laufenden Darlehen', 'darlehen') }}
+  {{ s.kachel('Rate im Monat', akt|map(attribute='rate_ist')|map('float', 0)|sum|euro0 ~ ' €', 'Zins und Tilgung zusammen', 'zahlungen') }}
+  {{ s.kachel('Laufende Darlehen', akt|length, '', 'finanzen') }}
+  {{ s.kachel('Nicht zugeordnet', akt|rejectattr('liegenschaft')|list|length, 'ohne Liegenschaft', 'info', warn=akt|rejectattr('liegenschaft')|list|length > 0) }}
+</div>
+{% endif %}
+
 
 {% if not darlehen %}
 <div class="empty-state">
@@ -18,14 +28,13 @@
 </div>
 {% else %}
 
-<p class="kpi-sub" style="margin:-4px 0 16px">
-  Restschuld, Zins, Rate und Tilgung kommen <strong>automatisch aus den Abbuchungen</strong>.
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Restschuld, Zins, Rate und Tilgung kommen <strong>automatisch aus den Abbuchungen</strong>.
   Trage hier nur ein, was dort nicht drinsteht: <strong>Liegenschaft</strong> (für den
-  Hauswert-Abgleich) und <strong>Zinsbindung bis</strong> (für die Ablauf-Warnung).
-</p>
+  Hauswert-Abgleich) und <strong>Zinsbindung bis</strong> (für die Ablauf-Warnung).</p></details>
 
-<div class="card" style="padding:0; overflow:hidden">
-  <table class="list" style="width:100%; margin:0">
+<div class="card">
+  <div class="dk-h"><h3>Alle Darlehen</h3></div>
+  <div class="dk-scroll"><table class="list">
     <thead>
       <tr>
         <th>Darlehen</th><th>Liegenschaft</th>
@@ -55,7 +64,7 @@
         </td>
         <td class="r">
           <details>
-            <summary class="btn btn-small" style="cursor:pointer; list-style:none">bearbeiten</summary>
+            <summary class="btn btn-small" style="cursor:pointer; list-style:none">Bearbeiten</summary>
             <form method="post" action="{{ url_for('darlehen_speichern', did=d.id) }}"
                   style="text-align:left; margin-top:10px; min-width:min(520px, 80vw)">
               {% if d.nehmer or d.konto_kurz %}
@@ -103,7 +112,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </div>
 {% endif %}
 

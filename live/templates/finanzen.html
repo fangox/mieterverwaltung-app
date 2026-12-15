@@ -11,12 +11,12 @@
 {# ---------- Vermögenslage: Wert ↔ Darlehen ---------- #}
 <div class="kpi-grid">
   <div class="kpi">
-    <div class="kpi-label">Immobilienwert</div>
+    <div class="kpi-label">Immobilienwert<i>{{ ic.i('haus') }}</i></div>
     <div class="kpi-wert">{{ k.wert|eur }} €</div>
     <div class="kpi-sub">{{ objekte|length }} Liegenschaft{{ 'en' if objekte|length != 1 }} im Blick</div>
   </div>
   <div class="kpi">
-    <div class="kpi-label">Restschuld Darlehen</div>
+    <div class="kpi-label">Restschuld Darlehen<i>{{ ic.i('darlehen') }}</i></div>
     <div class="kpi-wert">{{ k.restschuld|eur }} €</div>
     <div class="kpi-sub">
       {{ k.n_darlehen }} aktive{{ ' Darlehen' }}
@@ -24,12 +24,12 @@
     </div>
   </div>
   <div class="kpi">
-    <div class="kpi-label">Eigenkapital (rechnerisch)</div>
+    <div class="kpi-label">Eigenkapital (rechnerisch)<i>{{ ic.i('finanzen') }}</i></div>
     <div class="kpi-wert">{{ k.eigenkapital|eur }} €</div>
     <div class="kpi-sub">Wert minus Restschuld</div>
   </div>
   <div class="kpi">
-    <div class="kpi-label">Beleihung gesamt</div>
+    <div class="kpi-label">Beleihung gesamt<i>{{ ic.i('statistik') }}</i></div>
     <div class="kpi-wert">{{ k.beleihung|eur }} %</div>
     <div class="kpi-bar {{ 'bad' if k.beleihung > 80 else ('warn' if k.beleihung > 60 else '') }}">
       <span style="width: {{ [k.beleihung, 100]|min }}%"></span>
@@ -79,13 +79,13 @@
 {# ---------- Betrieb: Mieten, Rückstände, Leerstand ---------- #}
 <div class="kpi-grid">
   <a class="kpi" href="{{ url_for('monatsuebersicht') }}">
-    <div class="kpi-label">Sollmiete / Monat (warm)</div>
+    <div class="kpi-label">Sollmiete / Monat (warm)<i>{{ ic.i('zahlungen') }}</i></div>
     <div class="kpi-wert">{{ k.monat_warm|eur }} €</div>
     <div class="kpi-sub">{{ k.monat_kalt|eur }} € kalt + {{ k.monat_nk|eur }} € NK/HK · {{ k.jahr_kalt|eur }} € Jahreskaltmiete</div>
     <div class="kpi-link">Mieten je Monat ›</div>
   </a>
   <a class="kpi" href="{{ url_for('zahlungen') }}">
-    <div class="kpi-label">Mietrückstände seit Mietbeginn</div>
+    <div class="kpi-label">Mietrückstände seit Mietbeginn<i>{{ ic.i('vorauszahlung') }}</i></div>
     <div class="kpi-wert">{{ posten.summe|eur }} €</div>
     <div class="kpi-sub">
       {% if posten.anzahl %}{{ posten.anzahl }} Mieter im Rückstand, ohne Stellplätze{% else %}keine Rückstände{% endif %}
@@ -93,7 +93,7 @@
     {% if posten.anzahl %}<div class="kpi-link">Zahlungen prüfen ›</div>{% endif %}
   </a>
   <div class="kpi">
-    <div class="kpi-label">Leerstand</div>
+    <div class="kpi-label">Leerstand<i>{{ ic.i('leerstand') }}</i></div>
     <div class="kpi-wert" style="display:flex; align-items:center; gap:14px">
       {% set umfang = 2 * 3.14159 * 15 %}
       <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none">
@@ -109,7 +109,7 @@
     <div class="kpi-sub">{{ leer.vermietet }} von {{ leer.gesamt }} Einheiten vermietet{% if leer.leer %} · {{ leer.leer }} leer{% endif %}</div>
   </div>
   <div class="kpi">
-    <div class="kpi-label">Kapitaldienst (aktive Darlehen)</div>
+    <div class="kpi-label">Kapitaldienst (aktive Darlehen)<i>{{ ic.i('darlehen') }}</i></div>
     <div class="kpi-wert">{{ k.rate_monat|eur }} €<small> / Monat</small></div>
     <div class="kpi-sub">pro Jahr {{ k.zins_jahr|eur }} € Zinsen + {{ k.tilg_jahr|eur }} € Tilgung</div>
   </div>
@@ -118,7 +118,7 @@
 {# ---------- Darlehen bald auslaufend ---------- #}
 {% if ablauf_bald %}
 <div class="card" style="border-left:4px solid var(--teil)">
-  <h3 style="margin:0 0 10px">⏳ Zinsbindung läuft bald aus</h3>
+  <h3 style="margin:0 0 10px">Zinsbindung läuft bald aus</h3>
   <table class="list" style="width:100%">
     <thead><tr><th>Darlehen</th><th>Liegenschaft</th><th class="r">Restschuld</th><th class="r">Zins</th><th class="r">läuft ab</th></tr></thead>
     <tbody>

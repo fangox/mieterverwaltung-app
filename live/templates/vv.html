@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}V+V / Anlage V – Mietverwaltung{% endblock %}
 
@@ -67,10 +68,19 @@
     </select>
   </form>
   <span style="display:inline-flex; gap:8px; margin-left:auto;">
-    <button type="button" class="btn btn-small" onclick="window.print()">🖨 Drucken</button>
-    <a class="btn btn-small" href="{{ url_for('vv_export', jahr=jahr) }}">⬇ CSV-Export</a>
+    <button type="button" class="btn btn-small" onclick="window.print()">{{ ic.i('drucken', 16) }} Drucken</button>
+    <a class="btn btn-small" href="{{ url_for('vv_export', jahr=jahr) }}">{{ ic.i('download', 16) }} CSV-Export</a>
   </span>
 </div>
+
+{% if mandanten %}{% set erg = mandanten|sum(attribute='ergebnis') %}<div class="kpi-grid no-print">
+  {{ s.kachel('Einnahmen ' ~ jahr, mandanten|sum(attribute='e_summe')|euro0 ~ ' €', 'Mieten und Umlagen', 'zahlungen') }}
+  {{ s.kachel('Werbungskosten ' ~ jahr, mandanten|sum(attribute='wk_summe')|euro0 ~ ' €', 'mit Abschreibung', 'belege') }}
+  {{ s.kachel('Überschuss' if erg >= 0 else 'Verlust', erg|abs|euro0 ~ ' €', 'Ergebnis für die Anlage V', 'vv') }}
+  {{ s.kachel('Ohne Beleg', aus.ohne_beleg_n, 'Werbungskosten-Buchungen', 'scan', url=url_for('beleg_eingang'), warn=aus.ohne_beleg_n > 0) }}
+</div>
+{% endif %}
+
 
 <div class="vv-subnav no-print">
   <a class="btn btn-small" href="{{ url_for('vv_ausgaben', jahr=jahr) }}">
@@ -91,14 +101,12 @@
 
 <h2 class="print-only">Vermietung und Verpachtung {{ jahr }}</h2>
 
-<p class="hint no-print">
-  Überschussrechnung nach § 21 EStG als Vorarbeit für die <strong>Anlage V</strong>,
+<details class="so-gehts no-print"><summary>So funktioniert die Seite</summary><p>Überschussrechnung nach § 21 EStG als Vorarbeit für die <strong>Anlage V</strong>,
   getrennt nach <strong>Mandant (Eigentümer)</strong> — jeder Eigentümer ist steuerlich
   eigenständig und bekommt seine eigene Aufstellung. Erfasst wird nach dem Zufluss-/
   Abflussprinzip (§ 11 EStG). Kautionen bleiben außen vor.
   <strong>Das ersetzt keine Steuerberatung</strong> — Aufteilung Kaltmiete/Umlagen
-  und AfA-Werte bitte prüfen lassen.
-</p>
+  und AfA-Werte bitte prüfen lassen.</p></details>
 
 {% if aus.offen_n or aus.unzugeordnet_n or aus.ohne_lg_n or aus.ohne_kondition_n or aus.ohne_beleg_n %}
 <div class="vv-warn no-print">
@@ -150,7 +158,7 @@
 {% endif %}
 
 {% for g in mandanten %}
-  <section class="vv-mandant">
+  <section class="vv-mandant card">
     <div class="mandant-kopf">
       <h3>{{ g.name }}</h3>
       <div class="mandant-meta">
@@ -192,14 +200,14 @@
 <style>
 .vv-subnav { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
 .vv-subnav .badge { margin-left: 6px; }
-.vv-mandant { margin: 28px 0; padding-top: 8px; border-top: 3px solid var(--accent); }
+.vv-mandant { margin: 0 0 18px; }
 .mandant-kopf { margin: 0 0 12px; }
 .mandant-kopf h3 { margin: 0; font-size: 19px; }
 .mandant-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 3px;
   font-size: 13px; color: var(--muted); }
 .vv-objekt { margin: 14px 0; page-break-inside: avoid; }
 .vv-objekt h4 { margin: 0 0 8px; font-size: 15px; }
-.vv-table { max-width: 720px; }
+
 .vv-table td.r, .vv-table th.r { text-align: right; font-variant-numeric: tabular-nums; }
 .vv-table tr.gruppe td {
   background: #f9fafc; font-weight: 600; font-size: 13px; color: var(--muted);
@@ -215,7 +223,7 @@
 .vv-mandant-summe { margin-top: 10px; border: 2px solid var(--accent); }
 .vv-warn {
   background: var(--warn-bg); border: 1px solid #f3c4bf; border-radius: 8px;
-  padding: 12px 16px; margin: 0 0 20px; font-size: 13px; max-width: 720px;
+  padding: 12px 16px; margin: 0 0 20px; font-size: 13px;
 }
 .vv-warn ul { margin: 6px 0 0; padding-left: 18px; }
 .vv-warn li { margin: 3px 0; }

@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}AfA-Objekte – V+V{% endblock %}
 {% block content %}
 
 <div class="toolbar">
   <h2>Abschreibung (AfA)</h2>
+  {{ s.neu_knopf('+ Neues AfA-Objekt') }}
   <form method="get" style="display:inline-flex; gap:8px; align-items:center;">
     <label for="jahr">Jahr:</label>
     <select id="jahr" name="jahr" onchange="this.form.submit()">
@@ -18,18 +20,39 @@
   </span>
 </div>
 
-<p class="hint" style="max-width:760px">
-  Abgeschrieben wird nur das <strong>Gebäude</strong>, nicht der Grund und Boden — deshalb
+<div id="neu" class="neu">
+<div class="card">
+  <h3>Neues AfA-Objekt</h3>
+  <form method="post" class="afa-form">
+    <input type="hidden" name="jahr" value="{{ jahr }}">
+    <label>Bezeichnung <input name="bezeichnung" placeholder="z. B. Gebäude" required></label>
+    <label>Liegenschaft
+      <select name="liegenschaft">
+        <option value="">– ohne –</option>
+        {% for l in liegenschaften %}
+          <option value="{{ l }}" {% if default_lg == l %}selected{% endif %}>{{ l }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Anschaffungskosten € <input name="anschaffungskosten" placeholder="250.000,00"></label>
+    <label>Gebäudeanteil % <input name="gebaeude_anteil" value="80"></label>
+    <label>AfA-Satz % <input name="afa_satz" value="2"></label>
+    <label>Beginn (Anschaffung/Fertigstellung) <input type="date" name="afa_beginn"></label>
+    <label>Notiz <input name="notiz" placeholder="z. B. Aufteilung laut Kaufvertrag"></label>
+    <div class="actions"><button class="btn btn-primary">+ Anlegen</button></div>
+  </form>
+</div>
+</div>
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Abgeschrieben wird nur das <strong>Gebäude</strong>, nicht der Grund und Boden — deshalb
   der Gebäudeanteil in Prozent der Anschaffungskosten (Kaufpreis inkl. Nebenkosten wie
   Notar, Grunderwerbsteuer, Grundbuch). Der übliche lineare Satz liegt bei
   <strong>2 %</strong> (Fertigstellung ab 1925), bei älteren Gebäuden 2,5 %; für
   Wohngebäude mit Baubeginn ab 2023 sind es 3 %. Im Jahr der Anschaffung wird
   monatsgenau gerechnet (§ 7 Abs. 1 Satz 4 EStG).
-  <strong>Die Werte solltest du mit deinem Steuerberater abgleichen.</strong>
-</p>
+  <strong>Die Werte solltest du mit deinem Steuerberater abgleichen.</strong></p></details>
 
 {% if objekte %}
-<table class="list" style="max-width:1000px">
+<table class="list">
   <thead>
     <tr>
       <th>Liegenschaft / Objekt</th>
@@ -109,27 +132,6 @@
 </div>
 {% endif %}
 
-<div class="card" style="margin-top:24px; max-width:640px">
-  <h3>Neues AfA-Objekt</h3>
-  <form method="post" class="afa-form">
-    <input type="hidden" name="jahr" value="{{ jahr }}">
-    <label>Bezeichnung <input name="bezeichnung" placeholder="z. B. Gebäude" required></label>
-    <label>Liegenschaft
-      <select name="liegenschaft">
-        <option value="">– ohne –</option>
-        {% for l in liegenschaften %}
-          <option value="{{ l }}" {% if default_lg == l %}selected{% endif %}>{{ l }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <label>Anschaffungskosten € <input name="anschaffungskosten" placeholder="250.000,00"></label>
-    <label>Gebäudeanteil % <input name="gebaeude_anteil" value="80"></label>
-    <label>AfA-Satz % <input name="afa_satz" value="2"></label>
-    <label>Beginn (Anschaffung/Fertigstellung) <input type="date" name="afa_beginn"></label>
-    <label>Notiz <input name="notiz" placeholder="z. B. Aufteilung laut Kaufvertrag"></label>
-    <div class="actions"><button class="btn btn-primary">+ Anlegen</button></div>
-  </form>
-</div>
 
 <style>
 .list .r { text-align: right; font-variant-numeric: tabular-nums; }

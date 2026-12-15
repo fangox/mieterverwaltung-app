@@ -1,14 +1,46 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}NK-Abrechnungen – Mietverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
-  <h2>Betriebskostenabrechnungen</h2>
+  <h2>Nebenkostenabrechnung</h2>
+  {{ s.neu_knopf('+ Neue Abrechnung') }}
 </div>
 
+<div id="neu" class="neu"{% if not (jahre) %} data-offen{% endif %}>
+<div class="card">
+  <h3>Neue Jahresabrechnung anlegen</h3>
+  <form method="post" action="{{ url_for('nk_neu') }}">
+    <div class="grid2" style="margin-bottom:12px">
+      <label>Abrechnungsjahr
+        <input type="number" name="jahr" value="{{ today.year - 1 }}" min="2000" max="2099" required>
+      </label>
+      <label>Liegenschaft
+        <select name="liegenschaft" required>
+          <option value="">— bitte wählen —</option>
+          {% for l in liegenschaften %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <button class="btn btn-primary">+ Anlegen</button>
+  </form>
+</div>
+</div>
+{% if jahre %}<div class="kpi-grid">
+  {{ s.kachel('Abrechnungen', jahre|length, 'zuletzt für ' ~ jahre[0].jahr, 'nk') }}
+  {{ s.kachel('Kosten ' ~ jahre[0].jahr, jahre|selectattr('jahr', 'equalto', jahre[0].jahr)|map(attribute='gesamt_kosten')|map('float', 0)|sum|euro0 ~ ' €', 'umgelegte Betriebskosten', 'zahlungen') }}
+  {{ s.kachel('Nachzahlungen offen', jahre|map(attribute='n_offen')|map('int', 0)|sum, 'noch nicht abgehakt', 'vorauszahlung', warn=jahre|map(attribute='n_offen')|map('int', 0)|sum > 0) }}
+  {{ s.kachel('Guthaben', jahre|map(attribute='n_guthaben')|map('int', 0)|sum, 'Mieter bekommen Geld zurück', 'mieter') }}
+</div>
+{% endif %}
+
+
 {% if jahre %}
-<table class="list">
+<section class="card">
+<div class="dk-h"><h3>Alle Abrechnungen</h3></div>
+<div class="dk-scroll"><table class="list">
   <thead>
     <tr>
       <th>Jahr</th>
@@ -44,37 +76,22 @@
         {% endif %}
       </td>
       <td class="nowrap">
-        <a class="btn btn-small" href="{{ url_for('nk_edit', nk_id=j.id) }}">bearbeiten</a>
+        <a class="btn btn-small" href="{{ url_for('nk_edit', nk_id=j.id) }}">Öffnen</a>
       </td>
     </tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
+</section>
 {% else %}
 <div class="empty-state">
   {{ ic.i('nk', 30) }}
   <h3>Noch keine Betriebskostenabrechnung</h3>
-  <p>Lege unten eine Abrechnung je Jahr und Liegenschaft an — Positionen und
+  <p>Lege oben eine Abrechnung je Jahr und Liegenschaft an — Positionen und
      Umlageschlüssel lassen sich danach frei einstellen.</p>
 </div>
 {% endif %}
 
-<div class="card" style="margin-top:24px; max-width:480px;">
-  <h3>Neue Jahresabrechnung anlegen</h3>
-  <form method="post" action="{{ url_for('nk_neu') }}">
-    <div class="grid2" style="margin-bottom:12px">
-      <label>Abrechnungsjahr
-        <input type="number" name="jahr" value="{{ today.year - 1 }}" min="2000" max="2099" required>
-      </label>
-      <label>Liegenschaft
-        <select name="liegenschaft" required>
-          <option value="">— bitte wählen —</option>
-          {% for l in liegenschaften %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
-        </select>
-      </label>
-    </div>
-    <button class="btn btn-primary">+ Anlegen</button>
-  </form>
-</div>
+
 
 {% endblock %}

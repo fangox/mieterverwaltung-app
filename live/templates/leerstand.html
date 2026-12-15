@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Leerstand – Mieterverwaltung{% endblock %}
 {% block content %}
@@ -11,7 +12,7 @@
 {% if summe.n_gesamt %}
 <div class="kpi-grid">
   <div class="kpi">
-    <div class="kpi-label">Vermietet</div>
+    <div class="kpi-label">Vermietet<i>{{ ic.i('einheiten') }}</i></div>
     <div class="kpi-wert">{{ summe.n_vermietet }}<small> / {{ summe.n_gesamt }}</small></div>
     <div class="kpi-sub">{{ summe.quote|eur }} % der Einheiten</div>
     <div class="kpi-bar {{ 'bad' if summe.quote < 80 else ('warn' if summe.quote < 100 else '') }}">
@@ -19,12 +20,12 @@
     </div>
   </div>
   <div class="kpi">
-    <div class="kpi-label">Leerstehend</div>
+    <div class="kpi-label">Leerstehend<i>{{ ic.i('leerstand') }}</i></div>
     <div class="kpi-wert">{{ summe.n_leer }}</div>
     <div class="kpi-sub">{% if summe.qm_leer %}{{ summe.qm_leer|eur }} qm ohne Mieter{% else %}alles vermietet{% endif %}</div>
   </div>
   <div class="kpi">
-    <div class="kpi-label">Entgangene Kaltmiete</div>
+    <div class="kpi-label">Entgangene Kaltmiete<i>{{ ic.i('zahlungen') }}</i></div>
     <div class="kpi-wert">{{ summe.entgangen|eur }} €</div>
     <div class="kpi-sub">pro Monat, nach der letzten Miete der Vormieter</div>
   </div>
@@ -41,8 +42,8 @@
   </div>
 {% else %}
   {% for lg, einheiten in gruppen.items() %}
-  <h3 style="margin-top:26px">{{ ic.i('haus') }} {{ lg }}</h3>
-  <table class="list">
+  <section class="card"><div class="dk-h"><h3>{{ lg }}</h3></div>
+  <div class="dk-scroll"><table class="list">
     <thead>
       <tr>
         <th>Einheit</th>
@@ -94,7 +95,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div></section>
   {% endfor %}
 {% endif %}
 

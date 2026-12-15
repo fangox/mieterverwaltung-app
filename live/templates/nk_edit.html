@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_icons.html" as ic %}
 {% block title %}NK {{ jahr.jahr }} – Mietverwaltung{% endblock %}
 {% block main_class %}breit{% endblock %}
 {% block content %}
@@ -59,7 +60,7 @@
     Trage alle umlagefähigen Kosten ein. „Gesamt" = Gesamtbetrag für das Objekt.
     „Haus A" / „Haus B" sind optionale Aufteilungsfelder (nur zur Dokumentation).
     „Kassenzeichen/KNr." dient der automatischen Zahlungssuche: Stichwort eintragen,
-    🔍 klicken, passende Abbuchungen aus dem CSV-Import auswählen und übernehmen.
+    {{ ic.i('suche', 16) }} klicken, passende Abbuchungen aus dem CSV-Import auswählen und übernehmen.
   </p>
 
   {# Hidden Forms für Save/Delete pro Zeile #}
@@ -110,7 +111,7 @@
                  style="width:110px" placeholder="z.B. 19147637"
                  onchange="nkAutoSave({{ k.id }})">
           <button type="button" class="btn btn-small" title="Zahlungen zu diesem Kassenzeichen suchen"
-                  onclick="nkOeffneSuche({{ k.id }})">🔍</button>
+                  onclick="nkOeffneSuche({{ k.id }})">{{ ic.i('suche', 16) }}</button>
         </td>
         <td>
           <input type="text" inputmode="decimal" name="betrag_gesamt" id="gesamt-{{ k.id }}"
@@ -272,11 +273,11 @@
     <button class="btn btn-primary">🔄 NK-Anteile neu berechnen</button>
   </form>
   <a class="btn" href="{{ url_for('nk_mieterausdruck', nk_id=jahr.id) }}" target="_blank">
-    🖨 Mieterausdruck {{ jahr.jahr }}
+    {{ ic.i('drucken', 16) }} Mieterausdruck {{ jahr.jahr }}
   </a>
   <a class="btn" href="{{ url_for('nk_rueckzahlungen_csv', nk_id=jahr.id) }}"
      title="Guthaben-Rückzahlungen als CSV (Empfänger, IBAN, Betrag) – zum Import/Abarbeiten in der Banking-App">
-    ⬇ Rückzahlungen als CSV
+    {{ ic.i('download', 16) }} Rückzahlungen als CSV
   </a>
   <span class="hint">
     Berechnet den NK-Anteil aller aktiven Mieter je Position nach dem gewählten Umlageschlüssel.

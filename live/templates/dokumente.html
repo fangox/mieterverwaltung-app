@@ -1,19 +1,16 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Dokumente – Mieterverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
   <h2>Dokumente</h2>
+  {{ s.neu_knopf('+ Dokument ablegen') }}
   <a href="{{ url_for('beleg_liste') }}" class="btn">Belegarchiv</a>
 </div>
 
-<p class="hint" style="margin:-8px 0 18px">
-  Hier liegen Verträge, Protokolle und Korrespondenz zu Liegenschaft, Einheit oder Mieter.
-  Rechnungen mit Steuerbezug gehören ins <a href="{{ url_for('beleg_liste') }}">Belegarchiv</a>,
-  das sie unveränderbar ablegt und in den DATEV-Export gibt.
-</p>
-
+<div id="neu" class="neu"{% if not (dokumente) %} data-offen{% endif %}>
 <form method="post" action="{{ url_for('dokument_neu') }}" enctype="multipart/form-data" class="card">
   <h3>Dokument ablegen</h3>
   <div class="grid2">
@@ -56,6 +53,20 @@
   <label>Notiz<input name="notiz"></label>
   <div class="actions"><button class="btn btn-primary">Hochladen</button></div>
 </form>
+</div>
+{% if dokumente %}<div class="kpi-grid">
+  {{ s.kachel('Dokumente', dokumente|length, '', 'dokument') }}
+  {{ s.kachel('Speicherplatz', (dokumente|map(attribute='groesse')|map('float', 0)|sum / 1048576)|round(1)|string|replace('.', ','), '', 'belege', 'MB') }}
+  {{ s.kachel('Zuletzt abgelegt', (dokumente|map(attribute='erstellt_am')|map('string')|max)[:10]|dedeu, '', 'upload') }}
+</div>
+{% endif %}
+
+
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Hier liegen Verträge, Protokolle und Korrespondenz zu Liegenschaft, Einheit oder Mieter.
+  Rechnungen mit Steuerbezug gehören ins <a href="{{ url_for('beleg_liste') }}">Belegarchiv</a>,
+  das sie unveränderbar ablegt und in den DATEV-Export gibt.</p></details>
+
+
 
 {% if not dokumente %}
   <div class="empty-state">
@@ -65,7 +76,9 @@
        abgelegt am Objekt, an der Einheit oder am Mieter, und dort auch wieder auffindbar.</p>
   </div>
 {% else %}
-<table class="list">
+<section class="card">
+<div class="dk-h"><h3>Alle Dokumente</h3></div>
+<div class="dk-scroll"><table class="list">
   <thead>
     <tr><th>Dokument</th><th>Kategorie</th><th>Datum</th><th>Bezug</th><th class="r">Größe</th><th></th></tr>
   </thead>
@@ -86,7 +99,7 @@
       <td class="r nowrap">
         <form method="post" action="{{ url_for('dokument_loeschen', d_id=d.id) }}" class="inline"
               data-titel="{{ d.titel }}" onsubmit="return confirm('Dokument „' + this.dataset.titel + '“ endgültig löschen?')">
-          <button class="btn btn-small btn-link">löschen</button>
+          <button class="btn btn-small btn-link">Löschen</button>
         </form>
       </td>
     </tr>
@@ -100,7 +113,8 @@
       <td></td>
     </tr>
   </tfoot>
-</table>
+</table></div>
+</section>
 {% endif %}
 
 {% endblock %}

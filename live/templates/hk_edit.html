@@ -8,7 +8,7 @@
   <a class="btn btn-small" href="{{ url_for('hk_liste') }}" style="margin-left:auto">← Übersicht</a>
 </div>
 
-<div class="card" style="max-width:640px; margin-bottom:20px">
+<div class="card" style="margin-bottom:20px">
   <form method="post" class="hk-kopf">
     <input type="hidden" name="action" value="kopf_save">
     <label>Bezeichnung <input name="bezeichnung" value="{{ hk.bezeichnung or '' }}"></label>
@@ -24,14 +24,14 @@
   </form>
 </div>
 
-<p class="hint" style="max-width:760px">
+<p class="hint">
   Trage je Mieter das Ergebnis aus der Techem-Abrechnung ein: <strong>Kosten</strong>
   (der auf den Mieter entfallende Heizkostenanteil) und seine geleistete
   <strong>Vorauszahlung</strong>. Saldo = Vorauszahlung − Kosten (positiv = Guthaben).
   Die Vorauszahlung ist mit dem laut Mietvertrag im Zeitraum vereinbarten Betrag
   vorbelegt (grau) — Wert übernehmen oder überschreiben.
 </p>
-<p class="hint" style="max-width:760px">
+<p class="hint">
   <strong>Optional:</strong> Diese Tabelle brauchst du nur, wenn du eine
   <em>eigene Heizkostenabrechnung</em> als getrenntes Dokument drucken willst.
   Wenn dir das Techem-Ergebnis als Saldo genügt, kannst du es stattdessen direkt
@@ -42,7 +42,7 @@
 {% if zeilen %}
 <form method="post">
   <input type="hidden" name="action" value="posten_save">
-  <table class="list" style="max-width:820px">
+  <table class="list">
     <thead>
       <tr><th>Mieter</th><th class="r">Kosten (€)</th><th class="r">Vorauszahlung (€)</th>
         <th class="r">Saldo (€)</th></tr>

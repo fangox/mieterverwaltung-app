@@ -1,15 +1,24 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% block title %}CSV-Import – Mietverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
-  <h2>CSV-Import (Outbank-Export)</h2>
+  <h2>Kontoauszug einlesen</h2>
 </div>
 
+{% if letzter_import %}<div class="kpi-grid">
+  {{ s.kachel('Zuletzt eingelesen', letzter_import.importiert_am[:10]|dedeu, letzter_import.dateiname, 'upload') }}
+  {{ s.kachel('Neue Zahlungen', letzter_import.n_neu, 'beim letzten Einlesen', 'zahlungen', url=url_for('zahlungen')) }}
+  {{ s.kachel('Automatisch zugeordnet', letzter_import.n_match, 'über Name, Aliasname oder IBAN', 'mieter') }}
+</div>
+{% endif %}
+
+
 <form method="post" enctype="multipart/form-data" class="card">
-  <p>Lade hier deinen Outbank-CSV-Export. Erwartetes Format: semikolon-getrennt mit den Spalten
+  <p>Lade hier deinen Kontoauszug als CSV, zum Beispiel aus Outbank. Erwartetes Format: semikolon-getrennt mit den Spalten
     <code>Datum, Valuta, Betrag, Währung, Name, Nummer (IBAN), Bank, Zweck</code> usw.
-    Es werden nur <strong>Eingänge (Betrag &gt; 0)</strong> importiert.</p>
+    Eingänge landen unter „Zahlungen“, Abbuchungen unter „V+V / Anlage V“.</p>
   <p class="hint">Duplikate werden anhand eines Hash aus Datum, Betrag, IBAN, Name, Zweck und Konto erkannt — du kannst dieselbe Datei gefahrlos mehrfach importieren.</p>
 
   <label>CSV-Datei
@@ -23,10 +32,10 @@
 
 {% if letzter_import %}
 <div class="card">
-  <h3>Zuletzt importiert</h3>
+  <h3>Letzten Import zurücknehmen</h3>
   <p>
     <strong>{{ letzter_import.dateiname }}</strong>
-    am {{ letzter_import.importiert_am }} —
+    am {{ letzter_import.importiert_am[:10]|dedeu }} um {{ letzter_import.importiert_am[11:16] }} Uhr:
     {{ letzter_import.n_neu }} neu, {{ letzter_import.n_dup }} Duplikate, {{ letzter_import.n_match }} automatisch zugeordnet.
   </p>
   <form method="post" action="{{ url_for('upload_letzten_loeschen') }}"

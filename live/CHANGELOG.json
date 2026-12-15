@@ -1,5 +1,23 @@
 [
   {
+    "version": "v2026.12.15-10",
+    "titel": "Ausdrucke: Summen stehen wieder unter ihrer Spalte",
+    "text": "Im Druck und in schmalen Fenstern waren Überschriften und Summen gegenüber den Spalten verschoben, zum Beispiel bei Vorauszahlungen und Zahlungsverlauf. Die Beträge selbst waren richtig. Gedruckt wird jetzt auf weißem Grund.",
+    "popup": true
+  },
+  {
+    "version": "v2026.12.15-09",
+    "titel": "Kompaktere Listen",
+    "text": "Schrift, Knöpfe und Abstände sind wieder so klein wie vor dem neuen Design, die Tabellenzeilen sind enger. So passt mehr auf den Bildschirm.",
+    "popup": false
+  },
+  {
+    "version": "v2026.12.15-08",
+    "titel": "Alle Seiten im Aufbau des Dashboards",
+    "text": "Jede Seite zeigt oben die wichtigsten Zahlen, darunter die Liste. Neues legst du über den Knopf oben rechts an, Erklärungen stehen unter „So funktioniert die Seite“. In der Mieterliste siehst du die aktuelle Miete. Behoben: Die Gesamtfläche einer Liegenschaft war teils zu hoch.",
+    "popup": true
+  },
+  {
     "version": "v2026.12.15-07",
     "titel": "„Wer hat gezahlt?“ mit Nebenkosten und Kaution",
     "text": "Das Dashboard zeigt je Mieter jetzt Nettomiete, Nebenkosten und Kaution getrennt, dazu Nachzahlung oder Guthaben aus der Nebenkostenabrechnung. Bezahlte Monate haben nur noch einen schlichten Haken, farbig ist nur, was fehlt.",

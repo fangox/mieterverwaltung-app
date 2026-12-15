@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% block title %}Belegarchiv {{ jahr }}{% endblock %}
 
 {% block content %}
@@ -25,16 +26,23 @@
   </span>
 </div>
 
-<p class="hint">
-  Jeder Beleg liegt unverändert im Archiv und ist über seinen SHA-256-Fingerabdruck
+<div class="kpi-grid">
+  {{ s.kachel('Belege ' ~ jahr, liste|length, 'in dieser Auswahl', 'belege') }}
+  {{ s.kachel('Summe', summe|euro0 ~ ' €', 'ohne stornierte', 'zahlungen') }}
+  {{ s.kachel('Ohne Buchung', liste|rejectattr('n_links')|list|length, 'noch keiner Abbuchung zugeordnet', 'info', warn=liste|rejectattr('n_links')|list|length > 0) }}
+</div>
+
+
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Jeder Beleg liegt unverändert im Archiv und ist über seinen SHA-256-Fingerabdruck
   gesichert. Die Suche geht auch durch den erkannten Belegtext — „Dachrinne“ findet die
   Handwerkerrechnung, ohne dass du sie benannt hast.
   Aufbewahrungsfrist: 10 Jahre. Die
   <a href="{{ url_for('datev_verfahrensdoku') }}">Verfahrensdokumentation</a> beschreibt,
-  wie das hier abläuft — die verlangt das Finanzamt bei gescannten Belegen.
-</p>
+  wie das hier abläuft — die verlangt das Finanzamt bei gescannten Belegen.</p></details>
 
-<table class="list">
+<section class="card">
+<div class="dk-h"><h3>Alle Belege</h3></div>
+<div class="dk-scroll"><table class="list kompakt">
   <thead>
     <tr>
       <th>Beleg-Nr.</th><th>Datum</th><th style="text-align:right">Betrag</th>
@@ -76,7 +84,8 @@
     </tr>
   </tfoot>
   {% endif %}
-</table>
+</table></div>
+</section>
 
 <style>.warnung { color:#b3261e; font-size:12px; }</style>
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Mieten je Monat – Mietverwaltung{% endblock %}
 {% block main_class %}breit{% endblock %}
@@ -30,14 +31,15 @@
       <small class="muted">({{ n_versteckt }} ausgeblendet)</small>
     {% endif %}
   </form>
-  {% if n_unzugeordnet %}
-    <a class="badge badge-warn" href="{{ url_for('zahlungen', filter='offen') }}">
-      {{ n_unzugeordnet }} Zahlung(en) nicht zugeordnet
-    </a>
-  {% endif %}
 </div>
 
 {% include "_lg_chips.html" %}
+{% if matrix or n_unzugeordnet %}<div class="kpi-grid">
+  {{ s.kachel('Mieter in der Tabelle', matrix|length, 'letzte ' ~ anzahl ~ ' Monate', 'mieter', url=url_for('mieter_list')) }}
+  {{ s.kachel('Bezahlt im ' ~ monat, mieten.jetzt.da|euro0 ~ ' €', 'von ' ~ mieten.jetzt.soll|euro0 ~ ' €', 'zahlungen') }}
+  {{ s.kachel('Mietrückstände', mieten.rueckstand|euro0 ~ ' €', (mieten.rueckstaende|length ~ ' Mieter, letzte 12 Monate') if mieten.rueckstaende else 'Alles bezahlt', 'vorauszahlung', warn=mieten.rueckstand > 0) }}
+  {{ s.kachel('Nicht zugeordnet', n_unzugeordnet, 'Zahlungen ohne Mieter', 'upload', url=url_for('zahlungen', filter='offen'), warn=n_unzugeordnet > 0) }}
+</div>{% endif %}
 
 {% if not matrix %}
   <div class="empty-state">

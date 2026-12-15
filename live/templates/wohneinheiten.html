@@ -1,18 +1,71 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Wohneinheiten – Mieterverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
   <h2>Wohneinheiten</h2>
-  <a href="{{ url_for('liegenschaften') }}">← Liegenschaften</a>
+  {{ s.neu_knopf('+ Neue Wohneinheit') }}
+  <a class="btn" href="{{ url_for('liegenschaften') }}">Liegenschaften</a>
 </div>
 
-<p class="hint">
-  Wohneinheiten bilden die physische Wohnung/Einheit ab — unabhängig vom jeweiligen Mieter.
+<div id="neu" class="neu"{% if not (gruppen) %} data-offen{% endif %}>
+<div class="card">
+  <h3>Neue Wohneinheit anlegen</h3>
+  <form method="post">
+    <input type="hidden" name="action" value="neu">
+    <label>Liegenschaft *
+      <select name="liegenschaft" required>
+        <option value="">— bitte wählen —</option>
+        {% for l in liegenschaften %}
+        <option value="{{ l }}">{{ l }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="grid2" style="margin:12px 0">
+      <label>Bezeichnung *
+        <input name="bezeichnung" required placeholder="z.B. 1. Etage">
+      </label>
+      <label>Etage
+        <input name="etage" placeholder="z.B. EG, 1, 2 …">
+      </label>
+    </div>
+    <div class="grid2" style="margin:12px 0">
+      <label>qm
+        <input type="number" step="0.01" name="qm" placeholder="0,00">
+      </label>
+      <label>Zimmer
+        <input type="number" step="0.5" min="0" name="zimmer">
+      </label>
+    </div>
+    <label>Art
+      <select name="einheit_typ">
+        {% for t in einheit_typen %}<option value="{{ t }}">{{ t|capitalize }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Ausstattung
+      <input name="ausstattung" placeholder="Einbauküche, Keller, Balkon …">
+    </label>
+    <div class="actions">
+      <button class="btn btn-primary">+ Anlegen</button>
+    </div>
+  </form>
+</div>
+</div>
+{% set alle = gruppen.values()|sum(start=[]) %}
+{% if alle %}<div class="kpi-grid">
+  {{ s.kachel('Wohneinheiten', alle|length, 'in ' ~ gruppen|length ~ (' Liegenschaft' if gruppen|length == 1 else ' Liegenschaften'), 'einheiten') }}
+  {{ s.kachel('Vermietet', alle|selectattr('aktueller_mieter')|list|length, '', 'mieter', url=url_for('mieter_list')) }}
+  {{ s.kachel('Frei', alle|rejectattr('aktueller_mieter')|list|length, '', 'leerstand', url=url_for('leerstand'), warn=alle|rejectattr('aktueller_mieter')|list|length > 0) }}
+  {{ s.kachel('Gesamtfläche', alle|map(attribute='qm')|map('float', 0)|sum|euro0, '', 'haus', 'm²') }}
+</div>
+{% endif %}
+
+
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Wohneinheiten bilden die physische Wohnung/Einheit ab — unabhängig vom jeweiligen Mieter.
   So bleibt die Belegungs-Historie (wer wohnte wann in welcher Einheit) nachvollziehbar,
-  auch über Mieterwechsel hinweg. Zuordnung erfolgt im Mieter-Formular.
-</p>
+  auch über Mieterwechsel hinweg. Zuordnung erfolgt im Mieter-Formular.</p></details>
 
 {% if not gruppen %}
 <div class="empty-state">
@@ -33,7 +86,7 @@
     <input type="hidden" name="we_id" value="{{ we.id }}">
   </form>
   {% endfor %}
-  <table class="list">
+  <div class="dk-scroll"><table class="list zellen">
     <thead>
       <tr>
         <th>Einheit</th>
@@ -107,7 +160,7 @@
           <form method="post" style="display:inline" onsubmit="return confirm('Wohneinheit löschen?')">
             <input type="hidden" name="action" value="loeschen">
             <input type="hidden" name="we_id" value="{{ we.id }}">
-            <button class="btn btn-small btn-link">löschen</button>
+            <button class="btn btn-small btn-link">Löschen</button>
           </form>
         </td>
         <td class="r nowrap">
@@ -116,50 +169,10 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
 </section>
 {% endfor %}
 
-<div class="card" style="max-width:480px">
-  <h3>Neue Wohneinheit anlegen</h3>
-  <form method="post">
-    <input type="hidden" name="action" value="neu">
-    <label>Liegenschaft *
-      <select name="liegenschaft" required>
-        <option value="">— bitte wählen —</option>
-        {% for l in liegenschaften %}
-        <option value="{{ l }}">{{ l }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    <div class="grid2" style="margin:12px 0">
-      <label>Bezeichnung *
-        <input name="bezeichnung" required placeholder="z.B. 1. Etage">
-      </label>
-      <label>Etage
-        <input name="etage" placeholder="z.B. EG, 1, 2 …">
-      </label>
-    </div>
-    <div class="grid2" style="margin:12px 0">
-      <label>qm
-        <input type="number" step="0.01" name="qm" placeholder="0,00">
-      </label>
-      <label>Zimmer
-        <input type="number" step="0.5" min="0" name="zimmer">
-      </label>
-    </div>
-    <label>Art
-      <select name="einheit_typ">
-        {% for t in einheit_typen %}<option value="{{ t }}">{{ t|capitalize }}</option>{% endfor %}
-      </select>
-    </label>
-    <label>Ausstattung
-      <input name="ausstattung" placeholder="Einbauküche, Keller, Balkon …">
-    </label>
-    <div class="actions">
-      <button class="btn btn-primary">+ Anlegen</button>
-    </div>
-  </form>
-</div>
+
 
 {% endblock %}

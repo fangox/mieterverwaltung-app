@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_icons.html" as ic %}
 {% block title %}Mieterhöhung – Mietverwaltung{% endblock %}
 {% block content %}
 
@@ -6,14 +7,12 @@
   <h2>Mieterhöhung</h2>
 </div>
 
-<p class="muted" style="max-width:760px;">
-  Erzeugt ein Word-Dokument mit einem Brief pro angewählten Mieter.
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Erzeugt ein Word-Dokument mit einem Brief pro angewählten Mieter.
   Die aktuelle Nettokaltmiete wird aus der jüngsten gültigen Kondition
-  zum Wirksamkeitsdatum gezogen.
-</p>
+  zum Wirksamkeitsdatum gezogen.</p></details>
 
 {# ---------- Stufe 1: Liegenschaft wählen ---------- #}
-<form method="get" class="card" style="max-width:760px;">
+<form method="get" class="card">
   <label>Liegenschaft:
     <select name="liegenschaft" onchange="this.form.submit()">
       <option value="">— bitte wählen —</option>
@@ -25,7 +24,8 @@
 </form>
 
 {% if not liegenschaft %}
-  <p class="muted">Bitte zuerst eine Liegenschaft auswählen.</p>
+  <div class="empty-state">{{ ic.i('mieterhoehung', 30) }}<h3>Für welches Haus?</h3>
+    <p>Wähle oben die Liegenschaft. Danach suchst du die Mieter aus und bekommst ein Word-Dokument mit einem Brief je Mieter.</p></div>
 {% elif not mieter_zeilen %}
   <p class="muted">Keine aktuell laufenden Mieter für „{{ liegenschaft }}" gefunden.</p>
 {% else %}

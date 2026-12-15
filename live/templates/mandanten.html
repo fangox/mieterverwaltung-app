@@ -1,21 +1,48 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Mandanten / Eigentümer – Mietverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
   <h2>Mandanten / Eigentümer</h2>
+  {{ s.neu_knopf('+ Neuer Mandant') }}
 </div>
 
-<p class="hint" style="max-width:760px">
-  Jede Liegenschaft gehört einem <strong>Eigentümer (Mandant)</strong>. Für eine
+<div id="neu" class="neu"{% if not (mandanten) %} data-offen{% endif %}>
+<div class="card">
+  <h3>Neuen Mandanten anlegen</h3>
+  <form method="post" class="m-form">
+    <label>Name * <input name="name" placeholder="z. B. Vor- und Nachname" required></label>
+    <label>Anschrift <input name="adresse" placeholder="Straße, PLZ Ort"></label>
+    <label>Steuernummer <input name="steuernummer" placeholder="z. B. 13/133/13333"></label>
+    <label>Kontoinhaber <input name="kontoinhaber"></label>
+    <label>IBAN <input name="iban" placeholder="DE.."></label>
+    <label>BIC <input name="bic"></label>
+    <label>Bank <input name="bank"></label>
+    <label>Notiz <input name="notiz"></label>
+    <div class="actions"><button class="btn btn-primary">+ Anlegen</button></div>
+  </form>
+</div>
+</div>
+{% if mandanten %}<div class="kpi-grid">
+  {{ s.kachel('Mandanten', mandanten|length, 'Eigentümer mit eigener Anlage V', 'mandant') }}
+  {{ s.kachel('Liegenschaften', liegenschaften|length, '', 'haus', url=url_for('liegenschaften')) }}
+  {{ s.kachel('Ohne Eigentümer', liegenschaften|rejectattr('mandant_id')|list|length, 'Liegenschaften, unten zuordnen', 'info', warn=liegenschaften|rejectattr('mandant_id')|list|length > 0) }}
+  {{ s.kachel('Ohne Steuernummer', mandanten|rejectattr('steuernummer')|list|length, '', 'vv', warn=mandanten|rejectattr('steuernummer')|list|length > 0) }}
+</div>
+{% endif %}
+
+
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Jede Liegenschaft gehört einem <strong>Eigentümer (Mandant)</strong>. Für eine
   ordnungsgemäße Steuererklärung wird die V+V-Aufstellung je Mandant getrennt geführt —
   gehört z. B. ein Objekt deiner Mutter, ist es ein eigener Mandant mit eigener Anlage V.
-  Name, Anschrift und Steuernummer erscheinen im Kopf des Ausdrucks/Exports.
-</p>
+  Name, Anschrift und Steuernummer erscheinen im Kopf des Ausdrucks/Exports.</p></details>
 
 {% if mandanten %}
-<table class="list" style="max-width:960px">
+<section class="card">
+<div class="dk-h"><h3>Alle Mandanten</h3></div>
+<div class="dk-scroll"><table class="list">
   <thead>
     <tr><th>Name</th><th>Anschrift</th><th>Steuernummer</th><th class="r">Liegenschaften</th><th></th></tr>
   </thead>
@@ -30,7 +57,7 @@
       <td class="r">{{ m.n_lg }}</td>
       <td>
         <details>
-          <summary class="btn btn-small">ändern</summary>
+          <summary class="btn btn-small">Bearbeiten</summary>
           <form method="post" class="m-form">
             <input type="hidden" name="id" value="{{ m.id }}">
             <label>Name <input name="name" value="{{ m.name }}" required></label>
@@ -52,7 +79,8 @@
     </tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
+</section>
 {% else %}
 <div class="empty-state">
   {{ ic.i('mandant', 30) }}
@@ -62,23 +90,11 @@
 </div>
 {% endif %}
 
-<div class="card" style="margin-top:22px; max-width:560px">
-  <h3>Neuen Mandanten anlegen</h3>
-  <form method="post" class="m-form">
-    <label>Name * <input name="name" placeholder="z. B. Vor- und Nachname" required></label>
-    <label>Anschrift <input name="adresse" placeholder="Straße, PLZ Ort"></label>
-    <label>Steuernummer <input name="steuernummer" placeholder="z. B. 13/133/13333"></label>
-    <label>Kontoinhaber <input name="kontoinhaber"></label>
-    <label>IBAN <input name="iban" placeholder="DE.."></label>
-    <label>BIC <input name="bic"></label>
-    <label>Bank <input name="bank"></label>
-    <label>Notiz <input name="notiz"></label>
-    <div class="actions"><button class="btn btn-primary">+ Anlegen</button></div>
-  </form>
-</div>
 
-<h3 style="margin-top:32px">Liegenschaften zuordnen</h3>
-<table class="list" style="max-width:760px">
+
+<section class="card">
+<div class="dk-h"><h3>Liegenschaften zuordnen</h3></div>
+<div class="dk-scroll"><table class="list">
   <thead>
     <tr><th>Liegenschaft</th><th>Eigentümer (Mandant)</th></tr>
   </thead>
@@ -101,7 +117,8 @@
     </tr>
     {% endfor %}
   </tbody>
-</table>
+</table></div>
+</section>
 
 <style>
 .m-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }

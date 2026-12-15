@@ -25,14 +25,14 @@
 html, body { margin: 0; padding: 0; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  background: var(--bg); color: var(--text); font-size: 14.5px; line-height: 1.45;
+  background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45;
 }
 
 /* ============ Sidebar-Layout ============ */
 .app { display: flex; align-items: flex-start; min-height: 100vh; }
 
 .sidebar {
-  width: 244px; flex-shrink: 0;
+  width: 234px; flex-shrink: 0;
   background: #fff; border-right: 1px solid var(--border);
   display: flex; flex-direction: column;
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
@@ -98,9 +98,9 @@ body {
 .nav-backdrop { display: none; }
 
 /* Linksbuendig neben der Seitenleiste; .breit nutzt die ganze Fensterbreite */
-main { padding: 24px 28px 60px; max-width: 1600px; }
+main { padding: 20px 24px 60px; max-width: 1600px; }
 main.breit { max-width: none; }
-footer { padding: 16px 28px; color: var(--muted); }
+footer { padding: 16px 24px; color: var(--muted); }
 
 h2 { margin: 0; font-size: 20px; }
 h3 { margin: 0 0 12px; font-size: 16px; }
@@ -124,7 +124,7 @@ h3 { margin: 0 0 12px; font-size: 16px; }
 .flash-err { background: var(--warn-bg); color: var(--warn); }
 
 .btn {
-  display: inline-block; padding: 8px 14px; border-radius: 9px; font-weight: 600;
+  display: inline-block; padding: 7px 14px; border-radius: 9px; font-weight: 600;
   border: 1px solid var(--border); background: #fff; color: var(--text);
   cursor: pointer; font-size: 14px; text-decoration: none;
 }
@@ -290,7 +290,7 @@ table.nktab td { vertical-align: middle; }
 .saldo-gut { color: var(--ok); }
 .saldo-nach { color: var(--warn); }
 table.nktab tfoot tr.summenzeile th {
-  border-top: 2px solid #333; background: #f0f0f3; font-weight: 700;
+  border-top: 1px solid var(--border); font-weight: 700;
   text-align: right; padding: 8px 12px;
 }
 table.nktab tfoot tr.summenzeile th:first-child { text-align: left; }
@@ -320,10 +320,9 @@ table.nktab tfoot tr.fazit td {
     white-space: nowrap;
     -webkit-overflow-scrolling: touch;
   }
-  /* Liste/Tabelle: tbody/thead bleiben semantisch korrekt, visuell scrollt der Wrapper */
-  table.list thead, table.list tbody,
-  table.kondtab thead, table.kondtab tbody,
-  table.nktab thead, table.nktab tbody { display: table; width: 100%; }
+  /* thead/tbody/tfoot NICHT einzeln auf display:table setzen, sonst stehen Koepfe und Summen neben ihren Spalten */
+  .dk-scroll table.list, .stat-scroll table, .vz-scroll table { display: table; }
+  .btn { display: inline-flex; align-items: center; gap: 4px; }
 }
 
 @media (max-width: 800px) {
@@ -636,3 +635,55 @@ main:has(table.zahlungen), main:has(table.nktab) { overflow-x: auto; }
 @media (min-width: 801px) { table.zahlungen td:last-child { white-space: normal; } }
 table.zahlungen .inline-zu select { max-width: 170px; }
 table.nktab select { max-width: 150px; }
+
+/* Alle Seiten im Aufbau des Dashboards: Kacheln, Karten mit Ueberschrift, Formulare auf Knopfdruck (_seite.html) */
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+/* flache Kacheln: Symbol links, damit die Listen darunter nicht nach unten rutschen */
+.kpi { position: relative; padding: 10px 14px; min-width: 0; min-height: 62px; }
+.kpi:has(.kpi-label i) { padding-left: 58px; }
+main a.kpi, main a.kpi:hover { color: inherit; text-decoration: none; }
+.kpi-label { font-size: 13px; line-height: 1.3; }
+.kpi-label i { position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--accent-light); color: var(--accent); }
+.kpi-label i.warn { background: var(--teil-bg); color: #8a5200; }
+.kpi-wert { font-size: 20px; line-height: 1.3; margin: 0; overflow-wrap: anywhere; } .kpi-wert small { font-size: 13px; }
+.kpi-sub { margin-top: 0; overflow-wrap: anywhere; } .kpi-link { margin-top: 3px; }
+.kpi-bar { margin-top: 6px; }
+.card { padding: 14px 18px; margin-bottom: 14px; }
+.card .dk-h { margin-bottom: 8px; } .card .dk-h h3 { font-size: 16px; }
+.neu { display: none; } .neu.auf { display: block; }
+.neu .grid2, .neu .m-form, .neu .hk-neu { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.so-gehts { margin: -4px 0 12px; color: var(--muted); } .so-gehts summary { cursor: pointer; display: inline-block; font-size: 13px; font-weight: 600; }
+.so-gehts summary:hover { color: var(--accent); } .so-gehts p { margin: 6px 0 0; max-width: 900px; font-size: 13px; }
+.card table.list { border: 0; border-radius: 0; background: none; font-variant-numeric: tabular-nums; }
+table.list th { white-space: nowrap; }
+.card table.list th { padding-top: 0; }
+.card table.list th:first-child, .card table.list td:first-child { padding-left: 0; }
+.card table.list th:last-child, .card table.list td:last-child { padding-right: 0; }
+.card table.list tr[class^=row-] td:first-child { padding-left: 10px; } .card table.list tr[class^=row-] td:last-child { padding-right: 10px; }
+main table.list td:first-child a:not(.btn) { color: var(--text); font-weight: 600; } main table.list td:first-child a:not(.btn):hover { color: var(--accent); text-decoration: none; }
+/* Felder in Tabellenzeilen: so breit wie noetig, nicht wie in Formularen */
+main table.list:not(.nktab, .kondtab) td :is(input:not([type=checkbox]), select) { border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; font: inherit; line-height: 1.35; color: var(--text); background-color: #fff; }
+.card table.list:not(.nktab, .kondtab) td select, .card table.list:not(.nktab, .kondtab) td input:not([style*=width]) { display: inline-block; width: auto; margin-top: 0; }
+.card table.list:not(.zahlungen) td:last-child:has(> .btn, > details, > form) { text-align: right; white-space: nowrap; }
+.card table.zahlungen td { padding-left: 6px; padding-right: 6px; }
+.card table.zahlungen td:last-child { min-width: 196px; white-space: normal; }
+.card table.zahlungen .btn-small { padding: 4px 7px; }
+.card table.zahlungen .inline-zu select { width: 136px; padding-left: 7px; } .card table.zahlungen .inline-zu input[type=month] { width: 122px; padding: 5px 6px; }
+.card table:is(.nktab, .kondtab) :is(input, select) { margin-top: 0; border-radius: 8px; }
+.card table.list td form { text-align: left; } .card table.list td details[open] { white-space: normal; }
+.list:not(.zahlungen, .nktab, .kondtab) td:has(> input:not([type=checkbox])) { padding-top: 7px; padding-bottom: 7px; }
+/* Wohneinheiten: Felder sehen aus wie Text, bis man sie anfasst */
+main table.list.zellen:not(.nktab) td :is(input:not([type=checkbox]), select) { border-color: transparent; background-color: transparent; margin-top: 0; padding: 6px 8px; }
+main table.list.zellen:not(.nktab) td:first-child input { font-weight: 600; margin-left: -8px; min-width: 196px; }
+table.list.zellen :is(td, th), .card table.nktab td, .card table.nktab th { padding-left: 6px; padding-right: 6px; }
+.card table.nktab td:first-child input[name=bezeichnung] { min-width: 150px; }
+@media (max-width: 1500px) { .card table.nktab td input[style*='110px']:not([name=referenz]) { width: 92px !important; } }
+main table.list.zellen:not(.nktab) tr:hover td :is(input, select) { border-color: var(--border); background-color: #fff; } main table.list.zellen:not(.nktab) td :is(input, select):focus { border-color: var(--accent); background-color: #fff; }
+.empty-state { border-radius: 14px; } 
+@media print { .so-gehts, .neu { display: none !important; } }
+/* Kompakt: gleicht die Hoehe der Kacheln aus, damit so viele Zeilen wie frueher auf den Schirm passen */
+@media (min-width: 801px) { .card table.list:not(.nktab, .kondtab) tbody td { padding-top: 6px; padding-bottom: 6px; } .card table.list.kompakt:not(.nktab, .kondtab) tbody td { padding-top: 1px; padding-bottom: 1px; } .card table.list.kompakt td input[type=text], .card table.list.kompakt td input:not([type]) { margin-top: 0; padding-top: 1px; padding-bottom: 1px; line-height: 1.2; } .card table.list.zahlungen:not(.nktab, .kondtab) tbody td { padding-top: 3px; padding-bottom: 3px; } .card .dk-h { margin-bottom: 2px; } main .toolbar { margin-bottom: 12px; } }
+@media print {
+  table.list, table.matrix, table.kondtab, table.nktab { display: table !important; width: 100%; white-space: normal; }
+  body, main { background: #fff; } .topbar, .sidebar { display: none !important; } .btn, .card input, .card select { min-height: 0; }
+}

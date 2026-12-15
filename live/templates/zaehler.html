@@ -1,18 +1,15 @@
 {% extends "base.html" %}
+{% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
 {% block title %}Zähler – Mieterverwaltung{% endblock %}
 {% block content %}
 
 <div class="toolbar">
   <h2>Zähler</h2>
+  {{ s.neu_knopf('+ Neuer Zähler') }}
 </div>
 
-<p class="hint" style="margin:-8px 0 18px">
-  Der Verbrauch wird immer aus den Ablesungen gerechnet, nie gespeichert.
-  Für einen Abrechnungszeitraum wird zwischen den umliegenden Ablesungen interpoliert,
-  über die erste und letzte Ablesung hinaus aber nicht geschätzt.
-</p>
-
+<div id="neu" class="neu"{% if not (zaehler) %} data-offen{% endif %}>
 <form method="post" action="{{ url_for('zaehler_neu') }}" class="card">
   <h3>Neuer Zähler</h3>
   <div class="grid2">
@@ -58,6 +55,20 @@
   </fieldset>
   <div class="actions"><button class="btn btn-primary">Zähler anlegen</button></div>
 </form>
+</div>
+{% if zaehler %}<div class="kpi-grid">
+  {{ s.kachel('Zähler', zaehler|length, '', 'zaehler') }}
+  {{ s.kachel('Ablesungen', zaehler|sum(attribute='n_ablesungen'), 'insgesamt erfasst', 'statistik') }}
+  {{ s.kachel('Ohne Ablesung', zaehler|rejectattr('n_ablesungen')|list|length, 'noch kein Stand erfasst', 'info', warn=zaehler|rejectattr('n_ablesungen')|list|length > 0) }}
+</div>
+{% endif %}
+
+
+<details class="so-gehts"><summary>So funktioniert die Seite</summary><p>Der Verbrauch wird immer aus den Ablesungen gerechnet, nie gespeichert.
+  Für einen Abrechnungszeitraum wird zwischen den umliegenden Ablesungen interpoliert,
+  über die erste und letzte Ablesung hinaus aber nicht geschätzt.</p></details>
+
+
 
 {% if not zaehler %}
   <div class="empty-state">
@@ -67,7 +78,9 @@
        direkt aus den Ständen ableiten, statt ihn jedes Jahr von Hand einzutragen.</p>
   </div>
 {% else %}
-<table class="list">
+<section class="card">
+<div class="dk-h"><h3>Alle Zähler</h3></div>
+<div class="dk-scroll"><table class="list">
   <thead>
     <tr>
       <th>Zähler</th>
@@ -117,7 +130,8 @@
       <td></td>
     </tr>
   </tfoot>
-</table>
+</table></div>
+</section>
 {% endif %}
 
 {% endblock %}

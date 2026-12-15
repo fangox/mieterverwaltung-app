@@ -1,0 +1,14 @@
+{#  Bausteine fuer alle App-Seiten im Stil des Dashboards.
+    {% import "_seite.html" as s %}  (eigene Filter wie |eur beim Aufruf anwenden)  #}
+{% import "_icons.html" as ic %}
+{% macro kachel(titel, wert, text='', icon='', einheit='', url='', warn=False) -%}
+{% if url %}<a href="{{ url }}" class="kpi">{% else %}<div class="kpi">{% endif %}
+  <div class="kpi-label">{{ titel }}{% if icon %}<i{% if warn %} class="warn"{% endif %}>{{ ic.i(icon) }}</i>{% endif %}</div>
+  <div class="kpi-wert">{{ wert }}{% if einheit %}<small> {{ einheit }}</small>{% endif %}</div>
+  {% if text %}<div class="kpi-sub">{{ text }}</div>{% endif %}
+{% if url %}</a>{% else %}</div>{% endif %}
+{%- endmacro %}
+{# Knopf im Seitenkopf, der das Formular #neu auf- und zuklappt #}
+{% macro neu_knopf(text) -%}
+<button type="button" class="btn btn-primary" data-neu aria-controls="neu">{{ text }}</button>
+{%- endmacro %}
