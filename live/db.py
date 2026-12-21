@@ -7,7 +7,7 @@ DB_PATH = Path(__file__).parent / "data" / "demo.db"
 # Bei jeder Schema-Aenderung hochzaehlen. init() laeuft nur durch, wenn die
 # Datenbank noch auf einem aelteren Stand steht — so kann init() bei jedem
 # Request guenstig gegen die jeweilige Nutzer-DB aufgerufen werden.
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 22
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mieter (
@@ -260,6 +260,20 @@ CREATE TABLE IF NOT EXISTS vv_buchung (
     erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_vv_buchung_datum ON vv_buchung(datum);
+
+-- Hausgeld einer Eigentumswohnung: Monatsbetraege laut Wirtschaftsplan. Abbuchungen der
+-- Kategorie wk_hausgeld werden in diesem Verhaeltnis geteilt, die Ruecklage zaehlt nicht.
+CREATE TABLE IF NOT EXISTS vv_hausgeld (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    liegenschaft TEXT NOT NULL,
+    gueltig_ab DATE NOT NULL,
+    umgelegt REAL NOT NULL DEFAULT 0,
+    nicht_umgelegt REAL NOT NULL DEFAULT 0,
+    ruecklage REAL NOT NULL DEFAULT 0,
+    notiz TEXT,
+    erstellt_am DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(liegenschaft, gueltig_ab)
+);
 
 -- Merkregeln: Textmuster aus dem Kontoauszug -> Kategorie/Liegenschaft
 CREATE TABLE IF NOT EXISTS vv_regel (
@@ -870,6 +884,10 @@ def init(force: bool = False):
         for tab in ("zahlung", "ausgabe"):
             if "behalten" not in {r["name"] for r in c.execute(f"PRAGMA table_info({tab})")}:
                 c.execute(f"ALTER TABLE {tab} ADD COLUMN behalten INTEGER DEFAULT 0")
+        # v21: Anlage V, umgelegt/nicht umgelegt je Buchung ('' = Vorgabe der Kategorie, 'ja', 'nein')
+        for tab in ("ausgabe", "vv_buchung", "vv_regel"):
+            if "umlage" not in {r["name"] for r in c.execute(f"PRAGMA table_info({tab})")}:
+                c.execute(f"ALTER TABLE {tab} ADD COLUMN umlage TEXT DEFAULT ''")
         c.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 

@@ -4,6 +4,9 @@
 ## Hauptseiten
 - [Startseite](https://mieterverwaltung.org/): Funktionen, Download und häufige Fragen
 - [Live-Preview](https://mieterverwaltung.org/dashboard/): Dashboard-Ansicht ohne Login (schreibgeschützt)
+- [Vermieter-Software kostenlos](https://mieterverwaltung.org/vermieter-software-kostenlos): was die kostenlose App enthält, was sie nicht kann, Einstieg
+- [Vermieter-Software für Mac](https://mieterverwaltung.org/vermieter-software-mac): Voraussetzungen, Installation, Datenablage und Grenzen auf dem Mac
+- [Anlage V: umgelegte und nicht umgelegte Kosten](https://mieterverwaltung.org/anlage-v-umgelegte-kosten): Zeilen im Vordruck 2025, Beispiel, Hausgeld
 - [Ratgeber](https://mieterverwaltung.org/ratgeber): Artikel für private Vermieter
 - [FAQ](https://mieterverwaltung.org/faq)
 
@@ -16,7 +19,7 @@
 - Sprache: Deutsch
 - Gedacht für: private Vermieter und kleine Hausverwaltungen, mehrere Eigentümer getrennt
 - Entwickler: Ralf Fangmeier, fangox, software & web services (https://fangox.com)
-- Letzte Aktualisierung: 10.12.2026
+- Letzte Aktualisierung: 19.12.2026
 
 ## Wonach Leute suchen, die hier richtig sind
 kostenlose Mieterverwaltung, Mieterverwaltung kostenlos, Vermietersoftware kostenlos, Vermieter-Software Open Source,

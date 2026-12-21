@@ -404,14 +404,14 @@ def seed(target_path: Path) -> None:
     # ── Ausgaben aus einem Kontoauszug (für V+V / Anlage V 2024) ─────────────
     # Die meisten sind schon einer Liegenschaft + Kategorie zugeordnet; einige
     # bleiben BEWUSST offen, damit man die (Auto-)Zuordnung im Demo erlebt.
-    def ausgabe(datum, betrag, name, zweck, kategorie=None, lg=None, verteilung=1, batch="demo-2024"):
+    def ausgabe(datum, betrag, name, zweck, kategorie=None, lg=None, verteilung=1, batch="demo-2024", umlage=""):
         h = hashlib.md5(f"aus{datum}{betrag}{zweck}{name}".encode()).hexdigest()
         c.execute("""
             INSERT OR IGNORE INTO ausgabe
               (buchungsdatum, betrag, waehrung, name, zweck, kategorie, liegenschaft,
-               verteilung_jahre, import_batch, hash)
-            VALUES (?,?, 'EUR', ?,?,?,?,?,?,?)
-        """, (datum, betrag, name, zweck, kategorie, lg, verteilung, batch, h))
+               verteilung_jahre, umlage, import_batch, hash)
+            VALUES (?,?, 'EUR', ?,?,?,?,?,?,?,?)
+        """, (datum, betrag, name, zweck, kategorie, lg, verteilung, umlage, batch, h))
 
     R = "Rosenweg 12"; B = "Birkenstr. 7 / 7a"; A = "Acker Feldweg (Verpachtung)"
     ausgaben_2024 = [
@@ -445,6 +445,22 @@ def seed(target_path: Path) -> None:
     ]
     for row in ausgaben_2024:
         ausgabe(*row)
+    # Vorjahr: dafuer oeffnet sich die Anlage V. Eine Buchung weicht von der Vorgabe ab.
+    _vj = _t.year - 1
+    if _vj != 2024:
+        for tag, betrag, name, zweck, kat, lg, uml in (
+            ("02-15", 1440.00, "Stadtkasse Musterstadt", "Grundsteuer Rosenweg 12", "wk_grundsteuer", R, ""),
+            ("01-10", 1465.00, "Allianz Versicherung", "Wohngebäudeversicherung Rosenweg", "wk_versicherung", R, ""),
+            ("01-10", 212.00, "Allianz Versicherung", "Vermieter-Rechtsschutz Rosenweg", "wk_versicherung", R, "nein"),
+            ("03-22", 1010.00, "RWW Rheinisch-Westf.", "Wasser/Abwasser Rosenweg 12", "wk_betriebskosten", R, ""),
+            ("06-30", 860.00, "Hausmeister Service Kux", "Treppenhausreinigung Rosenweg", "wk_hausmeister", R, ""),
+            ("01-05", 185.00, "Musterverwaltung Software", "Verwaltungssoftware Jahreslizenz", "wk_verwaltung", R, ""),
+            ("02-15", 620.00, "Stadtkasse Musterstadt", "Grundsteuer Birkenstr.", "wk_grundsteuer", B, ""),
+            ("01-12", 1205.00, "Allianz Versicherung", "Wohngebäudeversicherung Birkenstr", "wk_versicherung", B, ""),
+            ("04-02", 790.00, "Stadtwerke Musterstadt", "Wasser/Abwasser Birkenstr.", "wk_betriebskosten", B, ""),
+            ("12-31", 96.00, "Kreissparkasse Muster", "Kontoführung Mietkonto", "wk_verwaltung", B, ""),
+        ):
+            ausgabe(f"{_vj}-{tag}", betrag, name, zweck, kat, lg, 1, "demo-vorjahr", uml)
     c.commit()
 
     # ── Darlehen (fiktiv) ────────────────────────────────────────────────────
@@ -461,7 +477,7 @@ def seed(target_path: Path) -> None:
             INSERT OR IGNORE INTO ausgabe
               (buchungsdatum, betrag, waehrung, name, zweck, konto, kategorie,
                import_batch, hash)
-            VALUES (?,?, 'EUR', ?,?,?, 'wk_zinsen', 'demo-darlehen', ?)
+            VALUES (?,?, 'EUR', ?,?,?, 'n_tilgung', 'demo-darlehen', ?)
         """, (datum, betrag, name, zweck, konto, h))
 
     # (Nummer, Nehmer, Konto, Liegenschaft, Rest heute, Zins%, Tilgung/Mt, Zinsen/Mt)
@@ -482,7 +498,15 @@ def seed(target_path: Path) -> None:
             zweck = (f"Rechnung Darl.-Leistung {nr} Für 01.{mm:02d}.{my} - 30.{mm:02d}.{my} "
                      f"Saldo: {_de(saldo)}- Zinssatz {zins_str}% "
                      f"Tilgung {_de(tilg)} Zinsen {_de(zins_eur)}")
-            darlehen_abbuchung(f"{my:04d}-{mm:02d}-28", -rate, nehmer, zweck, konto)
+            darlehen_abbuchung(f"{my:04d}-{mm:02d}-28", rate, nehmer, zweck, konto)
+
+        # Die Rate selbst zaehlt nicht in der Anlage V, nur ihr Zinsanteil
+        jahre = [_shift_ym(_ty, _tm, -1 - i)[0] for i in range(12)]
+        for j in sorted(set(jahre)):
+            c.execute("""
+                INSERT INTO vv_buchung (datum, liegenschaft, kategorie, bezeichnung, betrag, notiz)
+                VALUES (?,?,'wk_zinsen',?,?,'Zinsanteil der Raten')
+            """, (f"{j}-12-31" if j < _ty else f"{_ey:04d}-{_em:02d}-28", lg_name, f"Darlehenszinsen {nr}", round(jahre.count(j) * zins_eur, 2)))
 
     # Stammdaten vorab: einem Objekt zugeordnet + Zinsbindung, damit das
     # Dashboard fertig aussieht. Rosenweg laeuft bald aus (Warnung), Birkenstr.

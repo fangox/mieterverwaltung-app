@@ -33,8 +33,8 @@ OEFFENTLICH = [
     "homepage.html", "faq.html", "ratgeber_fuer_private_vermieter.html",
     "mieterverwaltung_vs_excel.html", "notion_vs_mieterverwaltung.html",
     "mietzahlungen_verwalten.html", "excel_alternative_fuer_vermieter.html",
-    "mieter_zahlt_nicht.html", "nebenkostenabrechnung_software.html",
-    "vermieter_software.html", "notion_mieterverwaltung.html",
+    "mieter_zahlt_nicht.html", "nebenkostenabrechnung_software.html", "anlage_v_umgelegte_kosten.html",
+    "vermieter_software.html", "vermieter_software_kostenlos.html", "vermieter_software_mac.html", "notion_mieterverwaltung.html",
 ]
 # /live richtet die Sandbox-Session ein und leitet dabei absichtlich um.
 ERLAUBTE_UMLEITUNGEN = {"/download", "/download/mac", "/download/mac-intel", "/download/windows",

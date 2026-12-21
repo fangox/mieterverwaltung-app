@@ -6,6 +6,11 @@
   _paq.push(['disableCookies']);
   _paq.push(['trackPageView']);
   _paq.push(['enableLinkTracking']);
+  /* Download-Knoepfe leiten auf GitHub um, Matomo erkennt sie darum nicht von selbst */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="/download"]');
+    if (a) _paq.push(['trackLink', a.href, 'download']);
+  });
   (function() {
     var u = "https://stats.fangmeier.net/";
     _paq.push(['setTrackerUrl', u + 'matomo.php']);

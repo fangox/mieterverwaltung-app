@@ -424,9 +424,12 @@ def _demo_auth():
                 "/excel-alternative-fuer-vermieter", "/excel-alternative-fuer-vermieter/",
                 "/mieter-zahlt-nicht", "/mieter-zahlt-nicht/",
                 "/nebenkostenabrechnung-software", "/nebenkostenabrechnung-software/",
+                "/anlage-v-umgelegte-kosten", "/anlage-v-umgelegte-kosten/",
                 "/techem-heizkostenabrechnung-einlesen", "/techem-heizkostenabrechnung-einlesen/",
                 "/ratgeber", "/ratgeber/",
-                "/vermieter-software", "/vermieter-software/"):
+                "/vermieter-software", "/vermieter-software/",
+                "/vermieter-software-kostenlos", "/vermieter-software-kostenlos/",
+                "/vermieter-software-mac", "/vermieter-software-mac/"):
         return None
     if path in DEMO_PUBLIC_PATHS or path.startswith("/demo/") or path.startswith("/hilfe"):
         return None
@@ -514,9 +517,10 @@ def _set_robots_header(response):
     _indexable = {"/", "/faq", "/ratgeber", "/ratgeber-fuer-private-vermieter",
                   "/mieterverwaltung-vs-excel", "/notion-vs-mieterverwaltung",
                   "/mietzahlungen-verwalten", "/excel-alternative-fuer-vermieter",
-                  "/mieter-zahlt-nicht", "/nebenkostenabrechnung-software",
+                  "/mieter-zahlt-nicht", "/nebenkostenabrechnung-software", "/anlage-v-umgelegte-kosten",
                   "/techem-heizkostenabrechnung-einlesen",
-                  "/vermieter-software", "/notion-mieterverwaltung"}
+                  "/vermieter-software", "/vermieter-software-kostenlos",
+                  "/vermieter-software-mac", "/notion-mieterverwaltung"}
     if path not in _indexable:
         response.headers["X-Robots-Tag"] = "noindex, follow"
     return response
@@ -2254,6 +2258,12 @@ def mieter_zahlt_nicht():
     return render_template("mieter_zahlt_nicht.html")
 
 
+@app.route("/anlage-v-umgelegte-kosten")
+@app.route("/anlage-v-umgelegte-kosten/")
+def anlage_v_umgelegte_kosten():
+    return render_template("anlage_v_umgelegte_kosten.html")
+
+
 @app.route("/nebenkostenabrechnung-software")
 @app.route("/nebenkostenabrechnung-software/")
 def nebenkostenabrechnung_software():
@@ -2270,6 +2280,18 @@ def techem_heizkostenabrechnung_einlesen():
 @app.route("/ratgeber/")
 def ratgeber():
     return render_template("ratgeber.html")
+
+
+@app.route("/vermieter-software-kostenlos")
+@app.route("/vermieter-software-kostenlos/")
+def vermieter_software_kostenlos():
+    return render_template("vermieter_software_kostenlos.html")
+
+
+@app.route("/vermieter-software-mac")
+@app.route("/vermieter-software-mac/")
+def vermieter_software_mac():
+    return render_template("vermieter_software_mac.html")
 
 
 @app.route("/vermieter-software")
@@ -6581,7 +6603,7 @@ def liegenschaft_edit(lg_id):
                 # bleiben. liegenschaft_id bleibt unveraendert (gleiche id).
                 if alter_name and alter_name != neuer_name:
                     for tab in ("mieter", "wohneinheit", "nk_jahr", "ausgabe", "vv_afa",
-                                "vv_buchung", "beleg"):
+                                "vv_buchung", "beleg", "vv_hausgeld"):
                         c.execute(f"UPDATE {tab} SET liegenschaft=? WHERE liegenschaft=?",
                                   (neuer_name, alter_name))
                     if session.get("aktive_liegenschaft") == alter_name:
@@ -6590,6 +6612,7 @@ def liegenschaft_edit(lg_id):
                 else:
                     flash("Gespeichert.", "ok")
             elif action == "delete":
+                c.execute("DELETE FROM vv_hausgeld WHERE liegenschaft=(SELECT name FROM liegenschaft WHERE id=?)", (lg_id,))
                 c.execute("DELETE FROM liegenschaft WHERE id=?", (lg_id,))
                 flash("Liegenschaft gelöscht.", "ok")
                 return redirect(url_for("liegenschaften"))
@@ -6640,7 +6663,9 @@ VV_KATEGORIEN = [
     {"key": "e_miete", "label": "Mieteinnahmen (ohne Umlagen)", "gruppe": "einnahme",
      "hinweis": "Kaltmiete. Wird aus den Zahlungseingängen automatisch ermittelt."},
     {"key": "e_umlagen", "label": "Umlagen / Betriebskosten (vereinnahmt)", "gruppe": "einnahme",
-     "hinweis": "NK- und Heizkostenvorauszahlungen sowie Nachzahlungen aus der Abrechnung."},
+     "hinweis": "Laufende NK- und Heizkostenvorauszahlungen der Mieter."},
+    {"key": "e_umlagen_nachzahlung", "label": "NK-Nachzahlung von Mietern", "gruppe": "einnahme",
+     "hinweis": "Nachzahlung aus der NK-Abrechnung. Zahlungseingänge, die als NK-Abrechnung markiert sind, zählen automatisch hierher."},
     {"key": "e_umlagen_erstattung", "label": "NK-Guthaben an Mieter erstattet", "gruppe": "einnahme",
      "negativ": True,
      "hinweis": "Auszahlung an den Mieter — mindert die vereinnahmten Umlagen im Jahr der Zahlung."},
@@ -6658,16 +6683,18 @@ VV_KATEGORIEN = [
     {"key": "wk_erhaltung_verteilt", "label": "Erhaltungsaufwand, verteilt (§ 82b EStDV)", "gruppe": "wk",
      "verteilbar": True,
      "hinweis": "Größere Erhaltungsaufwendungen können gleichmäßig auf 2 bis 5 Jahre verteilt werden."},
-    {"key": "wk_grundsteuer", "label": "Grundsteuer / öffentliche Abgaben", "gruppe": "wk",
+    {"key": "wk_grundsteuer", "label": "Grundsteuer / öffentliche Abgaben", "gruppe": "wk", "umlage": "ja",
      "hinweis": "Grundsteuer, Straßenreinigung, sonstige Abgaben der Gemeinde."},
-    {"key": "wk_betriebskosten", "label": "Laufende Betriebskosten", "gruppe": "wk",
+    {"key": "wk_betriebskosten", "label": "Laufende Betriebskosten", "gruppe": "wk", "umlage": "ja",
      "hinweis": "Wasser, Abwasser, Müll, Heizung, Hausstrom, Schornsteinfeger, Aufzug."},
-    {"key": "wk_versicherung", "label": "Versicherungen", "gruppe": "wk",
+    {"key": "wk_versicherung", "label": "Versicherungen", "gruppe": "wk", "umlage": "ja",
      "hinweis": "Wohngebäude-, Haus- und Grundbesitzerhaftpflichtversicherung."},
-    {"key": "wk_verwaltung", "label": "Verwaltungskosten", "gruppe": "wk",
+    {"key": "wk_verwaltung", "label": "Verwaltungskosten", "gruppe": "wk", "umlage": "nein",
      "hinweis": "Hausverwaltung, Software, Kontoführung, Porto, Telefon."},
-    {"key": "wk_hausmeister", "label": "Hausmeister, Reinigung, Gartenpflege", "gruppe": "wk",
+    {"key": "wk_hausmeister", "label": "Hausmeister, Reinigung, Gartenpflege", "gruppe": "wk", "umlage": "ja",
      "hinweis": "Hauswart, Treppenhausreinigung, Winterdienst, Gartenpflege."},
+    {"key": "wk_hausgeld", "label": "Hausgeld (Eigentumswohnung)", "gruppe": "wk", "hausgeld": True,
+     "hinweis": "Laufendes Hausgeld an die Hausverwaltung. Wird nach deiner Aufteilung getrennt, die Erhaltungsrücklage zählt nicht mit."},
     {"key": "wk_sonstige", "label": "Sonstige Werbungskosten", "gruppe": "wk",
      "hinweis": "Steuer- und Rechtsberatung, Fahrtkosten, Mitgliedsbeiträge, Inserate."},
     # Neutral — bewusst nicht in der Anlage V
@@ -6684,6 +6711,63 @@ VV_EINNAHME_KEYS = [k["key"] for k in VV_KATEGORIEN if k["gruppe"] == "einnahme"
 VV_WK_KEYS = [k["key"] for k in VV_KATEGORIEN if k["gruppe"] == "wk"]
 # Kategorien, die man einer Kontobewegung zuweisen kann (AfA ist gerechnet)
 VV_WAEHLBAR = [k for k in VV_KATEGORIEN if not k.get("auto")]
+
+# Aufbau der Anlage V: Betriebskosten stehen dort getrennt danach, ob sie auf die
+# Mieter umgelegt wurden. Die Kategorie gibt die Vorgabe ("umlage"), jede Buchung
+# kann davon abweichen (Spalte umlage: '' = Vorgabe, 'ja', 'nein').
+VV_UMLAGE_BLOCK = {"ja": "Umgelegte Kosten", "nein": "Nicht umgelegte Kosten"}
+
+# Zeilennummern des Vordrucks aendern sich von Jahr zu Jahr. Hier steht nur, was am
+# Vordruck des Jahres nachgelesen wurde; fuer andere Jahre zeigt die App keine Nummern.
+VV_ZEILEN = {
+    2025: {
+        "e_miete": "15 / 18", "e_umlagen": "20", "e_umlagen_nachzahlung": "21",
+        "e_umlagen_erstattung": "21",
+        "wk_afa": "35", "wk_zinsen": "48", "wk_geldbeschaffung": "51", "wk_erhaltung": "55",
+        "verteilt_2025": "60", "verteilt_2024": "72", "verteilt_2023": "69",
+        "verteilt_2022": "66", "verteilt_2021": "63",
+        "ja": "75", "nein": "78", "wk_sonstige": "82",
+    },
+}
+
+
+def _vv_umlage_arg(f, feld: str, kategorie: str) -> str:
+    """Abweichung aus dem Formular; nur gespeichert, wenn die Kategorie sie kennt."""
+    wert = (f.get(feld) or "").strip()
+    return wert if wert in VV_UMLAGE_BLOCK and "umlage" in VV_KAT_BY_KEY.get(kategorie, {}) else ""
+
+
+def _vv_formularzeilen(o: dict, jahr: int) -> None:
+    """Ergaenzt o um die Positionen in der Reihenfolge des Vordrucks.
+
+    o["zeilen_e"] und o["zeilen_wk"]: Listen aus {key, label, hinweis, betrag, zeile, block}.
+    Die Summen je Kategorie (o["einnahmen"], o["wk"]) bleiben davon unberuehrt."""
+    nr = VV_ZEILEN.get(jahr, {})
+
+    def zeile(key, betrag, block="", schluessel=None, zusatz=""):
+        kat = VV_KAT_BY_KEY[key]
+        return {"key": key, "label": kat["label"] + zusatz, "hinweis": kat.get("hinweis"),
+                "betrag": betrag, "block": block, "zeile": nr.get(schluessel or key, "")}
+
+    o["zeilen_e"] = [zeile(k, o["einnahmen"][k]) for k in VV_EINNAHME_KEYS if o["einnahmen"][k]]
+    wk = []
+    for k in VV_WK_KEYS:
+        if k in ("wk_sonstige", "wk_hausgeld") or "umlage" in VV_KAT_BY_KEY[k]:
+            continue
+        if k == "wk_erhaltung_verteilt":
+            wk += [zeile(k, b, schluessel=f"verteilt_{j}", zusatz=f", aus {j}")
+                   for j, b in sorted(o["verteilt"].items()) if b]
+        elif o["wk"][k]:
+            wk.append(zeile(k, o["wk"][k]))
+    o["block_summe"] = {}
+    for u, titel in VV_UMLAGE_BLOCK.items():
+        posten = [zeile(k, o["umlage"][u][k], titel, u) for k in VV_WK_KEYS if o["umlage"][u].get(k)]
+        if posten:
+            o["block_summe"][titel] = round(sum(z["betrag"] for z in posten), 2)
+            wk += posten
+    if o["wk"]["wk_sonstige"]:
+        wk.append(zeile("wk_sonstige", o["wk"]["wk_sonstige"]))
+    o["zeilen_wk"] = wk
 
 
 def _vv_jahre_range() -> list[int]:
@@ -6755,6 +6839,9 @@ def _vv_auswertung(c, jahr: int) -> dict:
                 "mandant": lg_mandant.get(name),
                 "einnahmen": {k: 0.0 for k in VV_EINNAHME_KEYS},
                 "wk": {k: 0.0 for k in VV_WK_KEYS},
+                "umlage": {"ja": {}, "nein": {}},   # Kategorie -> Betrag
+                "verteilt": {},                     # Entstehungsjahr -> Anteil
+                "ruecklage": 0.0,                   # im Hausgeld enthalten, nicht abziehbar
                 "afa_zeilen": [],
             }
         return objekte[name]
@@ -6781,8 +6868,9 @@ def _vv_auswertung(c, jahr: int) -> dict:
         o = obj(z["lg"])
         betrag = z["betrag"] or 0
         if z["ist_nk_abrechnung"]:
-            # Nachzahlung aus der NK-Abrechnung → in voller Hoehe Umlagen
-            o["einnahmen"]["e_umlagen"] += betrag
+            # Nachzahlung aus der NK-Abrechnung → in voller Hoehe Umlagen, im
+            # Vordruck getrennt von den laufenden Vorauszahlungen
+            o["einnahmen"]["e_umlagen_nachzahlung"] += betrag
             continue
         # Aufteilung Kalt/Umlagen nach dem Soll-Verhaeltnis des Mietmonats
         ym = z["zugeordnet_monat"] or (z["buchungsdatum"] or "")[:7]
@@ -6801,7 +6889,26 @@ def _vv_auswertung(c, jahr: int) -> dict:
             ohne_kondition_summe += betrag
 
     # --- Kontobewegungen (Ausgaben) + manuelle Buchungen ---
-    def verbuchen(kategorie, lg, betrag, datum, verteilung):
+    hausgeld: dict[str, list] = {}   # Liegenschaft -> Aufteilungen, neueste zuerst
+    for h in c.execute("SELECT * FROM vv_hausgeld ORDER BY gueltig_ab DESC"):
+        hausgeld.setdefault(h["liegenschaft"], []).append(h)
+    hausgeld_offen = [0, 0.0]        # ohne Aufteilung: Anzahl, Summe
+
+    def hausgeld_verbuchen(lg, betrag, datum):
+        h = next((x for x in hausgeld.get((lg or "").strip(), []) if x["gueltig_ab"] <= datum), None)
+        summe = (h["umgelegt"] + h["nicht_umgelegt"] + h["ruecklage"]) if h else 0
+        if summe <= 0:
+            hausgeld_offen[0] += 1
+            hausgeld_offen[1] += betrag
+            return
+        o = obj(lg)
+        for u, teil in (("ja", h["umgelegt"]), ("nein", h["nicht_umgelegt"])):
+            anteil = betrag * teil / summe
+            o["umlage"][u]["wk_hausgeld"] = o["umlage"][u].get("wk_hausgeld", 0.0) + anteil
+            o["wk"]["wk_hausgeld"] += anteil
+        o["ruecklage"] += betrag * h["ruecklage"] / summe
+
+    def verbuchen(kategorie, lg, betrag, datum, verteilung, umlage):
         kat = VV_KAT_BY_KEY.get(kategorie or "")
         if not kat or kat["gruppe"] == "neutral":
             return
@@ -6816,24 +6923,32 @@ def _vv_auswertung(c, jahr: int) -> dict:
             betrag = betrag / n
         elif buchungsjahr != jahr:
             return
+        if kat.get("hausgeld"):
+            hausgeld_verbuchen(lg, betrag, datum)
+            return
         if kat.get("negativ"):
             betrag = -betrag
         o = obj(lg)
         ziel = "einnahmen" if kat["gruppe"] == "einnahme" else "wk"
         o[ziel][kategorie] += betrag
+        if "umlage" in kat:
+            topf = o["umlage"][umlage if umlage in VV_UMLAGE_BLOCK else kat["umlage"]]
+            topf[kategorie] = topf.get(kategorie, 0.0) + betrag
+        elif kat.get("verteilbar"):
+            o["verteilt"][buchungsjahr] = o["verteilt"].get(buchungsjahr, 0.0) + betrag
 
     for a in c.execute("""
-        SELECT kategorie, liegenschaft, betrag, buchungsdatum, verteilung_jahre
+        SELECT kategorie, liegenschaft, betrag, buchungsdatum, verteilung_jahre, umlage
         FROM ausgabe WHERE kategorie IS NOT NULL AND kategorie != ''
     """):
         verbuchen(a["kategorie"], a["liegenschaft"], a["betrag"] or 0,
-                  a["buchungsdatum"], a["verteilung_jahre"])
+                  a["buchungsdatum"], a["verteilung_jahre"], a["umlage"])
 
     for b in c.execute("""
-        SELECT kategorie, liegenschaft, betrag, datum, verteilung_jahre FROM vv_buchung
+        SELECT kategorie, liegenschaft, betrag, datum, verteilung_jahre, umlage FROM vv_buchung
     """):
         verbuchen(b["kategorie"], b["liegenschaft"], b["betrag"] or 0,
-                  b["datum"], b["verteilung_jahre"])
+                  b["datum"], b["verteilung_jahre"], b["umlage"])
 
     # --- AfA ---
     for afa in c.execute("SELECT * FROM vv_afa ORDER BY liegenschaft, bezeichnung"):
@@ -6849,6 +6964,7 @@ def _vv_auswertung(c, jahr: int) -> dict:
         o["e_summe"] = round(sum(o["einnahmen"].values()), 2)
         o["wk_summe"] = round(sum(o["wk"].values()), 2)
         o["ergebnis"] = round(o["e_summe"] - o["wk_summe"], 2)
+        _vv_formularzeilen(o, jahr)
 
     liste = sorted(objekte.values(), key=lambda o: (o["name"] == OHNE_LG, o["name"]))
     gesamt = {
@@ -6924,6 +7040,7 @@ def _vv_auswertung(c, jahr: int) -> dict:
         "offen_n": offen["n"], "offen_summe": offen["s"],
         "unzugeordnet_n": unzugeordnet["n"], "unzugeordnet_summe": unzugeordnet["s"],
         "ohne_lg_n": ohne_lg["n"],
+        "hausgeld_offen_n": hausgeld_offen[0], "hausgeld_offen_summe": round(hausgeld_offen[1], 2),
         "ohne_kondition_n": ohne_kondition_n,
         "ohne_kondition_summe": round(ohne_kondition_summe, 2),
         "ohne_beleg_n": ohne_beleg["n"], "ohne_beleg_summe": ohne_beleg["s"],
@@ -6971,9 +7088,8 @@ def vv_uebersicht():
     mandanten = _vv_sichtbare_mandanten(aus, mid, lg)
     return render_template(
         "vv.html", aus=aus, mandanten=mandanten, jahr=jahr,
-        jahre_range=_vv_jahre_range(), kategorien=VV_KATEGORIEN,
-        einnahme_keys=VV_EINNAHME_KEYS, wk_keys=VV_WK_KEYS,
-        kat_by_key=VV_KAT_BY_KEY, gefiltert=bool(lg), n_afa=n_afa,
+        jahre_range=_vv_jahre_range(),
+        mit_zeilen=jahr in VV_ZEILEN, zeilen_jahre=sorted(VV_ZEILEN), gefiltert=bool(lg), n_afa=n_afa,
     )
 
 
@@ -7005,16 +7121,18 @@ def vv_export():
             w.writerow(["Anschrift", g["adresse"]])
         if g.get("steuernummer"):
             w.writerow(["Steuernummer", g["steuernummer"]])
-        w.writerow(["Liegenschaft", "Bereich", "Position", "Betrag EUR"])
+        w.writerow(["Liegenschaft", "Bereich", "Position", "Betrag EUR",
+                    "Block im Vordruck", f"Zeile Anlage V {jahr}"])
         for o in g["objekte"]:
-            for k in VV_EINNAHME_KEYS:
-                if o["einnahmen"][k]:
-                    w.writerow([o["name"], "Einnahmen", VV_KAT_BY_KEY[k]["label"], de(o["einnahmen"][k])])
+            for z in o["zeilen_e"]:
+                w.writerow([o["name"], "Einnahmen", z["label"], de(z["betrag"]), "", z["zeile"]])
             w.writerow([o["name"], "Einnahmen", "Summe der Einnahmen", de(o["e_summe"])])
-            for k in VV_WK_KEYS:
-                if o["wk"][k]:
-                    w.writerow([o["name"], "Werbungskosten", VV_KAT_BY_KEY[k]["label"], de(o["wk"][k])])
+            for z in o["zeilen_wk"]:
+                w.writerow([o["name"], "Werbungskosten", z["label"], de(z["betrag"]),
+                            z["block"], z["zeile"]])
             w.writerow([o["name"], "Werbungskosten", "Summe der Werbungskosten", de(o["wk_summe"])])
+            if round(o["ruecklage"], 2):
+                w.writerow([o["name"], "Hinweis", "Erhaltungsrücklage im Hausgeld (nicht enthalten)", de(o["ruecklage"])])
             w.writerow([o["name"], "Ergebnis", "Überschuss / Verlust", de(o["ergebnis"])])
             w.writerow([])
         w.writerow([g["name"], "Einnahmen gesamt", "Summe der Einnahmen", de(g["e_summe"])])
@@ -7036,8 +7154,9 @@ def _vv_regel_anwenden(c, ausgabe_row) -> bool:
         muster = (regel["muster"] or "").strip().lower()
         if muster and muster in text:
             c.execute(
-                "UPDATE ausgabe SET kategorie=?, liegenschaft=? WHERE id=?",
-                (regel["kategorie"], regel["liegenschaft"] or "", ausgabe_row["id"]),
+                "UPDATE ausgabe SET kategorie=?, liegenschaft=?, umlage=? WHERE id=?",
+                (regel["kategorie"], regel["liegenschaft"] or "", regel["umlage"] or "",
+                 ausgabe_row["id"]),
             )
             c.execute("UPDATE vv_regel SET treffer = treffer + 1 WHERE id=?", (regel["id"],))
             return True
@@ -7061,21 +7180,23 @@ def vv_ausgaben():
                     vj = max(1, min(5, int(f.get("verteilung_jahre") or 1)))
                 except ValueError:
                     vj = 1
+                umlage = _vv_umlage_arg(f, "umlage", kategorie)
                 if kategorie and kategorie not in VV_KAT_BY_KEY:
                     flash("Unbekannte Kategorie.", "err")
                     return redirect(ziel)
                 c.execute(
-                    "UPDATE ausgabe SET kategorie=?, liegenschaft=?, verteilung_jahre=? WHERE id=?",
-                    (kategorie or None, lg, vj, aid))
+                    "UPDATE ausgabe SET kategorie=?, liegenschaft=?, verteilung_jahre=?, umlage=? WHERE id=?",
+                    (kategorie or None, lg, vj, umlage, aid))
                 if f.get("regel_merken") and kategorie:
                     row = c.execute("SELECT name FROM ausgabe WHERE id=?", (aid,)).fetchone()
                     muster = (f.get("muster") or (row["name"] if row else "") or "").strip()
                     if muster:
                         c.execute("""
-                            INSERT INTO vv_regel (muster, kategorie, liegenschaft) VALUES (?,?,?)
+                            INSERT INTO vv_regel (muster, kategorie, liegenschaft, umlage) VALUES (?,?,?,?)
                             ON CONFLICT(muster) DO UPDATE SET kategorie=excluded.kategorie,
-                                                              liegenschaft=excluded.liegenschaft
-                        """, (muster, kategorie, lg))
+                                                              liegenschaft=excluded.liegenschaft,
+                                                              umlage=excluded.umlage
+                        """, (muster, kategorie, lg, umlage))
                         flash(f"Zugeordnet. Regel „{muster}“ gemerkt.", "ok")
                         return redirect(ziel)
                 flash("Zugeordnet.", "ok")
@@ -7087,8 +7208,8 @@ def vv_ausgaben():
                     flash("Keine Buchungen ausgewählt oder Kategorie fehlt.", "err")
                     return redirect(ziel)
                 c.executemany(
-                    "UPDATE ausgabe SET kategorie=?, liegenschaft=? WHERE id=?",
-                    [(kategorie, lg, i) for i in ids])
+                    "UPDATE ausgabe SET kategorie=?, liegenschaft=?, umlage=? WHERE id=?",
+                    [(kategorie, lg, _vv_umlage_arg(f, "bulk_umlage", kategorie), i) for i in ids])
                 flash(f"{len(ids)} Buchungen zugeordnet.", "ok")
             elif action == "regeln_anwenden":
                 offene = c.execute("""
@@ -7196,6 +7317,53 @@ def vv_afa():
                            default_lg=_aktive_liegenschaft() or "")
 
 
+@app.route("/vv/hausgeld", methods=["GET", "POST"])
+def vv_hausgeld():
+    """Hausgeld von Eigentumswohnungen: Aufteilung umgelegt / nicht umgelegt / Erhaltungsruecklage."""
+    if request.method == "POST":
+        f = request.form
+        ziel = redirect(url_for("vv_hausgeld", jahr=f.get("jahr") or ""))
+        hid = int(f["id"]) if (f.get("id") or "").isdigit() else None
+        with db.conn() as c:
+            if f.get("action") == "delete":
+                c.execute("DELETE FROM vv_hausgeld WHERE id=?", (hid,))
+                flash("Aufteilung gelöscht.", "ok")
+                return ziel
+            lg = (f.get("liegenschaft") or "").strip()
+            betraege = [round(parse_de_number(f.get(k)), 2) for k in ("umgelegt", "nicht_umgelegt", "ruecklage")]
+            try:
+                ab = date.fromisoformat((f.get("gueltig_ab") or "").strip()).isoformat()
+            except ValueError:
+                ab = None
+            if lg not in _alle_liegenschaften_namen() or not ab:
+                flash("Bitte Liegenschaft und Datum angeben.", "err")
+                return ziel
+            if min(betraege) < 0 or not 0 < sum(betraege) < 1e9:
+                flash("Bitte mindestens einen Betrag angeben, keine Minusbeträge.", "err")
+                return ziel
+            doppelt = c.execute("SELECT id FROM vv_hausgeld WHERE liegenschaft=? AND gueltig_ab=?", (lg, ab)).fetchone()
+            if doppelt and doppelt["id"] != hid:
+                flash("Für dieses Datum gibt es schon eine Aufteilung. Bitte ändere die vorhandene.", "err")
+                return ziel
+            werte = (lg, ab, *betraege, clean_str(f.get("notiz")))
+            if hid:
+                c.execute("""UPDATE vv_hausgeld SET liegenschaft=?, gueltig_ab=?, umgelegt=?,
+                             nicht_umgelegt=?, ruecklage=?, notiz=? WHERE id=?""", werte + (hid,))
+            else:
+                c.execute("""INSERT INTO vv_hausgeld (liegenschaft, gueltig_ab, umgelegt,
+                             nicht_umgelegt, ruecklage, notiz) VALUES (?,?,?,?,?,?)""", werte)
+            flash("Aufteilung gespeichert.", "ok")
+        return ziel
+
+    namen = _liegenschaften_im_kontext()
+    aktiv = _aktive_liegenschaft()
+    with db.conn() as c:
+        rows = [r for r in c.execute("SELECT * FROM vv_hausgeld ORDER BY liegenschaft, gueltig_ab DESC")
+                if r["liegenschaft"] in ([aktiv] if aktiv else namen)]
+    return render_template("vv_hausgeld.html", rows=rows, jahr=_vv_jahr_arg(),
+                           liegenschaften=namen, default_lg=aktiv or "")
+
+
 @app.route("/vv/buchungen", methods=["GET", "POST"])
 def vv_buchungen():
     """Manuelle V+V-Positionen (Barzahlungen, Rechnungen von anderen Konten)."""
@@ -7216,14 +7384,14 @@ def vv_buchungen():
                     vj = 1
                 c.execute("""
                     INSERT INTO vv_buchung (datum, liegenschaft, kategorie, bezeichnung,
-                                            betrag, verteilung_jahre, notiz)
-                    VALUES (?,?,?,?,?,?,?)
+                                            betrag, verteilung_jahre, umlage, notiz)
+                    VALUES (?,?,?,?,?,?,?,?)
                 """, ((f.get("datum") or "").strip() or date.today().isoformat(),
                       (f.get("liegenschaft") or "").strip(),
                       kategorie,
                       clean_str(f.get("bezeichnung")),
                       parse_de_number(f.get("betrag")),
-                      vj,
+                      vj, _vv_umlage_arg(f, "umlage", kategorie),
                       clean_str(f.get("notiz"))))
                 flash("Buchung erfasst.", "ok")
         return redirect(url_for("vv_buchungen", jahr=f.get("jahr") or ""))
@@ -7261,6 +7429,7 @@ def vv_buchungen():
 DATEV_KONTEN_SKR03 = {
     "e_miete": "8105",
     "e_umlagen": "8106",
+    "e_umlagen_nachzahlung": "8106",
     "e_umlagen_erstattung": "8106",
     "e_sonstige": "",
     "wk_afa": "4831",
@@ -7273,6 +7442,7 @@ DATEV_KONTEN_SKR03 = {
     "wk_versicherung": "4366",
     "wk_verwaltung": "4900",
     "wk_hausmeister": "",
+    "wk_hausgeld": "",
     "wk_sonstige": "4900",
 }
 
@@ -7314,10 +7484,13 @@ def _datev_cfg_setzen(c, daten: dict) -> None:
 
 def _datev_konten(c) -> dict:
     """Kategorie -> Kontonummer. Fehlt ein Eintrag, greift der SKR-03-Vorschlag."""
-    konten = dict(DATEV_KONTEN_SKR03)
+    konten, eigene = dict(DATEV_KONTEN_SKR03), {}
     for r in c.execute("SELECT kategorie, konto FROM datev_konto"):
-        konten[r["kategorie"]] = (r["konto"] or "").strip()
-    return konten
+        eigene[r["kategorie"]] = (r["konto"] or "").strip()
+    # Die Nachzahlung lief bis v2026.12.21-01 unter "Umlagen": eigenes Konto der Kanzlei weiter nutzen
+    if "e_umlagen" in eigene:
+        eigene.setdefault("e_umlagen_nachzahlung", eigene["e_umlagen"])
+    return {**konten, **eigene}
 
 
 def _journal(c, beleg_id: int, aktion: str, feld=None, alt=None, neu=None) -> None:

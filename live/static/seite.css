@@ -234,3 +234,11 @@ a.card .more { text-decoration: underline; text-underline-offset: 3px; }
     .cta-block, .cta-block--dunkel { padding: 24px 20px; }
     .article .btn, .sidebar .btn, .btn-primary, .btn-outline, .btn-hero-primary, .btn-hero-secondary, .btn-white { white-space: normal; }
 }
+
+/* Download-Reihe und Bild im Artikel (vermieter-software-kostenlos) */
+.dl-reihe { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 16px; }
+.dl-hinweis { color: var(--ink-2); font-size: 15px; margin: 0; } .dl-hinweis a { color: var(--steel-d); text-underline-offset: 3px; }
+.bild { margin: 28px 0; } .bild img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.bild figcaption { color: var(--ink-3); font-size: 14px; margin-top: 8px; }
+.cta-block .dl-reihe { justify-content: center; margin-bottom: 0; }
+.cmp-table-wrap .cmp-table.schmal { min-width: 0; }

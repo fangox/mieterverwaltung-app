@@ -1,5 +1,29 @@
 [
   {
+    "version": "v2026.12.21-03",
+    "titel": "Hausgeld für vermietete Eigentumswohnungen aufteilen",
+    "text": "Trage unter Anlage V einmal ein, wie sich dein Hausgeld zusammensetzt. Die App teilt jede Abbuchung in umgelegte und nicht umgelegte Kosten. Die Erhaltungsrücklage zählt nicht mit, weil sie beim Einzahlen noch nicht abziehbar ist.",
+    "popup": true
+  },
+  {
+    "version": "v2026.12.21-02",
+    "titel": "Anlage V: umgelegte und nicht umgelegte Kosten getrennt",
+    "text": "Die Aufstellung folgt jetzt dem Aufbau des Vordrucks, für 2025 mit Zeilennummern. Kosten, die du nicht umgelegt hast, stellst du je Buchung um. Nachzahlungen der Mieter und verteilte Reparaturen stehen einzeln da. Dein Überschuss ändert sich dadurch nicht.",
+    "popup": true
+  },
+  {
+    "version": "v2026.12.21-01",
+    "titel": "Website: Seite zur Vermieter-Software für den Mac",
+    "text": "Die Website erklärt auf einer eigenen Seite, welche Datei zu deinem Mac passt, wie du die App installierst und wo deine Daten liegen. An der App selbst ändert sich nichts.",
+    "popup": false
+  },
+  {
+    "version": "v2026.12.19-01",
+    "titel": "Website: Seite zur kostenlosen Vermieter-Software",
+    "text": "Die Website erklärt auf einer eigenen Seite, was in der kostenlosen App steckt und was sie nicht kann. An der App selbst ändert sich nichts.",
+    "popup": false
+  },
+  {
     "version": "v2026.12.15-10",
     "titel": "Ausdrucke: Summen stehen wieder unter ihrer Spalte",
     "text": "Im Druck und in schmalen Fenstern waren Überschriften und Summen gegenüber den Spalten verschoben, zum Beispiel bei Vorauszahlungen und Zahlungsverlauf. Die Beträge selbst waren richtig. Gedruckt wird jetzt auf weißem Grund.",

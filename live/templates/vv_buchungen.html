@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_seite.html" as s %}
 {% import "_icons.html" as ic %}
+{% import "_umlage.html" as um %}
 {% block title %}Manuelle Buchungen – V+V{% endblock %}
 {% block content %}
 
@@ -34,7 +35,7 @@
         {% for gruppe, titel in [('wk', 'Werbungskosten'), ('einnahme', 'Einnahmen'), ('neutral', 'Nicht V+V')] %}
           <optgroup label="{{ titel }}">
             {% for k in kategorien if k.gruppe == gruppe %}
-              <option value="{{ k.key }}" {% if k.get('verteilbar') %}data-verteilbar="1"{% endif %}>
+              <option value="{{ k.key }}" {% if k.get('verteilbar') %}data-verteilbar="1"{% endif %} {% if k.get('umlage') %}data-umlage="{{ k.umlage }}"{% endif %}>
                 {{ k.label }}</option>
             {% endfor %}
           </optgroup>
@@ -48,6 +49,9 @@
           <option value="{{ l }}" {% if default_lg == l %}selected{% endif %}>{{ l }}</option>
         {% endfor %}
       </select>
+    </label>
+    <label id="umlage-feld" style="display:none">Auf Mieter umgelegt?
+      {{ um.auswahl('umlage') }}
     </label>
     <label id="vj-feld" style="display:none">Verteilen auf
       <select name="verteilung_jahre">
@@ -85,7 +89,7 @@
         {% if b.notiz %}<br><small class="muted">{{ b.notiz }}</small>{% endif %}
       </td>
       <td>
-        {{ kat_by_key[b.kategorie].label if b.kategorie in kat_by_key else b.kategorie }}
+        {{ kat_by_key[b.kategorie].label if b.kategorie in kat_by_key else b.kategorie }}{{ um.marke(b.umlage, b.kategorie, kat_by_key) }}
         {% if (b.verteilung_jahre or 1) > 1 %}
           <br><small class="muted">verteilt auf {{ b.verteilung_jahre }} Jahre
             ({{ (b.betrag / b.verteilung_jahre)|eur }} € pro Jahr)</small>
@@ -127,8 +131,10 @@
 .bu-form .actions { grid-column: 1 / -1; }
 </style>
 
+{{ um.skript() }}
 <script>
 var kat = document.getElementById('kat');
+umlageZeigen(kat, document.querySelector('.umlage-select'), document.getElementById('umlage-feld'));
 if (kat) kat.addEventListener('change', function () {
   var opt = kat.options[kat.selectedIndex];
   document.getElementById('vj-feld').style.display = opt && opt.dataset.verteilbar ? 'block' : 'none';

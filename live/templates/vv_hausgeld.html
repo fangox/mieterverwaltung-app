@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% import "_seite.html" as s %}
+{% import "_icons.html" as ic %}
+{% block title %}Hausgeld – V+V{% endblock %}
+
+{% macro felder(r=None) %}
+<label>Liegenschaft
+  <select name="liegenschaft" required>
+    <option value="">– bitte wählen –</option>
+    {% for l in liegenschaften %}
+      <option value="{{ l }}" {% if (r.liegenschaft if r else default_lg) == l %}selected{% endif %}>{{ l }}</option>
+    {% endfor %}
+  </select>
+</label>
+<label>Gültig ab <input type="date" name="gueltig_ab" value="{{ r.gueltig_ab if r else jahr ~ '-01-01' }}" required></label>
+<label title="Kosten, die du mit deinen Mietern abrechnest, zum Beispiel Wasser, Müll, Hauswart.">Umgelegt, € im Monat
+  <input name="umgelegt" value="{{ r.umgelegt|eur if r }}" placeholder="180,00"></label>
+<label title="Kosten, die du selbst trägst, zum Beispiel die Vergütung der Hausverwaltung.">Nicht umgelegt, € im Monat
+  <input name="nicht_umgelegt" value="{{ r.nicht_umgelegt|eur if r }}" placeholder="35,00"></label>
+<label title="Der Beitrag zählt erst als Werbungskosten, wenn die Gemeinschaft das Geld für Erhaltungsmaßnahmen ausgibt.">Erhaltungsrücklage, € im Monat
+  <input name="ruecklage" value="{{ r.ruecklage|eur if r }}" placeholder="45,00"></label>
+<label>Notiz <input name="notiz" value="{{ (r.notiz or '') if r }}" placeholder="z. B. Wirtschaftsplan {{ jahr }}"></label>
+{% endmacro %}
+
+{% block content %}
+<div class="toolbar">
+  <h2>Hausgeld aufteilen</h2>
+  {{ s.neu_knopf('+ Neue Aufteilung') }}
+  <span style="margin-left:auto">
+    <a class="btn btn-small" href="{{ url_for('vv_uebersicht', jahr=jahr) }}">← zur Aufstellung</a>
+  </span>
+</div>
+
+<div id="neu" class="neu">
+<div class="card">
+  <h3>Neue Aufteilung</h3>
+  <form method="post" class="hg-form">
+    <input type="hidden" name="jahr" value="{{ jahr }}">
+    {{ felder() }}
+    <div class="actions"><button class="btn btn-primary">+ Anlegen</button></div>
+  </form>
+</div>
+</div>
+
+<details class="so-gehts"><summary>So funktioniert die Seite</summary>
+  <p>Nur für vermietete <strong>Eigentumswohnungen</strong>: Im Hausgeld stecken umgelegte Kosten, nicht umgelegte
+  Kosten und der Beitrag zur Erhaltungsrücklage. Trage die Monatsbeträge aus deinem Wirtschaftsplan ein. Jede
+  Abbuchung mit der Kategorie <em>Hausgeld</em> wird dann in diesem Verhältnis aufgeteilt. Ändert sich das Hausgeld,
+  legst du eine neue Aufteilung mit neuem Datum an, die alte bleibt für frühere Buchungen gültig.</p>
+  <p>Die <strong>Rücklage</strong> zählt nicht zu den Werbungskosten. Gibt die Gemeinschaft daraus Geld für
+  Erhaltungsmaßnahmen aus, erfasst du deinen Anteil als
+  <a href="{{ url_for('vv_buchungen', jahr=jahr) }}">manuelle Buchung</a> unter „Erhaltungsaufwendungen“.</p>
+  <p><strong>Nachzahlung oder Erstattung</strong> aus der Hausgeldabrechnung: nicht als Hausgeld zuordnen, sonst würde auch
+  davon ein Teil als Rücklage gerechnet. Eine Nachzahlung ohne Rücklage gehört zu „Laufende Betriebskosten“, eine
+  Erstattung erfasst du dort als manuelle Buchung mit Minuszeichen.</p>
+  <p><strong>Das ersetzt keine Steuerberatung.</strong> Gleiche die Aufteilung mit der Hausgeldabrechnung ab.</p></details>
+
+{% if rows %}
+<table class="list">
+  <thead><tr><th>Liegenschaft</th><th>Gültig ab</th><th class="r">Umgelegt</th><th class="r">Nicht umgelegt</th>
+    <th class="r">Rücklage</th><th class="r">Hausgeld im Monat</th><th></th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td><strong>{{ r.liegenschaft }}</strong>{% if r.notiz %}<br><small class="muted">{{ r.notiz }}</small>{% endif %}</td>
+      <td>{{ r.gueltig_ab|dedeu }}</td>
+      <td class="r">{{ r.umgelegt|eur }}</td>
+      <td class="r">{{ r.nicht_umgelegt|eur }}</td>
+      <td class="r">{{ r.ruecklage|eur }}</td>
+      <td class="r"><strong>{{ (r.umgelegt + r.nicht_umgelegt + r.ruecklage)|eur }}</strong></td>
+      <td>
+        <details>
+          <summary class="btn btn-small">ändern</summary>
+          <form method="post" class="hg-form">
+            <input type="hidden" name="id" value="{{ r.id }}">
+            <input type="hidden" name="jahr" value="{{ jahr }}">
+            {{ felder(r) }}
+            <div class="actions">
+              <button class="btn btn-small btn-primary">Speichern</button>
+              <button class="btn btn-small btn-danger" name="action" value="delete"
+                      onclick="return confirm('Aufteilung löschen?')">Löschen</button>
+            </div>
+          </form>
+        </details>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  {{ ic.i('vv', 30) }}
+  <h3>Noch keine Aufteilung angelegt</h3>
+  <p>Brauchst du nur, wenn du eine Eigentumswohnung vermietest und Hausgeld zahlst.</p>
+</div>
+{% endif %}
+
+<style>
+.list .r { text-align: right; font-variant-numeric: tabular-nums; }
+.hg-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; text-align: left; }
+.hg-form label { display: block; font-size: 12px; color: var(--muted); }
+.hg-form input, .hg-form select {
+  display: block; width: 100%; padding: 6px 8px; margin-top: 3px;
+  border: 1px solid var(--border); border-radius: 5px; font-size: 13px;
+}
+.hg-form .actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+details summary.btn { list-style: none; }
+details summary.btn::-webkit-details-marker { display: none; }
+</style>
+{% endblock %}

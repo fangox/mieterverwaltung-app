@@ -1,0 +1,30 @@
+{# Auswahl umgelegt / nicht umgelegt. Sichtbar nur bei Kategorien, die der Vordruck danach trennt (data-umlage). #}
+{% macro auswahl(name, aktuell='') %}
+<select name="{{ name }}" class="umlage-select" title="Anlage V: Hast du diese Kosten auf die Mieter umgelegt? Weicht eine Buchung von der Vorgabe ab, zum Beispiel weil du sie selbst trägst, stelle sie hier um.">
+  <option value="" class="vorgabe">Vorgabe der Kategorie</option>
+  <option value="ja" {% if aktuell == 'ja' %}selected{% endif %}>umgelegt</option>
+  <option value="nein" {% if aktuell == 'nein' %}selected{% endif %}>nicht umgelegt</option>
+</select>
+{% endmacro %}
+
+{% macro marke(umlage, kategorie, kat_by_key) %}
+{%- if umlage in ('ja', 'nein') and kat_by_key.get(kategorie, {}).get('umlage', umlage) != umlage -%}
+<br><small class="muted">{{ 'umgelegt' if umlage == 'ja' else 'nicht umgelegt' }}</small>
+{%- endif -%}
+{% endmacro %}
+
+{% macro skript() %}
+<script>
+// Umlage-Auswahl nur bei Kategorien zeigen, die umgelegt oder nicht umgelegt sein koennen
+function umlageZeigen(kat, feld, huelle) {
+  if (!kat || !feld) return;
+  function pruefe() {
+    var opt = kat.options[kat.selectedIndex], v = opt && opt.dataset.umlage;
+    (huelle || feld).style.display = v ? '' : 'none';
+    feld.querySelector('.vorgabe').textContent = v === 'ja' ? 'Vorgabe: umgelegt' : 'Vorgabe: nicht umgelegt';
+  }
+  pruefe();
+  kat.addEventListener('change', function () { feld.value = ''; pruefe(); });
+}
+</script>
+{% endmacro %}

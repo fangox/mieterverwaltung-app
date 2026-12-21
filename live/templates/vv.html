@@ -3,53 +3,55 @@
 {% import "_icons.html" as ic %}
 {% block title %}V+V / Anlage V – Mietverwaltung{% endblock %}
 
-{% macro betragszeile(label, betrag, hinweis, stark=False) %}
-<tr{% if stark %} class="sum"{% endif %}>
+{% macro betragszeile(label, betrag, hinweis=None, stark=False, zeile='', klasse='') %}
+<tr class="{{ 'sum' if stark }} {{ klasse }}">
   <td>
     {{ label }}
     {% if hinweis %}<span class="info" title="{{ hinweis }}">?</span>{% endif %}
   </td>
+  {% if mit_zeilen %}<td class="nr">{{ zeile }}</td>{% endif %}
   <td class="r">{{ betrag|eur }}</td>
 </tr>
 {% endmacro %}
 
 {% macro objekt_tabelle(o) %}
+{% set sp = 3 if mit_zeilen else 2 %}
 <table class="list vv-table">
   <thead>
-    <tr><th>Position</th><th class="r">Betrag EUR</th></tr>
+    <tr><th>Position</th>{% if mit_zeilen %}<th class="nr" title="Zeile im Vordruck Anlage V {{ jahr }}">Zeile</th>{% endif %}<th class="r">Betrag EUR</th></tr>
   </thead>
   <tbody>
-    <tr class="gruppe"><td colspan="2">Einnahmen</td></tr>
-    {% for k in einnahme_keys %}
-      {% if o.einnahmen[k] %}
-        {{ betragszeile(kat_by_key[k].label, o.einnahmen[k], kat_by_key[k].hinweis) }}
-      {% endif %}
+    <tr class="gruppe"><td colspan="{{ sp }}">Einnahmen</td></tr>
+    {% for z in o.zeilen_e %}
+      {{ betragszeile(z.label, z.betrag, z.hinweis, zeile=z.zeile) }}
+    {% else %}
+      <tr><td class="muted" colspan="{{ sp }}">Keine Einnahmen erfasst</td></tr>
     {% endfor %}
-    {% if not o.e_summe %}
-      <tr><td class="muted" colspan="2">Keine Einnahmen erfasst</td></tr>
-    {% endif %}
-    {{ betragszeile("Summe der Einnahmen", o.e_summe, None, True) }}
+    {{ betragszeile("Summe der Einnahmen", o.e_summe, stark=True) }}
 
-    <tr class="gruppe"><td colspan="2">Werbungskosten</td></tr>
-    {% for k in wk_keys %}
-      {% if o.wk[k] %}
-        {{ betragszeile(kat_by_key[k].label, o.wk[k], kat_by_key[k].hinweis) }}
-        {% if k == 'wk_afa' and o.afa_zeilen %}
-          {% for a in o.afa_zeilen %}
-            <tr class="detail"><td>&nbsp;&nbsp;&nbsp;{{ a.bezeichnung }}</td>
-              <td class="r">{{ a.betrag|eur }}</td></tr>
-          {% endfor %}
-        {% endif %}
+    <tr class="gruppe"><td colspan="{{ sp }}">Werbungskosten</td></tr>
+    {% for z in o.zeilen_wk %}
+      {% if z.block and (loop.first or loop.previtem.block != z.block) %}
+        {{ betragszeile(z.block, o.block_summe[z.block], zeile=z.zeile, klasse='block') }}
       {% endif %}
+      {{ betragszeile(z.label, z.betrag, z.hinweis, zeile='' if z.block else z.zeile, klasse='im-block' if z.block else '') }}
+      {% if z.key == 'wk_afa' %}
+        {% for a in o.afa_zeilen %}
+          <tr class="detail"><td>&nbsp;&nbsp;&nbsp;{{ a.bezeichnung }}</td>{% if mit_zeilen %}<td></td>{% endif %}
+            <td class="r">{{ a.betrag|eur }}</td></tr>
+        {% endfor %}
+      {% endif %}
+    {% else %}
+      <tr><td class="muted" colspan="{{ sp }}">Keine Werbungskosten erfasst</td></tr>
     {% endfor %}
-    {% if not o.wk_summe %}
-      <tr><td class="muted" colspan="2">Keine Werbungskosten erfasst</td></tr>
+    {{ betragszeile("Summe der Werbungskosten", o.wk_summe, stark=True) }}
+    {% if o.ruecklage|round(2) %}
+      {{ betragszeile("Nicht enthalten: Erhaltungsrücklage im Hausgeld", o.ruecklage, "Zählt erst, wenn die Gemeinschaft das Geld für Erhaltungsmaßnahmen ausgibt.", klasse='detail') }}
     {% endif %}
-    {{ betragszeile("Summe der Werbungskosten", o.wk_summe, None, True) }}
   </tbody>
   <tfoot>
     <tr class="ergebnis {{ 'neg' if o.ergebnis < 0 else 'pos' }}">
-      <td>{{ "Überschuss" if o.ergebnis >= 0 else "Verlust" }} aus Vermietung und Verpachtung</td>
+      <td colspan="{{ sp - 1 }}">{{ "Überschuss" if o.ergebnis >= 0 else "Verlust" }} aus Vermietung und Verpachtung</td>
       <td class="r">{{ o.ergebnis|eur }}</td>
     </tr>
   </tfoot>
@@ -91,6 +93,9 @@
     AfA-Objekte{% if not n_afa %} <span class="badge badge-warn">fehlt</span>{% endif %}
   </a>
   <a class="btn btn-small" href="{{ url_for('vv_buchungen', jahr=jahr) }}">Manuelle Buchungen</a>
+  <a class="btn btn-small" href="{{ url_for('vv_hausgeld', jahr=jahr) }}" title="Für vermietete Eigentumswohnungen">
+    Hausgeld{% if aus.hausgeld_offen_n %} <span class="badge badge-warn">{{ aus.hausgeld_offen_n }} ohne Aufteilung</span>{% endif %}
+  </a>
   <a class="btn btn-small" href="{{ url_for('beleg_eingang') }}">
     Belege scannen
     {% if aus.ohne_beleg_n %}<span class="badge badge-warn">{{ aus.ohne_beleg_n }} ohne Beleg</span>{% endif %}
@@ -106,9 +111,16 @@
   eigenständig und bekommt seine eigene Aufstellung. Erfasst wird nach dem Zufluss-/
   Abflussprinzip (§ 11 EStG). Kautionen bleiben außen vor.
   <strong>Das ersetzt keine Steuerberatung</strong> — Aufteilung Kaltmiete/Umlagen
-  und AfA-Werte bitte prüfen lassen.</p></details>
+  und AfA-Werte bitte prüfen lassen.</p>
+  <p>Die Werbungskosten stehen wie im Vordruck getrennt nach <strong>umgelegten</strong> und
+  <strong>nicht umgelegten Kosten</strong>. Jede Kategorie hat dafür eine Vorgabe. Hast du einzelne Kosten
+  nicht umgelegt, zum Beispiel während eines Leerstands, stellst du die Buchung unter
+  <a href="{{ url_for('vv_ausgaben', jahr=jahr, filter='zugeordnet') }}">Ausgaben zuordnen</a> um.
+  {% if mit_zeilen %}Die Zeilennummern gelten für den Vordruck {{ jahr }}, wenn du das Gebäude ganz vermietest.
+  Zeile 15 gilt für Wohnungen, Zeile 18 für andere Räume.
+  {% else %}Zeilennummern zeigt die App nur für {{ zeilen_jahre|join(', ') }}, weil sie sich von Jahr zu Jahr ändern.{% endif %}</p></details>
 
-{% if aus.offen_n or aus.unzugeordnet_n or aus.ohne_lg_n or aus.ohne_kondition_n or aus.ohne_beleg_n %}
+{% if aus.offen_n or aus.unzugeordnet_n or aus.ohne_lg_n or aus.ohne_kondition_n or aus.ohne_beleg_n or aus.hausgeld_offen_n %}
 <div class="vv-warn no-print">
   <strong>Diese Aufstellung ist noch unvollständig:</strong>
   <ul>
@@ -116,6 +128,11 @@
       <li>{{ aus.offen_n }} Abbuchung{{ 'en' if aus.offen_n != 1 }} über
         {{ aus.offen_summe|eur }} € ohne Kategorie —
         <a href="{{ url_for('vv_ausgaben', jahr=jahr) }}">jetzt zuordnen</a></li>
+    {% endif %}
+    {% if aus.hausgeld_offen_n %}
+      <li>{{ aus.hausgeld_offen_n }} Hausgeld-Buchung{{ 'en' if aus.hausgeld_offen_n != 1 }} über
+        {{ aus.hausgeld_offen_summe|eur }} € ohne Aufteilung, {{ 'sie zählen' if aus.hausgeld_offen_n != 1 else 'sie zählt' }} noch nicht mit
+        (<a href="{{ url_for('vv_hausgeld', jahr=jahr) }}">jetzt aufteilen</a>)</li>
     {% endif %}
     {% if aus.unzugeordnet_n %}
       <li>{{ aus.unzugeordnet_n }} Zahlungseingang{{ 'änge' if aus.unzugeordnet_n != 1 }} über
@@ -214,6 +231,15 @@
   text-transform: uppercase; letter-spacing: .03em;
 }
 .vv-table tr.sum td { font-weight: 700; border-top: 1px solid var(--border); }
+@media (max-width: 720px) {
+  .vv-table { min-width: 0 !important; }
+  .vv-table td:first-child { white-space: normal; }
+  .vv-table .nr { width: auto; }
+}
+.vv-table .nr { width: 74px; color: var(--muted); white-space: nowrap; }
+.vv-table tr.block td { font-weight: 600; }
+.vv-table tr.im-block td { color: var(--muted); }
+.vv-table tr.im-block td:first-child { padding-left: 26px; }
 .vv-table tr.detail td { color: var(--muted); font-size: 13px; padding-top: 2px; padding-bottom: 2px; }
 .vv-table tfoot tr.ergebnis td {
   font-weight: 700; font-size: 15px; border-top: 2px solid var(--text); background: #f9fafc;

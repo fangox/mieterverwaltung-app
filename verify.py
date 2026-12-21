@@ -842,7 +842,7 @@ def stufe_c_seed_rechenkern(mv, db, tmp):
 OEFFENTLICH = ["/", "/faq", "/impressum", "/datenschutz", "/ratgeber-fuer-private-vermieter",
                "/mieterverwaltung-vs-excel", "/notion-vs-mieterverwaltung", "/mietzahlungen-verwalten",
                "/excel-alternative-fuer-vermieter", "/mieter-zahlt-nicht",
-               "/nebenkostenabrechnung-software", "/vermieter-software", "/notion-mieterverwaltung",
+               "/nebenkostenabrechnung-software", "/anlage-v-umgelegte-kosten", "/vermieter-software", "/vermieter-software-kostenlos", "/vermieter-software-mac", "/notion-mieterverwaltung",
                "/ratgeber", "/techem-heizkostenabrechnung-einlesen"]
 APP_SEITEN = ["/dashboard", "/monatsuebersicht", "/mieter", "/mieter/drucken", "/zahlungen", "/zahlungen/aufraeumen", "/zahlungen/abschliessen",
               "/vorauszahlungen?jahr=2025", "/nk", "/hk",
@@ -1373,6 +1373,10 @@ def stufe_v_schema_migration(db, tmp):
                       ("wohneinheit", "zimmer"), ("wohneinheit", "einheit_typ"),
                       ("nk_jahr", "briefe_ordner"), ("nk_abrechnung", "techem_bild")):
             c.execute(f"ALTER TABLE {t} DROP COLUMN {sp}")
+        for t in ("ausgabe", "vv_buchung", "vv_regel"):
+            c.execute(f"ALTER TABLE {t} DROP COLUMN umlage")
+        c.execute("DROP TABLE vv_hausgeld")
+        c.execute("INSERT INTO ausgabe(buchungsdatum, betrag, name, kategorie, hash) VALUES('2025-03-01', 77, 'Stadt', 'wk_grundsteuer', 'alt1')")
         c.execute("INSERT INTO mieter(name, mietende) VALUES('Alt Mieterin', '2099-12-31')")
         for i, ym in enumerate(("06-2026", "6/2025", "2024.3", "2026-05", "Quatsch")):
             c.execute("INSERT INTO zahlung(buchungsdatum, betrag, zugeordnet_monat, hash) VALUES('2026-06-02', 1, ?, ?)",
@@ -1382,7 +1386,7 @@ def stufe_v_schema_migration(db, tmp):
         db.init()
         c = sqlite3.connect(ziel)
         tabellen = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        pruef({"vorgang", "dokument", "zaehler", "ablesung"} <= tabellen,
+        pruef({"vorgang", "dokument", "zaehler", "ablesung", "vv_hausgeld"} <= tabellen,
               "Migration legt Vorgaenge, Dokumente, Zaehler, Ablesungen an")
         zeile = c.execute("SELECT name, vertragsart, sprache FROM mieter WHERE name='Alt Mieterin'").fetchone()
         pruef(zeile == ("Alt Mieterin", "befristet", "de"),
@@ -1390,6 +1394,8 @@ def stufe_v_schema_migration(db, tmp):
         monate = [r[0] for r in c.execute("SELECT zugeordnet_monat FROM zahlung WHERE hash LIKE 'ym%' ORDER BY hash")]
         pruef(monate == ["2026-06", "2025-06", "2024-03", "2026-05", "Quatsch"],
               "Migration bringt Monatsangaben wie 06-2026 auf JJJJ-MM (Unlesbares bleibt)", str(monate))
+        pruef(c.execute("SELECT betrag, kategorie, umlage FROM ausgabe WHERE hash='alt1'").fetchone() == (77, "wk_grundsteuer", ""),
+              "Migration behaelt zugeordnete Ausgaben, umgelegt folgt der Vorgabe")
         pruef(c.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION,
               "Schema-Version nach Migration aktuell")
         c.close()
@@ -1589,8 +1595,8 @@ def stufe_f_texte(mv):
     oeffentlich = ["faq", "impressum", "datenschutz", "hilfe", "notion_mieterverwaltung",
                    "ratgeber", "ratgeber_fuer_private_vermieter", "mieterverwaltung_vs_excel",
                    "notion_vs_mieterverwaltung", "mietzahlungen_verwalten", "excel_alternative_fuer_vermieter",
-                   "mieter_zahlt_nicht", "nebenkostenabrechnung_software",
-                   "techem_heizkostenabrechnung_einlesen", "vermieter_software",
+                   "mieter_zahlt_nicht", "nebenkostenabrechnung_software", "anlage_v_umgelegte_kosten",
+                   "techem_heizkostenabrechnung_einlesen", "vermieter_software", "vermieter_software_kostenlos", "vermieter_software_mac",
                    "demo_registrieren", "demo_login"]
     tdir = LIVE / "templates"
     ohne_design, mit_altdesign, mit_cdn = [], [], []
@@ -1671,12 +1677,14 @@ def stufe_f_texte(mv):
     for n in oeffentlich + ["homepage"]:
         txt = (tdir / f"{n}.html").read_text(encoding="utf-8")
         for x in ("54 €", "54&nbsp;€", "108 €", "Kostenlos starten", "App anfordern", "30 Tage kostenlos",
-                  "GoBD-konform", "revisionssicher", "24 Stunden", "Werktag", "WISO", "Lexware"):
+                  "GoBD-konform", "revisionssicher", "24 Stunden", "Werktag", "WISO", "Lexware",
+                  "mit 3 Einheiten kostenlos"):
             if x in txt:
                 reste.append(f"{n}: {x}")
         if "konto.mieterverwaltung" in txt:
             reste.append(f"{n}: konto.mieterverwaltung")
     pruef(not reste, "Website: keine Abo-Preise, keine alten Knoepfe, keine Zusagen", "; ".join(reste))
+    pruef("a[href^=\"/download\"]" in (tdir / "_matomo.html").read_text(encoding="utf-8"), "Statistik zaehlt Klicks auf Download-Knoepfe")
     llms = (LIVE / "llms.txt").read_text(encoding="utf-8")
     pruef("AGPL" in llms and "54 EUR" not in llms and "konto.mieterverwaltung" not in llms,
           "llms.txt beschreibt Open Source statt Abo")
@@ -2228,6 +2236,105 @@ print('ERG' + json.dumps(r))
     pruef(e["geteilt"] == 2 and e["geteilt2"] == 2, "Aufgeteilte Zahlung kommt beim erneuten Einlesen nicht doppelt", str(e))
 
 
+def stufe_k_anlage_v(tmp):
+    """Anlage V wie im Vordruck: umgelegt/nicht umgelegt, Umlagen laufend/Abrechnung, § 82b je Jahr. Summen bleiben gleich."""
+    stufe("K. Anlage V nach Vordruck")
+    stmp = Path(tmp) / "anlagev"
+    stmp.mkdir(parents=True, exist_ok=True)
+    code = r"""
+import os, sys, json
+os.environ['MIETVERWALTUNG_LOCAL_ONLY'] = '1'; os.environ['MIETVERWALTUNG_KEIN_NETZ'] = '1'
+os.environ['MIETVERWALTUNG_DB_DATEI'] = TMP + '/meine.db'
+sys.path.insert(0, LIVE); os.chdir(LIVE)
+import app, db
+from pathlib import Path
+app.DATA_DIR = Path(TMP); db.DB_PATH = Path(TMP) / 'meine.db'; db.init()
+c = app.app.test_client(); r = {}
+def aus(j=2025):
+    with db.conn() as k:
+        a = app._vv_auswertung(k, j)
+    return next(o for o in a['objekte'] if o['name'] == 'Haus A')
+def b(kat, betrag, datum='2025-05-01', **mehr):
+    c.post('/vv/buchungen', data={'kategorie': kat, 'betrag': betrag, 'datum': datum, 'liegenschaft': 'Haus A', **mehr})
+with db.conn() as k:
+    k.execute("INSERT INTO liegenschaft (name) VALUES ('Haus A')")
+    k.execute("INSERT INTO vv_afa (liegenschaft, bezeichnung, anschaffungskosten, gebaeude_anteil, afa_satz, afa_beginn) VALUES ('Haus A','Gebäude',200000,100,2,'2020-01-01')")
+b('wk_betriebskosten', '1.900,00'); b('wk_verwaltung', '120,00')
+o = aus(); r['beispiel'] = (o['wk_summe'], o['block_summe'])
+# Abweichung je Buchung; bei Kategorien ohne Trennung wird sie nicht gespeichert
+b('wk_versicherung', '100,00', umlage='nein'); b('wk_verwaltung', '30,00', umlage='ja'); b('wk_zinsen', '50,00', umlage='ja')
+o = aus(); r['abweichung'] = (o['wk_summe'], o['block_summe'])
+b('wk_erhaltung_verteilt', '6.800,00', '2024-07-19', verteilung_jahre='4'); b('wk_erhaltung_verteilt', '1.000,00', '2025-07-19', verteilung_jahre='2')
+o = aus(); r['verteilt'] = [(z['label'][-8:], z['betrag'], z['zeile']) for z in o['zeilen_wk'] if z['key'] == 'wk_erhaltung_verteilt']
+r['summe'] = (round(sum(z['betrag'] for z in o['zeilen_wk']), 2), o['wk_summe'])
+with db.conn() as k:
+    k.execute("INSERT INTO mieter (name, aktiv, typ, mietbeginn, liegenschaft) VALUES ('Anna',1,'wohnung','2024-01-01','Haus A')")
+    k.execute("INSERT INTO kondition (mieter_id, gueltig_ab, kaltmiete, nk_vorauszahlung, hk_vorauszahlung) VALUES (1,'2024-01-01',500,100,0)")
+    k.execute("INSERT INTO zahlung (buchungsdatum, betrag, mieter_id, zugeordnet_monat, hash) VALUES ('2025-02-01',600,1,'2025-02','z1')")
+    k.execute("INSERT INTO zahlung (buchungsdatum, betrag, mieter_id, ist_nk_abrechnung, hash) VALUES ('2025-06-01',80,1,1,'z2')")
+    for i, n in enumerate(('Stadt', 'Stadt', 'Stadt')):
+        k.execute("INSERT INTO ausgabe (buchungsdatum, betrag, name, hash) VALUES ('2025-03-0%d',10,?,?)" % (i + 1), (n, 'a%d' % i))
+b('e_umlagen_erstattung', '30,00')
+o = aus(); r['umlagen'] = ({z['key']: (z['betrag'], z['zeile']) for z in o['zeilen_e']}, o['e_summe'])
+# Zuordnen mit Merken, Regel anwenden, Sammelzuordnung
+c.post('/vv/ausgaben', data={'action': 'zuordnen', 'id': '1', 'kategorie': 'wk_grundsteuer', 'liegenschaft': 'Haus A', 'umlage': 'nein', 'regel_merken': '1'})
+with db.conn() as k: k.execute("UPDATE ausgabe SET name='Anders' WHERE id=3")
+c.post('/vv/ausgaben', data={'action': 'regeln_anwenden'})
+c.post('/vv/ausgaben', data={'action': 'bulk', 'ids': ['3'], 'bulk_kategorie': 'wk_grundsteuer', 'bulk_liegenschaft': 'Haus A', 'bulk_umlage': 'quatsch'})
+with db.conn() as k: r['ausgaben'] = [x[0] for x in k.execute('SELECT umlage FROM ausgabe ORDER BY id')]
+h = c.get('/vv?jahr=2025').get_data(as_text=True); r['seite'] = ['Nicht umgelegte Kosten' in h, '>78<' in h, '>75<' in h]
+h = c.get('/vv?jahr=2024').get_data(as_text=True); r['ohne_nr'] = 'class="nr"' in h
+r['csv'] = [z for z in c.get('/vv/export?jahr=2025').get_data(as_text=True).splitlines() if z.startswith('Haus A;') and 'Grundsteuer' in z]
+with db.conn() as k:
+    r['konto'] = [app._datev_konten(k)['e_umlagen_nachzahlung']]
+    k.execute("INSERT INTO datev_konto (kategorie, konto) VALUES ('e_umlagen','4711')")
+    r['konto'].append(app._datev_konten(k)['e_umlagen_nachzahlung'])
+# Hausgeld: erst ohne Aufteilung, dann zwei Zeitraeume
+def h(ab, u, n, ru, **mehr):
+    c.post('/vv/hausgeld', data={'liegenschaft': 'Haus A', 'gueltig_ab': ab, 'umgelegt': u, 'nicht_umgelegt': n, 'ruecklage': ru, **mehr})
+def ges():
+    with db.conn() as k: a = app._vv_auswertung(k, 2025)
+    return a['hausgeld_offen_n'], a['hausgeld_offen_summe']
+vor = aus()['wk_summe']
+b('wk_hausgeld', '260,00', '2025-02-01'); b('wk_hausgeld', '300,00', '2025-08-01')
+r['hg_ohne'] = (ges(), round(aus()['wk_summe'] - vor, 2))
+h('2025-01-01', '180,00', '35,00', '45,00'); h('2025-07-01', '200,00', '40,00', '60,00')
+h('2025-07-01', '1,00', '1,00', '1,00'); h('2025-09-01', '-5,00', '10,00', '0'); h('2025-09-01', '0', '0', '0')
+o = aus(); r['hg'] = (ges(), round(o['wk_summe'] - vor, 2), round(o['umlage']['ja']['wk_hausgeld'], 2), round(o['umlage']['nein']['wk_hausgeld'], 2), round(o['ruecklage'], 2))
+r['hg_summe'] = round(sum(z['betrag'] for z in o['zeilen_wk']), 2) == o['wk_summe']
+r['hg_seite'] = ['Nicht enthalten: Erhaltungsrücklage' in c.get('/vv?jahr=2025').get_data(as_text=True), c.get('/vv/hausgeld?jahr=2025').get_data(as_text=True).count('name="action" value="delete"'),
+                 'Erhaltungsrücklage im Hausgeld (nicht enthalten);105,00' in c.get('/vv/export?jahr=2025').get_data(as_text=True)]
+with db.conn() as k: lid = k.execute("SELECT id FROM liegenschaft WHERE name='Haus A'").fetchone()[0]
+c.post(f'/liegenschaften/{lid}', data={'action': 'save', 'name': 'Haus B'})
+with db.conn() as k: r['hg_name'] = [x[0] for x in k.execute('SELECT DISTINCT liegenschaft FROM vv_hausgeld')]
+print('ERG' + json.dumps(r))
+""".replace("TMP", repr(str(stmp))).replace("LIVE", repr(str(LIVE)))
+    p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    zeile = next((l for l in p.stdout.splitlines() if l.startswith("ERG")), None)
+    pruef(zeile is not None, "Anlage-V-Pruefung laeuft durch", p.stderr[-600:])
+    if not zeile:
+        return
+    e = json.loads(zeile[3:])
+    U, N = "Umgelegte Kosten", "Nicht umgelegte Kosten"
+    pruef(e["beispiel"] == [6020.0, {U: 1900.0, N: 120.0}], "Beispiel der amtlichen Anleitung 2025: 6.020 Euro Werbungskosten", str(e["beispiel"]))
+    pruef(e["abweichung"] == [6200.0, {U: 1930.0, N: 220.0}], "Einzelne Buchung weicht von der Vorgabe ab, Summe stimmt", str(e["abweichung"]))
+    pruef(e["verteilt"] == [["aus 2024", 1700.0, "72"], ["aus 2025", 500.0, "60"]], "Verteilter Erhaltungsaufwand je Entstehungsjahr", str(e["verteilt"]))
+    pruef(e["summe"][0] == e["summe"][1] == 8400.0, "Positionen ergeben die Summe der Werbungskosten", str(e["summe"]))
+    pruef(e["umlagen"] == [{"e_miete": [500.0, "15 / 18"], "e_umlagen": [100.0, "20"], "e_umlagen_nachzahlung": [80.0, "21"],
+                            "e_umlagen_erstattung": [-30.0, "21"]}, 650.0],
+          "Laufende Umlagen getrennt von Nachzahlung und Erstattung", str(e["umlagen"]))
+    pruef(e["ausgaben"] == ["nein", "nein", ""], "Zuordnen, Merkregel und Sammelzuordnung uebernehmen die Auswahl, Unsinn nicht", str(e["ausgaben"]))
+    pruef(all(e["seite"]) and not e["ohne_nr"], "Zeilennummern nur fuer nachgelesene Jahrgaenge", str((e["seite"], e["ohne_nr"])))
+    pruef(len(e["csv"]) == 2 and e["csv"][0].endswith(f"10,00;{U};75") and e["csv"][1].endswith(f"20,00;{N};78"),
+          "CSV trennt eine Kategorie in umgelegt und nicht umgelegt", str(e["csv"]))
+    pruef(e["hg_ohne"] == [[2, 560.0], 0.0], "Hausgeld ohne Aufteilung zaehlt nicht mit und wird gemeldet", str(e["hg_ohne"]))
+    pruef(e["hg"] == [[0, 0.0], 455.0, 380.0, 75.0, 105.0] and e["hg_summe"],
+          "Hausgeld je Zeitraum geteilt, Ruecklage nie in den Werbungskosten, Teile ergeben die Abbuchung", str(e["hg"]))
+    pruef(e["hg_seite"] == [True, 2, True], "Ruecklage steht als Hinweis auf Seite und im CSV, falsche Eingaben abgelehnt", str(e["hg_seite"]))
+    pruef(e["hg_name"] == ["Haus B"], "Hausgeld folgt der umbenannten Liegenschaft", str(e["hg_name"]))
+    pruef(e["konto"] == ["8106", "4711"], "DATEV: Nachzahlung nutzt das Umlagenkonto der Kanzlei weiter", str(e["konto"]))
+
+
 def stufe_r_seitenaufbau(tmp):
     """Alle Listen im Aufbau des Dashboards: Kacheln mit heilen Links, Angaben vollstaendig, Summen richtig."""
     stufe("R. Seitenaufbau")
@@ -2299,6 +2406,7 @@ def main():
         stufe_l_desktop(mv, tmp)
         stufe_q_neuigkeiten(mv, tmp)
         stufe_y_abschluss(tmp)
+        stufe_k_anlage_v(tmp)
         stufe_r_seitenaufbau(tmp)
         stufe_q_update(mv)
         stufe_n_datenordner(tmp)

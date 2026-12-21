@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_icons.html" as ic %}
+{% import "_umlage.html" as um %}
 {% block title %}Ausgaben zuordnen – V+V{% endblock %}
 
 {% macro kat_select(name, aktuell, id=None) %}
@@ -8,7 +9,7 @@
   {% for gruppe, titel in [('wk', 'Werbungskosten'), ('einnahme', 'Einnahmen'), ('neutral', 'Nicht V+V')] %}
     <optgroup label="{{ titel }}">
       {% for k in kategorien if k.gruppe == gruppe %}
-        <option value="{{ k.key }}" {% if k.get('verteilbar') %}data-verteilbar="1"{% endif %}
+        <option value="{{ k.key }}" {% if k.get('verteilbar') %}data-verteilbar="1"{% endif %} {% if k.get('umlage') %}data-umlage="{{ k.umlage }}"{% endif %}
                 {% if aktuell == k.key %}selected{% endif %}>{{ k.label }}</option>
       {% endfor %}
     </optgroup>
@@ -70,6 +71,7 @@
   <input type="hidden" name="q" value="{{ q }}">
   <strong>Markierte:</strong>
   {{ kat_select('bulk_kategorie', '') }}
+  {{ um.auswahl('bulk_umlage') }}
   {{ lg_select('bulk_liegenschaft', default_lg) }}
   <button class="btn btn-small btn-primary">zuordnen</button>
 </form>
@@ -112,6 +114,7 @@
           <input type="hidden" name="filter" value="{{ modus }}">
           <input type="hidden" name="q" value="{{ q }}">
           {{ kat_select('kategorie', a.kategorie) }}
+          {{ um.auswahl('umlage', a.umlage) }}
           {{ lg_select('liegenschaft', a.liegenschaft or default_lg) }}
           <label class="vj" title="Verteilung nach § 82b EStDV">
             <select name="verteilung_jahre">
@@ -161,7 +164,7 @@
     {% for r in regeln %}
     <tr>
       <td><code>{{ r.muster }}</code></td>
-      <td>{{ kat_by_key[r.kategorie].label if r.kategorie in kat_by_key else r.kategorie }}</td>
+      <td>{{ kat_by_key[r.kategorie].label if r.kategorie in kat_by_key else r.kategorie }}{{ um.marke(r.umlage, r.kategorie, kat_by_key) }}</td>
       <td>{{ r.liegenschaft or '—' }}</td>
       <td class="r">{{ r.treffer }}</td>
       <td>
@@ -188,7 +191,7 @@
 .vv-aus tr.offen td { background: #fffdf5; }
 .vv-aus .r { text-align: right; font-variant-numeric: tabular-nums; }
 .zeile-form { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
-.kat-select, .lg-select, .zeile-form select {
+.kat-select, .lg-select, .umlage-select, .zeile-form select {
   padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px;
   font-size: 12px; max-width: 190px;
 }
@@ -198,7 +201,11 @@
 .zeile-form .merk { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; }
 </style>
 
+{{ um.skript() }}
 <script>
+document.querySelectorAll('.zeile-form, #bulkform').forEach(function (f) {
+  umlageZeigen(f.querySelector('.kat-select'), f.querySelector('.umlage-select'));
+});
 function alleMarkieren(box) {
   document.querySelectorAll('.mark').forEach(function (c) { c.checked = box.checked; });
 }
