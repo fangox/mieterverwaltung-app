@@ -310,13 +310,14 @@ def stufe_q_update(mv):
         pruef("Jetzt nach Updates suchen" in seite and 'id="update"' not in seite, "Update-Suche: Knopf da, ohne Update kein Angebot")
         seite = c.post("/ueber/update-suchen", follow_redirects=True).get_data(as_text=True)
         pruef("Es gibt eine neue Version" in seite and 'id="update"' in seite, "Update-Suche: neue Version wird gemeldet")
-        for ziel, ende in mv.DOWNLOAD_DATEIEN.items():
+        for ziel in mv.DOWNLOAD_DATEIEN:
             mv._RECHNER = (ziel, "Testrechner")
             seite = c.get("/ueber").get_data(as_text=True)
-            pruef(f"/releases/download/{tag}/Mieterverwaltung-{tag}-{ende}" in seite, f"Update: passende Datei fuer {ziel}")
+            pruef(f'href="https://mieterverwaltung.org/download/{ziel}"' in seite and "/releases/download/" not in seite,
+                  f"Update: Knopf laedt ueber die Website, passende Datei fuer {ziel}")
         stand["dateien"] = []
         seite = c.get("/ueber").get_data(as_text=True)
-        pruef("/releases/download/" not in seite and "Zur Downloadseite" in seite,
+        pruef("mieterverwaltung.org/download/" not in seite and "Zur Downloadseite" in seite,
               "Update: fehlt die Datei im Release, fuehrt der Link auf die Release-Seite")
         mv._update_pruefen = lambda: None
         seite = c.post("/ueber/update-suchen", follow_redirects=True).get_data(as_text=True)

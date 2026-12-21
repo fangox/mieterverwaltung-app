@@ -1145,6 +1145,9 @@ def _inject_liegenschaft_kontext():
 GITHUB_REPO = "fangox/mieterverwaltung-app"  # oeffentliches Repo (NICHT fangox/mieterverwaltung = privat)
 QUELLCODE_URL = f"https://github.com/{GITHUB_REPO}"
 RELEASES_URL = f"{QUELLCODE_URL}/releases/latest"
+# Update-Knopf der Desktop-App: Adresse der Website, /download/<ziel> leitet direkt auf die Datei
+# des neuesten Releases. So oeffnet sich keine GitHub-Seite, die nach einer Anmeldung aussieht.
+WEBSITE_URL = "https://mieterverwaltung.org"
 # Freiwillige Unterstuetzung per PayPal ("Projekt unterstuetzen", keine Spende im steuerlichen Sinn).
 # Leer = Knopf erscheint nirgends. Nur PayPal-Adressen werden angenommen.
 UNTERSTUETZEN_STANDARD = "https://paypal.me/mieterverwaltung"
@@ -1276,7 +1279,7 @@ def _update_angebot():
     ziel, rechner = _rechner_ziel()
     datei = f"Mieterverwaltung-{version}-{DOWNLOAD_DATEIEN[ziel]}" if ziel else None
     if datei and datei in (_update_lesen().get("dateien") or []):
-        return {"version": version, "url": f"{QUELLCODE_URL}/releases/download/{version}/{datei}",
+        return {"version": version, "url": f"{WEBSITE_URL}/download/{ziel}",
                 "datei": datei, "rechner": rechner, "ziel": ziel}
     return {"version": version, "url": RELEASES_URL, "datei": None, "rechner": rechner, "ziel": ziel}
 
@@ -1410,7 +1413,7 @@ def _inject_app_info():
     return {"local_only": LOCAL_ONLY, "app_beendbar": LOCAL_ONLY and BEENDEN is not None,
             "neuigkeiten_popup": _neuigkeiten_popup, "app_version": _app_version,
             "update": _update_angebot() if LOCAL_ONLY else None,
-            "releases_url": RELEASES_URL, "unterstuetzen_url": UNTERSTUETZEN_URL,
+            "releases_url": RELEASES_URL, "website_url": WEBSITE_URL, "unterstuetzen_url": UNTERSTUETZEN_URL,
             "quellcode_url": QUELLCODE_URL}
 
 

@@ -17,7 +17,7 @@
           Deine Daten bleiben beim Update erhalten, sie liegen getrennt von der App.</p>
         {% if update.datei %}
         <a class="btn btn-primary" href="{{ update.url }}">Für diesen Rechner herunterladen</a>
-        <span class="hint" style="margin-left:8px">{{ update.rechner }} · <a href="{{ releases_url }}" target="_blank" rel="noopener">alle Dateien und Neuerungen</a></span>
+        <span class="hint" style="margin-left:8px">{{ update.rechner }} · <a href="{{ website_url }}/#preise" target="_blank" rel="noopener">alle Downloads</a> · <a href="{{ releases_url }}" target="_blank" rel="noopener">Neuerungen auf GitHub (ohne Anmeldung)</a></span>
         {% else %}
         <a class="btn btn-primary" href="{{ update.url }}" target="_blank" rel="noopener">Zur Downloadseite</a>
         {% if update.rechner %}<span class="hint" style="margin-left:8px">Du brauchst die Datei für: {{ update.rechner }}</span>{% endif %}
